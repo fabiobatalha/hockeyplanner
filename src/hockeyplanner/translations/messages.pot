@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-25 14:28-0500\n"
+"POT-Creation-Date: 2026-11-27 08:56-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -29,7 +29,7 @@ msgstr ""
 msgid "Sign in to open this page."
 msgstr ""
 
-#: src/hockeyplanner/__init__.py:87 src/hockeyplanner/pages.py:106
+#: src/hockeyplanner/__init__.py:87 src/hockeyplanner/pages.py:137
 #: src/hockeyplanner/templates/login.html:5
 #: src/hockeyplanner/templates/login.html:15
 #: src/hockeyplanner/templates/welcome_header.html:11
@@ -68,7 +68,7 @@ msgid "You cannot change your own account here."
 msgstr ""
 
 #: src/hockeyplanner/accounts.py:238 src/hockeyplanner/api.py:137
-#: src/hockeyplanner/library.py:179 src/hockeyplanner/pages.py:182
+#: src/hockeyplanner/library.py:179 src/hockeyplanner/pages.py:213
 msgid "Poweruser access is required."
 msgstr ""
 
@@ -216,73 +216,77 @@ msgstr ""
 msgid "Copy the platform drill before editing it."
 msgstr ""
 
-#: src/hockeyplanner/pages.py:73
+#: src/hockeyplanner/pages.py:99
 msgid "Plan your next practice"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:77 src/hockeyplanner/templates/editor.html:14
+#: src/hockeyplanner/pages.py:103 src/hockeyplanner/templates/editor.html:14
 #: src/hockeyplanner/templates/welcome.html:38
 msgid "Try a sample drill"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:86 src/hockeyplanner/pages.py:152
+#: src/hockeyplanner/pages.py:107 src/hockeyplanner/templates/share.html:10
+#: src/hockeyplanner/templates/welcome.html:64
+msgid "Public Drill Library"
+msgstr ""
+
+#: src/hockeyplanner/pages.py:117 src/hockeyplanner/pages.py:183
 #: src/hockeyplanner/templates/editor.html:14
 msgid "Drill Editor"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:110 src/hockeyplanner/templates/login.html:19
+#: src/hockeyplanner/pages.py:141 src/hockeyplanner/templates/login.html:19
 #: src/hockeyplanner/templates/register.html:5
 msgid "Create an account"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:114
+#: src/hockeyplanner/pages.py:145
 #: src/hockeyplanner/templates/forgot_password.html:6
 msgid "Forgot your password?"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:120
+#: src/hockeyplanner/pages.py:151
 #: src/hockeyplanner/templates/confirm_email.html:6
 msgid "Confirm your email"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:126
+#: src/hockeyplanner/pages.py:157
 #: src/hockeyplanner/templates/reset_password.html:6
 msgid "Reset your password"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:156 src/hockeyplanner/templates/base.html:33
+#: src/hockeyplanner/pages.py:187 src/hockeyplanner/templates/base.html:33
 #: src/hockeyplanner/templates/drills.html:6
-#: src/hockeyplanner/templates/drills.html:10
 msgid "Drill Library"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:160 src/hockeyplanner/templates/base.html:34
+#: src/hockeyplanner/pages.py:191 src/hockeyplanner/templates/base.html:34
 #: src/hockeyplanner/templates/plans.html:6
 msgid "Practice Plans"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:173
+#: src/hockeyplanner/pages.py:204
 msgid "Choose your plan"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:173 src/hockeyplanner/templates/account.html:33
+#: src/hockeyplanner/pages.py:204 src/hockeyplanner/templates/account.html:33
 #: src/hockeyplanner/templates/plan_limit.html:12
 msgid "Compare plans"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:182
+#: src/hockeyplanner/pages.py:213
 msgid "Access denied"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:183 src/hockeyplanner/templates/admin.html:5
+#: src/hockeyplanner/pages.py:214 src/hockeyplanner/templates/admin.html:5
 msgid "Account Administration"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:190
+#: src/hockeyplanner/pages.py:221
 msgid "Shared Practice Plan"
 msgstr ""
 
-#: src/hockeyplanner/pages.py:196
+#: src/hockeyplanner/pages.py:227
 msgid "Shared Drill"
 msgstr ""
 
@@ -313,19 +317,19 @@ msgstr ""
 msgid "Drill not found."
 msgstr ""
 
-#: src/hockeyplanner/sharing.py:47
+#: src/hockeyplanner/sharing.py:48
 msgid "This share link is no longer available."
 msgstr ""
 
-#: src/hockeyplanner/sharing.py:96
+#: src/hockeyplanner/sharing.py:97
 msgid "No active account matches that username."
 msgstr ""
 
-#: src/hockeyplanner/sharing.py:132 src/hockeyplanner/sharing.py:220
+#: src/hockeyplanner/sharing.py:133 src/hockeyplanner/sharing.py:234
 msgid "Shared plan not found."
 msgstr ""
 
-#: src/hockeyplanner/sharing.py:180
+#: src/hockeyplanner/sharing.py:194
 msgid "This drill is no longer in the shared plan."
 msgstr ""
 
@@ -428,7 +432,8 @@ msgstr ""
 
 #: src/hockeyplanner/templates/admin_delete.html:7
 #: src/hockeyplanner/templates/base.html:88
-#: src/hockeyplanner/templates/editor.html:95
+#: src/hockeyplanner/templates/editor.html:114
+#: src/hockeyplanner/templates/plan_pdf_format.html:7
 #: src/hockeyplanner/templates/plans.html:35
 #: src/hockeyplanner/templates/self_delete.html:10
 msgid "Cancel"
@@ -505,42 +510,67 @@ msgstr ""
 msgid "Confirm email"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:7
-msgid "New Drill"
-msgstr ""
-
-#: src/hockeyplanner/templates/drills.html:11
+#: src/hockeyplanner/templates/drill_filters.html:2
+#: src/hockeyplanner/templates/drill_filters.html:4
 #: src/hockeyplanner/templates/plans.html:41
 msgid "Search drills"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:13
+#: src/hockeyplanner/templates/drill_filters.html:5
 msgid "Search by name or description"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:14
-msgid "Clear"
-msgstr ""
-
-#: src/hockeyplanner/templates/drills.html:18
+#: src/hockeyplanner/templates/drill_filters.html:8
 msgid "Drill type"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:20
+#: src/hockeyplanner/templates/drill_filters.html:10
 msgid "All drills"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:21 web/drill-library.js:20
+#: src/hockeyplanner/templates/drill_filters.html:11 web/drill-library.js:19
 msgid "Personal Drill"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:22 web/drill-library.js:20
-#: web/plans.js:181 web/plans.js:184
+#: src/hockeyplanner/templates/drill_filters.html:12 web/drill-library.js:19
+#: web/plans.js:195 web/plans.js:198 web/public-drills.js:11
 msgid "Platform Drill"
 msgstr ""
 
-#: src/hockeyplanner/templates/drills.html:25
+#: src/hockeyplanner/templates/drill_filters.html:17
+#: src/hockeyplanner/templates/editor.html:84
+msgid "Minimum level"
+msgstr ""
+
+#: src/hockeyplanner/templates/drill_filters.html:19
+#: src/hockeyplanner/templates/drill_filters.html:26
+msgid "Any level"
+msgstr ""
+
+#: src/hockeyplanner/templates/drill_filters.html:20
+#: src/hockeyplanner/templates/drill_filters.html:27
+#: src/hockeyplanner/templates/editor.html:89
+#: src/hockeyplanner/templates/public_drills.html:24 web/drill-library.js:137
+#: web/drill-library.js:138
+#, python-format
+msgid "U%(level)s"
+msgstr ""
+
+#: src/hockeyplanner/templates/drill_filters.html:24
+#: src/hockeyplanner/templates/editor.html:85
+msgid "Maximum level"
+msgstr ""
+
+#: src/hockeyplanner/templates/drill_filters.html:31
 msgid "Loading drills…"
+msgstr ""
+
+#: src/hockeyplanner/templates/drill_filters.html:32
+msgid "Clear filters"
+msgstr ""
+
+#: src/hockeyplanner/templates/drills.html:7
+msgid "New Drill"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:15
@@ -553,7 +583,7 @@ msgstr ""
 msgid "Draw drills and plan your on-ice practices."
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:19 web/editor.js:452
+#: src/hockeyplanner/templates/editor.html:19 web/editor.js:482
 msgid "Edit in fullscreen mode"
 msgstr ""
 
@@ -593,11 +623,11 @@ msgstr ""
 msgid "Create an account to save"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:33 web/editor.js:621
+#: src/hockeyplanner/templates/editor.html:33 web/editor.js:687
 msgid "Update Drill"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:33 web/editor.js:621
+#: src/hockeyplanner/templates/editor.html:33 web/editor.js:687
 msgid "Save Drill"
 msgstr ""
 
@@ -638,15 +668,15 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:140
+#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:125
 msgid "Full rink"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:18
+#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:17
 msgid "Half rink"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:18
+#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:17
 msgid "Quarter rink"
 msgstr ""
 
@@ -666,7 +696,7 @@ msgstr ""
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:60 web/drill-library.js:158
+#: src/hockeyplanner/templates/editor.html:60 web/drill-library.js:153
 msgid "Delete"
 msgstr ""
 
@@ -675,26 +705,26 @@ msgid "Interactive hockey rink"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:62
-msgid "Goal rotation"
+msgid "Marker rotation"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:62
-msgid "Rotate goal 15 degrees counterclockwise"
+msgid "Rotate 15 degrees counterclockwise"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:62
-msgid "Rotate goal 15° counterclockwise"
+msgid "Rotate 15° counterclockwise"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:62
-msgid "Rotate goal 15 degrees clockwise"
+msgid "Rotate 15 degrees clockwise"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:62
-msgid "Rotate goal 15° clockwise"
+msgid "Rotate 15° clockwise"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:69 web/editor.js:204
+#: src/hockeyplanner/templates/editor.html:69 web/editor.js:233
 msgid ""
 "Click to select, Shift-click to add or remove items, or drag from an "
 "empty spot to select an area."
@@ -704,43 +734,55 @@ msgstr ""
 msgid "Drill Details"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:74
+#: src/hockeyplanner/templates/editor.html:75
 msgid "Drill name"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:74
+#: src/hockeyplanner/templates/editor.html:75
 msgid "e.g. Breakout passing drill"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:77 web/export.js:192
+#: src/hockeyplanner/templates/editor.html:77
+msgid "Drill level"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html:79
+msgid "Unspecified"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html:80
+msgid "Clear"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html:96 web/export.js:196
 msgid "Description"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:78 web/description-editor.js:57
+#: src/hockeyplanner/templates/editor.html:97 web/description-editor.js:57
 msgid "Edit Markdown"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:81
+#: src/hockeyplanner/templates/editor.html:100
 msgid "Drill objectives, instructions, and variations"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:85 web/editor.js:800
+#: src/hockeyplanner/templates/editor.html:104 web/editor.js:872
 msgid "Loading the editor…"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:90
+#: src/hockeyplanner/templates/editor.html:109
 msgid "Save a copy"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:91
+#: src/hockeyplanner/templates/editor.html:110
 msgid "Save your current changes as a new drill and keep the original."
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:92
+#: src/hockeyplanner/templates/editor.html:111
 msgid "Name for the copy"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor.html:96
+#: src/hockeyplanner/templates/editor.html:115
 msgid "Save Copy"
 msgstr ""
 
@@ -752,7 +794,7 @@ msgstr ""
 msgid "Markers"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:19 web/drawing.js:16
+#: src/hockeyplanner/templates/editor_tools.html:19 web/drawing.js:21
 msgid "Player"
 msgstr ""
 
@@ -778,93 +820,103 @@ msgstr ""
 msgid "Team %(team)s"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:28 web/drawing.js:17
+#: src/hockeyplanner/templates/editor_tools.html:28 web/drawing.js:22
 msgid "Cone"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:29 web/drawing.js:18
+#: src/hockeyplanner/templates/editor_tools.html:29 web/drawing.js:23
+msgid "Jump bar"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor_tools.html:30 web/drawing.js:24
 msgid "Coach"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:30 web/drawing.js:19
+#: src/hockeyplanner/templates/editor_tools.html:31 web/drawing.js:25
 msgid "Goal"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:31 web/drawing.js:20
+#: src/hockeyplanner/templates/editor_tools.html:32
+#: src/hockeyplanner/templates/goalie_filter.html:3 web/drawing.js:26
+#: web/plans.js:62
 msgid "Goalie"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:32 web/drawing.js:21
+#: src/hockeyplanner/templates/editor_tools.html:33 web/drawing.js:27
 msgid "Puck"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:33 web/drawing.js:22
+#: src/hockeyplanner/templates/editor_tools.html:34 web/drawing.js:28
 msgid "Puck pile"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:34 web/drawing.js:23
+#: src/hockeyplanner/templates/editor_tools.html:35 web/drawing.js:29
 msgid "Shot on goal"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:35
-#: src/hockeyplanner/templates/editor_tools.html:41 web/drawing.js:24
-msgid "Step number"
-msgstr ""
-
-#: src/hockeyplanner/templates/editor_tools.html:36 web/drawing.js:25
+#: src/hockeyplanner/templates/editor_tools.html:36 web/drawing.js:31
 msgid "Referee"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:37 web/drawing.js:26
+#: src/hockeyplanner/templates/editor_tools.html:37 web/drawing.js:32
 msgid "Start"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:38 web/drawing.js:27
+#: src/hockeyplanner/templates/editor_tools.html:38 web/drawing.js:33
 msgid "End"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:46
+#: src/hockeyplanner/templates/editor_tools.html:40
+#: src/hockeyplanner/templates/editor_tools.html:41 web/drawing.js:30
+msgid "Step number"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor_tools.html:48
 msgid "Movements"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:48 web/drawing.js:32
+#: src/hockeyplanner/templates/editor_tools.html:50 web/drawing.js:39
 msgid "Skate forward"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:49 web/drawing.js:33
+#: src/hockeyplanner/templates/editor_tools.html:51 web/drawing.js:40
 msgid "Forward with puck"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:50 web/drawing.js:34
+#: src/hockeyplanner/templates/editor_tools.html:52 web/drawing.js:41
 msgid "Forward and stop"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:51 web/drawing.js:35
+#: src/hockeyplanner/templates/editor_tools.html:53 web/drawing.js:42
 msgid "Forward with puck and stop"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:52 web/drawing.js:36
+#: src/hockeyplanner/templates/editor_tools.html:54 web/drawing.js:43
 msgid "Skate backward"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:53 web/drawing.js:37
+#: src/hockeyplanner/templates/editor_tools.html:55 web/drawing.js:44
 msgid "Backward with puck"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:54 web/drawing.js:38
+#: src/hockeyplanner/templates/editor_tools.html:56 web/drawing.js:45
 msgid "Backward and stop"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:55 web/drawing.js:39
+#: src/hockeyplanner/templates/editor_tools.html:57 web/drawing.js:46
 msgid "Backward with puck and stop"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:56 web/drawing.js:40
+#: src/hockeyplanner/templates/editor_tools.html:58 web/drawing.js:47
 msgid "Pass"
 msgstr ""
 
-#: src/hockeyplanner/templates/editor_tools.html:57 web/drawing.js:28
+#: src/hockeyplanner/templates/editor_tools.html:59 web/drawing.js:34
 msgid "Pivot"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor_tools.html:60 web/drawing.js:35
+msgid "Dive and get up"
 msgstr ""
 
 #: src/hockeyplanner/templates/error.html:5
@@ -920,8 +972,21 @@ msgid "Draw your own drills and build practice plans."
 msgstr ""
 
 #: src/hockeyplanner/templates/free_preview_notice.html:6
-#: src/hockeyplanner/templates/welcome.html:79
+#: src/hockeyplanner/templates/public_drills.html:13
+#: src/hockeyplanner/templates/welcome.html:87
 msgid "Create a free account"
+msgstr ""
+
+#: src/hockeyplanner/templates/goalie_filter.html:5
+msgid "All"
+msgstr ""
+
+#: src/hockeyplanner/templates/goalie_filter.html:6
+msgid "With goalie"
+msgstr ""
+
+#: src/hockeyplanner/templates/goalie_filter.html:7
+msgid "Without goalie"
 msgstr ""
 
 #: src/hockeyplanner/templates/login.html:8
@@ -993,6 +1058,18 @@ msgstr ""
 msgid "Full Access will remove these storage limits when it becomes available."
 msgstr ""
 
+#: src/hockeyplanner/templates/plan_pdf_format.html:3
+msgid "Choose a PDF format"
+msgstr ""
+
+#: src/hockeyplanner/templates/plan_pdf_format.html:5
+msgid "Standard PDF - with descriptions"
+msgstr ""
+
+#: src/hockeyplanner/templates/plan_pdf_format.html:6
+msgid "Compact PDF - without descriptions"
+msgstr ""
+
 #: src/hockeyplanner/templates/plan_sharing.html:3
 msgid "Share plan"
 msgstr ""
@@ -1007,7 +1084,7 @@ msgstr ""
 msgid "Recipient username"
 msgstr ""
 
-#: src/hockeyplanner/templates/plan_sharing.html:12 web/plans.js:163
+#: src/hockeyplanner/templates/plan_sharing.html:12 web/plans.js:177
 msgid "Share"
 msgstr ""
 
@@ -1042,31 +1119,37 @@ msgid "Disable link"
 msgstr ""
 
 #: src/hockeyplanner/templates/plan_viewer.html:6
-#: src/hockeyplanner/templates/share.html:10
+#: src/hockeyplanner/templates/public_drills.html:31
+#: src/hockeyplanner/templates/share.html:13
 msgid "Print Drill PDF"
 msgstr ""
 
 #: src/hockeyplanner/templates/plan_viewer.html:7
-msgid "Enter Fullscreen"
+#: src/hockeyplanner/templates/share.html:13 web/plans.js:126
+msgid "Print PDF"
 msgstr ""
 
 #: src/hockeyplanner/templates/plan_viewer.html:8
+msgid "Enter Fullscreen"
+msgstr ""
+
+#: src/hockeyplanner/templates/plan_viewer.html:9
 msgid "Exit Presentation"
 msgstr ""
 
-#: src/hockeyplanner/templates/plan_viewer.html:12
+#: src/hockeyplanner/templates/plan_viewer.html:13
 msgid "Current drill"
 msgstr ""
 
-#: src/hockeyplanner/templates/plan_viewer.html:13
+#: src/hockeyplanner/templates/plan_viewer.html:14
 msgid "Drill navigation"
 msgstr ""
 
-#: src/hockeyplanner/templates/plan_viewer.html:14
+#: src/hockeyplanner/templates/plan_viewer.html:15
 msgid "← Previous"
 msgstr ""
 
-#: src/hockeyplanner/templates/plan_viewer.html:16
+#: src/hockeyplanner/templates/plan_viewer.html:17
 msgid "Next →"
 msgstr ""
 
@@ -1122,6 +1205,34 @@ msgstr ""
 msgid "Search by title, description, or owner"
 msgstr ""
 
+#: src/hockeyplanner/templates/public_drills.html:9
+msgid "Get inspired. Create. Plan."
+msgstr ""
+
+#: src/hockeyplanner/templates/public_drills.html:10
+msgid ""
+"Explore a selection of hockey drills in our public library. Use these "
+"drills as inspiration for your next practices."
+msgstr ""
+
+#: src/hockeyplanner/templates/public_drills.html:12
+msgid ""
+"Create your free account to design your own drills, build practice plans,"
+" and share them with your coaching team."
+msgstr ""
+
+#: src/hockeyplanner/templates/public_drills.html:30 web/drill-library.js:186
+msgid "Preview"
+msgstr ""
+
+#: src/hockeyplanner/templates/public_drills.html:36 web/drill-library.js:111
+msgid "No drills match your filters."
+msgstr ""
+
+#: src/hockeyplanner/templates/public_drills.html:38
+msgid "No platform drills have been published yet."
+msgstr ""
+
 #: src/hockeyplanner/templates/register.html:8
 msgid "Username"
 msgstr ""
@@ -1162,27 +1273,23 @@ msgstr ""
 msgid "Permanently delete my account"
 msgstr ""
 
-#: src/hockeyplanner/templates/share.html:9 web/plans.js:146 web/plans.js:470
+#: src/hockeyplanner/templates/share.html:12 web/plans.js:159 web/plans.js:484
 msgid "View Fullscreen"
 msgstr ""
 
-#: src/hockeyplanner/templates/share.html:10 web/plans.js:115
-msgid "Print PDF"
-msgstr ""
-
-#: src/hockeyplanner/templates/share.html:13
+#: src/hockeyplanner/templates/share.html:16
 msgid "Accept shared plan"
 msgstr ""
 
-#: src/hockeyplanner/templates/share.html:15
+#: src/hockeyplanner/templates/share.html:18
 msgid "Complete account setup to accept"
 msgstr ""
 
-#: src/hockeyplanner/templates/share.html:17
+#: src/hockeyplanner/templates/share.html:20
 msgid "Sign in to accept"
 msgstr ""
 
-#: src/hockeyplanner/templates/share.html:28 web/plans.js:187
+#: src/hockeyplanner/templates/share.html:31 web/plans.js:201
 #, python-format
 msgid "Shared by %(owner)s"
 msgstr ""
@@ -1275,22 +1382,32 @@ msgid ""
 msgstr ""
 
 #: src/hockeyplanner/templates/welcome.html:65
+msgid ""
+"Find your next drill. View rink diagrams and print PDFs to take to "
+"practice, with no account required."
+msgstr ""
+
+#: src/hockeyplanner/templates/welcome.html:66
+msgid "Browse drills"
+msgstr ""
+
+#: src/hockeyplanner/templates/welcome.html:73
 #: src/hockeyplanner/templates/welcome_header.html:7
 msgid "About us"
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:66
+#: src/hockeyplanner/templates/welcome.html:74
 msgid "More Than a Game. A Community."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:69
+#: src/hockeyplanner/templates/welcome.html:77
 msgid ""
 "Hockey is more than a sport. It is a cultural expression, a shared "
 "passion and a tradition that brings people together across generations, "
 "backgrounds and communities."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:70
+#: src/hockeyplanner/templates/welcome.html:78
 msgid ""
 "Behind every young player stepping onto the ice, there is a story. A "
 "story of parents waking up early on cold winter mornings, tying skates, "
@@ -1299,7 +1416,7 @@ msgid ""
 "childhood dream."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:71
+#: src/hockeyplanner/templates/welcome.html:79
 msgid ""
 "These parents are at the heart of hockey. On and off the ice, they "
 "dedicate their time, energy and enthusiasm to keeping this tradition "
@@ -1308,25 +1425,25 @@ msgid ""
 "hockey can have on children's lives."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:72
+#: src/hockeyplanner/templates/welcome.html:80
 msgid ""
 "But being a volunteer coach also comes with challenges. Between family, "
 "work and everyday responsibilities, finding the time to prepare "
 "meaningful, engaging and well-structured practices is not always easy."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:73
+#: src/hockeyplanner/templates/welcome.html:81
 msgid "That's where Hockey Planner was born."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:74
+#: src/hockeyplanner/templates/welcome.html:82
 msgid ""
 "Created by a parent and volunteer coach, Hockey Planner started with a "
 "simple idea: to make life easier for those who dedicate their time to "
 "helping young players grow."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:75
+#: src/hockeyplanner/templates/welcome.html:83
 msgid ""
 "A place where coaches can create drills, organize practices, share ideas "
 "and collaborate with one another. A tool designed to simplify "
@@ -1334,21 +1451,21 @@ msgid ""
 "community."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:76
+#: src/hockeyplanner/templates/welcome.html:84
 msgid ""
 "Because every minute saved planning is more time to focus on what truly "
 "matters: helping children develop their skills, build friendships, gain "
 "confidence and, above all, enjoy the game."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:77
+#: src/hockeyplanner/templates/welcome.html:85
 msgid ""
 "Hockey Planner is our small contribution to a much bigger tradition. It "
 "is a way of giving back to the community and supporting the people who "
 "make hockey possible, one practice at a time."
 msgstr ""
 
-#: src/hockeyplanner/templates/welcome.html:78
+#: src/hockeyplanner/templates/welcome.html:86
 msgid ""
 "Built by a volunteer coach. Inspired by the community. Dedicated to the "
 "next generation."
@@ -1537,270 +1654,266 @@ msgstr ""
 msgid "Edit Visually"
 msgstr ""
 
-#: web/drawing.js:401
+#: web/drawing.js:444
 #, python-format
 msgid "Rink thumbnail for %(title)s"
 msgstr ""
 
-#: web/drill-library.js:49
-msgid "Show description"
-msgstr ""
-
-#: web/drill-library.js:52
-msgid "Hide description"
-msgstr ""
-
-#: web/drill-library.js:63
-#, python-format
-msgid "Download %(format)s for %(title)s"
-msgstr ""
-
-#: web/drill-library.js:73 web/editor.js:788 web/plan-invite.js:43
-#: web/plans.js:121
-msgid "Could not generate the PDF."
-msgstr ""
-
-#: web/drill-library.js:74
-msgid "Could not download the PNG. Try again."
-msgstr ""
-
-#: web/drill-library.js:121
+#: web/drill-filters.js:58
 #, python-format
 msgid "%(visible)d of %(total)d drills"
 msgstr ""
 
-#: web/drill-library.js:122
+#: web/drill-filters.js:59
 #, python-format
 msgid "%(count)d drill"
 msgid_plural "%(count)d drills"
 msgstr[0] ""
 msgstr[1] ""
 
-#: web/drill-library.js:126
-msgid "No drills match your filters."
+#: web/drill-library.js:40
+msgid "Show description"
 msgstr ""
 
-#: web/drill-library.js:126
+#: web/drill-library.js:43
+msgid "Hide description"
+msgstr ""
+
+#: web/drill-library.js:54
+#, python-format
+msgid "Download %(format)s for %(title)s"
+msgstr ""
+
+#: web/drill-library.js:64 web/editor.js:860 web/plan-invite.js:46
+#: web/plans.js:134 web/public-drills.js:38
+msgid "Could not generate the PDF."
+msgstr ""
+
+#: web/drill-library.js:65
+msgid "Could not download the PNG. Try again."
+msgstr ""
+
+#: web/drill-library.js:111
 msgid "Drills you save will appear here."
 msgstr ""
 
-#: web/drill-library.js:153
+#: web/drill-library.js:148
 msgid "Open in Editor"
 msgstr ""
 
-#: web/drill-library.js:154
+#: web/drill-library.js:149
 #, python-format
 msgid "Open %(title)s in the editor"
 msgstr ""
 
-#: web/drill-library.js:159
+#: web/drill-library.js:154
 #, python-format
 msgid "Delete %(title)s"
 msgstr ""
 
-#: web/drill-library.js:161
+#: web/drill-library.js:156
 #, python-format
 msgid "Delete “%(title)s” from the library?"
 msgstr ""
 
-#: web/drill-library.js:161
+#: web/drill-library.js:156
 msgid "Delete drill"
 msgstr ""
 
-#: web/drill-library.js:166
+#: web/drill-library.js:161
 msgid "Could not delete the drill."
 msgstr ""
 
-#: web/drill-library.js:181
+#: web/drill-library.js:176
 msgid "Copy"
 msgstr ""
 
-#: web/drill-library.js:185
+#: web/drill-library.js:180
 msgid "Drill copied to your library."
 msgstr ""
 
-#: web/drill-library.js:188
+#: web/drill-library.js:183
 #, python-format
 msgid "Copy %(title)s"
 msgstr ""
 
-#: web/drill-library.js:191
-msgid "Preview"
-msgstr ""
-
-#: web/drill-library.js:195
+#: web/drill-library.js:190
 #, python-format
 msgid "Preview %(title)s"
 msgstr ""
 
-#: web/drill-library.js:213
+#: web/drill-library.js:208
 msgid "Could not load the drill library. Reload the page to try again."
 msgstr ""
 
-#: web/editor.js:199
+#: web/editor.js:228
 msgid "Drag from the start point to the destination to draw a movement."
 msgstr ""
 
-#: web/editor.js:200
+#: web/editor.js:229
 msgid ""
 "Drag to draw a curve. Move the pointer off the straight path to shape the"
 " curve."
 msgstr ""
 
-#: web/editor.js:201
+#: web/editor.js:230
 msgid "Drag across the rink to draw a freehand path."
 msgstr ""
 
-#: web/editor.js:202
+#: web/editor.js:231
 msgid "Click the rink to place the marker."
 msgstr ""
 
-#: web/editor.js:203
+#: web/editor.js:232
 msgid "Choose a number from 1 to 9, then click the rink to mark the step."
 msgstr ""
 
-#: web/editor.js:205
+#: web/editor.js:234
 #, python-format
 msgid "%(count)d items selected. Drag any selected item to move the group."
 msgstr ""
 
-#: web/editor.js:206
+#: web/editor.js:235
 msgid ""
 "Drag a circular handle to change the movement length, or drag the line to"
 " move it."
 msgstr ""
 
-#: web/editor.js:207
+#: web/editor.js:236
 msgid "Choose blue or red in the Player tool to change the selected players."
 msgstr ""
 
-#: web/editor.js:208
-msgid "Drag to move the goal. Use the rotation buttons to change its angle."
+#: web/editor.js:237
+msgid "Drag to move the marker. Use the rotation buttons to change its angle."
 msgstr ""
 
-#: web/editor.js:209
+#: web/editor.js:238
 msgid "Click the rink where the player should pivot."
 msgstr ""
 
-#: web/editor.js:210
+#: web/editor.js:239
+msgid "Click the rink where the player should dive and get up."
+msgstr ""
+
+#: web/editor.js:240
 msgid "Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac)."
 msgstr ""
 
-#: web/editor.js:452
+#: web/editor.js:482
 msgid "Exit Fullscreen"
 msgstr ""
 
-#: web/editor.js:529
+#: web/editor.js:559
 #, python-format
 msgid "Object copied."
 msgid_plural "%(count)d objects copied."
 msgstr[0] ""
 msgstr[1] ""
 
-#: web/editor.js:556
+#: web/editor.js:586
 #, python-format
 msgid "Object pasted."
 msgid_plural "%(count)d objects pasted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: web/editor.js:587
+#: web/editor.js:652
 msgid "Discard unsaved changes?"
 msgstr ""
 
-#: web/editor.js:587
+#: web/editor.js:652
 msgid "Discard changes"
 msgstr ""
 
-#: web/editor.js:617
+#: web/editor.js:683
 msgid "New drill."
 msgstr ""
 
-#: web/editor.js:628
+#: web/editor.js:694
 msgid "Make this drill available to all users"
 msgstr ""
 
-#: web/editor.js:628
+#: web/editor.js:694
 msgid "Save the drill first"
 msgstr ""
 
-#: web/editor.js:638
+#: web/editor.js:704
 msgid ""
 "Make the saved drill available to all Hockey Planner users? They can "
 "copy, use, and share it."
 msgstr ""
 
-#: web/editor.js:639
+#: web/editor.js:705
 msgid ""
 "Remove this drill from the platform library and disable its platform "
 "share link?"
 msgstr ""
 
-#: web/editor.js:640
+#: web/editor.js:706
 msgid "Publish drill"
 msgstr ""
 
-#: web/editor.js:640
+#: web/editor.js:706
 msgid "Unpublish drill"
 msgstr ""
 
-#: web/editor.js:644
+#: web/editor.js:710
 msgid "Drill published to the platform."
 msgstr ""
 
-#: web/editor.js:644
+#: web/editor.js:710
 msgid "Drill unpublished."
 msgstr ""
 
-#: web/editor.js:646
+#: web/editor.js:712
 msgid "Could not update platform visibility."
 msgstr ""
 
-#: web/editor.js:664 web/editor.js:743 web/export.js:144
+#: web/editor.js:730 web/editor.js:815 web/export.js:157 web/export.js:299
 msgid "Untitled Drill"
 msgstr ""
 
-#: web/editor.js:685
+#: web/editor.js:751
 #, python-format
 msgid "Saved a copy as “%(title)s”."
 msgstr ""
 
-#: web/editor.js:685
+#: web/editor.js:751
 msgid "Drill saved to the library."
 msgstr ""
 
-#: web/editor.js:685
+#: web/editor.js:751
 msgid "Drill updated."
 msgstr ""
 
-#: web/editor.js:687
+#: web/editor.js:753
 msgid "Could not save the drill. Try again."
 msgstr ""
 
-#: web/editor.js:726
+#: web/editor.js:798
 msgid ""
 "This browser could not keep your sample drill. Enable browser storage and"
 " try again."
 msgstr ""
 
-#: web/editor.js:752
+#: web/editor.js:824
 #, python-format
 msgid "%(title)s (copy)"
 msgstr ""
 
-#: web/editor.js:766
+#: web/editor.js:838
 msgid "Enter a name different from the original drill."
 msgstr ""
 
-#: web/editor.js:779
+#: web/editor.js:851
 msgid "Save your changes before exporting with a public QR code."
 msgstr ""
 
-#: web/editor.js:786
+#: web/editor.js:858
 msgid "PNG file ready."
 msgstr ""
 
-#: web/editor.js:789
+#: web/editor.js:861
 msgid "Could not generate the PNG file."
 msgstr ""
 
@@ -1809,6 +1922,14 @@ msgid ""
 "Free accounts include a public QR code in exported drill PDFs. Anyone "
 "with the code can view the saved drill. Upgrade to Full Access to export "
 "drill PDFs without public sharing."
+msgstr ""
+
+#: web/export.js:93
+msgid "Hockey Planner Public Drill Library"
+msgstr ""
+
+#: web/export.js:95
+msgid "This drill is available in the public library."
 msgstr ""
 
 #: web/export.js:95
@@ -1826,19 +1947,19 @@ msgstr ""
 msgid "Movement Legend"
 msgstr ""
 
-#: web/export.js:192
+#: web/export.js:196
 msgid "Description (continued)"
 msgstr ""
 
-#: web/export.js:207
+#: web/export.js:211
 msgid "Image encoding failed"
 msgstr ""
 
-#: web/export.js:256 web/export.js:271
+#: web/export.js:260 web/export.js:308 web/export.js:336
 msgid "Scan to view drill"
 msgstr ""
 
-#: web/export.js:266
+#: web/export.js:331
 msgid "Scan to view full plan"
 msgstr ""
 
@@ -1873,7 +1994,7 @@ msgstr ""
 msgid "Show %(label)s"
 msgstr ""
 
-#: web/plan-invite.js:28
+#: web/plan-invite.js:29
 msgid "Shared plan added to Shared with me."
 msgstr ""
 
@@ -1993,169 +2114,169 @@ msgstr ""
 msgid "%(position)d of %(total)d"
 msgstr ""
 
-#: web/plans.js:62
+#: web/plans.js:73
 #, python-format
 msgid "Updated %(date)s"
 msgstr ""
 
-#: web/plans.js:67
+#: web/plans.js:78
 msgid "Update date not recorded"
 msgstr ""
 
-#: web/plans.js:105 web/plans.js:259
+#: web/plans.js:116 web/plans.js:273
 #, python-format
 msgid "%(title)s · Platform Drill"
 msgstr ""
 
-#: web/plans.js:126
+#: web/plans.js:139
 #, python-format
 msgid "Print PDF for %(title)s"
 msgstr ""
 
-#: web/plans.js:139
+#: web/plans.js:152
 msgid "No saved practice plans."
 msgstr ""
 
-#: web/plans.js:148
+#: web/plans.js:161
 msgid "Delete Plan"
 msgstr ""
 
-#: web/plans.js:149
+#: web/plans.js:162
 #, python-format
 msgid "Delete the plan “%(title)s”?"
 msgstr ""
 
-#: web/plans.js:149
+#: web/plans.js:162
 msgid "Delete plan"
 msgstr ""
 
-#: web/plans.js:155
+#: web/plans.js:168
 msgid "Plan deleted."
 msgstr ""
 
-#: web/plans.js:157
+#: web/plans.js:170
 msgid "Could not delete the plan on the application server."
 msgstr ""
 
-#: web/plans.js:163
+#: web/plans.js:176
 msgid "Edit Plan"
 msgstr ""
 
-#: web/plans.js:181
+#: web/plans.js:195
 msgid "My drill"
 msgstr ""
 
-#: web/plans.js:260
+#: web/plans.js:274
 #, python-format
 msgid "%(title)s · Shared by %(owner)s"
 msgstr ""
 
-#: web/plans.js:273
+#: web/plans.js:287
 #, python-format
 msgid "Minutes for %(title)s"
 msgstr ""
 
-#: web/plans.js:278
+#: web/plans.js:292
 msgid "min"
 msgstr ""
 
-#: web/plans.js:281
+#: web/plans.js:295
 #, python-format
 msgid "Move %(title)s up"
 msgstr ""
 
-#: web/plans.js:284
+#: web/plans.js:298
 #, python-format
 msgid "Move %(title)s down"
 msgstr ""
 
-#: web/plans.js:285
+#: web/plans.js:299
 msgid "Remove"
 msgstr ""
 
-#: web/plans.js:309
+#: web/plans.js:323
 msgid "No drills match your search."
 msgstr ""
 
-#: web/plans.js:309
+#: web/plans.js:323
 msgid "No drills available."
 msgstr ""
 
-#: web/plans.js:330
+#: web/plans.js:344
 msgid "Added"
 msgstr ""
 
-#: web/plans.js:330
+#: web/plans.js:344
 msgid "Add"
 msgstr ""
 
-#: web/plans.js:332
+#: web/plans.js:346
 #, python-format
 msgid "Added %(title)s · %(source)s"
 msgstr ""
 
-#: web/plans.js:332
+#: web/plans.js:346
 #, python-format
 msgid "Add %(title)s · %(source)s"
 msgstr ""
 
-#: web/plans.js:384
+#: web/plans.js:398
 msgid "Enter a name for the plan."
 msgstr ""
 
-#: web/plans.js:389
+#: web/plans.js:403
 msgid "Select at least one drill."
 msgstr ""
 
-#: web/plans.js:405
+#: web/plans.js:419
 msgid "Plan saved."
 msgstr ""
 
-#: web/plans.js:407
+#: web/plans.js:421
 msgid "Could not save the plan. Try again."
 msgstr ""
 
-#: web/plans.js:432
+#: web/plans.js:446
 msgid "No practice plans have been shared with you."
 msgstr ""
 
-#: web/plans.js:437
+#: web/plans.js:451
 #, python-format
 msgid "Shared by %(owner)s · Read-only"
 msgstr ""
 
-#: web/plans.js:441
+#: web/plans.js:455
 msgid "Copy to My Account"
 msgstr ""
 
-#: web/plans.js:446
+#: web/plans.js:460
 msgid "Plan and drills copied to your account."
 msgstr ""
 
-#: web/plans.js:447
+#: web/plans.js:461
 msgid "Copied to My Account"
 msgstr ""
 
-#: web/plans.js:456
+#: web/plans.js:470
 msgid "Remove from Shared with me"
 msgstr ""
 
-#: web/plans.js:457
+#: web/plans.js:471
 #, python-format
 msgid ""
 "Remove “%(title)s” from Shared with me? Any copies in your account will "
 "be kept."
 msgstr ""
 
-#: web/plans.js:457
+#: web/plans.js:471
 msgid "Remove plan"
 msgstr ""
 
-#: web/plans.js:463
+#: web/plans.js:477
 msgid "Plan removed from Shared with me."
 msgstr ""
 
-#: web/plans.js:507
+#: web/plans.js:522
 msgid "Could not load the practice plans."
 msgstr ""
 

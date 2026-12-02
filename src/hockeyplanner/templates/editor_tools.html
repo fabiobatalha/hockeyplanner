@@ -1,10 +1,10 @@
 {% macro tool(id, label, icon, letter=false) %}
 <button type="button" class="tool" data-tool="{{ id }}" aria-pressed="{{ 'true' if id == 'select' else 'false' }}"
-  {% if id == 'player' %}aria-controls="player-options" aria-expanded="false"{% endif %}>
-  {% if id == 'pivot' %}
+  {% if id in ('player', 'order') %}aria-controls="{{ id }}-options" aria-expanded="false"{% endif %}>
+  {% if id in ('pivot', 'jumpBar', 'dive') %}
   <canvas class="tool-icon" width="32" height="32" aria-hidden="true"></canvas>
   {% else %}
-  <span class="tool-icon{% if letter %} letter-icon{% endif %}{% if id == 'referee' %} referee-icon{% endif %}" aria-hidden="true">{{ icon }}</span>
+  <span class="tool-icon{% if letter %} letter-icon{% endif %}{% if id == 'referee' %} referee-icon{% endif %}"{% if id != 'order' %} aria-hidden="true"{% endif %}>{{ icon }}</span>
   {% endif %}
   {{ label }}
 </button>
@@ -26,22 +26,24 @@
     </div>
   </div>
   {{ tool('cone', gettext('Cone'), '▲') }}
+  {{ tool('jumpBar', gettext('Jump bar'), '▬') }}
   {{ tool('coach', gettext('Coach'), 'C', true) }}
   {{ tool('goal', gettext('Goal'), '∩') }}
   {{ tool('goalie', gettext('Goalie'), 'G', true) }}
   {{ tool('puck', gettext('Puck'), '●') }}
   {{ tool('pucks', gettext('Puck pile'), '⠿') }}
   {{ tool('shot', gettext('Shot on goal'), '◎') }}
-  {{ tool('order', gettext('Step number'), '1', true) }}
   {{ tool('referee', gettext('Referee'), 'R', true) }}
   {{ tool('start', gettext('Start'), '▶') }}
   {{ tool('end', gettext('End'), '■') }}
-</div>
-<div id="order-options" class="order-options" hidden>
-  <label for="order-number">{{ gettext("Step number") }}</label>
-  <select id="order-number">
-    {% for number in range(1, 10) %}<option>{{ number }}</option>{% endfor %}
-  </select>
+  <div class="order-tool">
+    {{ tool('order', gettext('Step number'), '1', true) }}
+    <div id="order-options" role="group" aria-label="{{ gettext('Step number') }}" hidden>
+      {% for number in range(1, 10) %}
+      <button type="button" data-order-number="{{ number }}" aria-pressed="{{ 'true' if number == 1 else 'false' }}">{{ number }}</button>
+      {% endfor %}
+    </div>
+  </div>
 </div>
 <h3>{{ gettext("Movements") }}</h3>
 <div id="movement-tools" class="tool-list">
@@ -55,4 +57,5 @@
   {{ tool('backwardPuckStop', gettext('Backward with puck and stop'), '◠◡') }}
   {{ tool('pass', gettext('Pass'), '⇢') }}
   {{ tool('pivot', gettext('Pivot'), '') }}
+  {{ tool('dive', gettext('Dive and get up'), '') }}
 </div>

@@ -3,13 +3,14 @@ import { navigateWithMessage, showActionMessage } from './action-message.js'
 import { currentPresentedDrill, presentPlan } from './plan-viewer.js'
 import { activityThumbnail } from './drawing.js'
 import { exportActivity, exportTrainingPlan } from './export.js'
+import { choosePlanPdfFormat } from './plan-pdf-format.js'
 import { claimPlanLink } from './library.js'
 import { renderMarkdown } from './markdown.js'
 import { appUrl } from './urls.js'
 
 const get = id => document.getElementById(id)
 const preview = get('shared-preview')
-const { plan, token, start_index: startIndex = 0 } = JSON.parse(preview.textContent)
+const { plan, token, platform, standalone, start_index: startIndex = 0 } = JSON.parse(preview.textContent)
 const printDrill = preview.dataset.printDrill === 'true'
 const accept = get('accept-plan-link')
 const print = get('print-plan-link')
@@ -35,10 +36,12 @@ accept?.addEventListener('click', async () => {
 get('fullscreen-plan-link').addEventListener('click', () => presentPlan(plan.name, plan.activities, { startIndex }))
 
 async function printPdf(button, drill) {
+  const format = drill ? 'standard' : await choosePlanPdfFormat()
+  if (!format) return
   button.disabled = true
   try {
-    if (drill) await exportActivity(drill, 'pdf', token)
-    else await exportTrainingPlan(plan.name, plan.activities, token)
+    if (drill) await exportActivity(drill, 'pdf', token, { platform })
+    else await exportTrainingPlan(plan.name, plan.activities, token, { compact: format === 'compact' })
   } catch {
     showActionMessage(gettext('Could not generate the PDF.'))
   } finally {
@@ -46,7 +49,9 @@ async function printPdf(button, drill) {
   }
 }
 
-print.addEventListener('click', () => printPdf(print, printDrill ? plan.activities[startIndex] : null))
+print.addEventListener('click', () => printPdf(print, printDrill || standalone ? plan.activities[startIndex] : null))
+const viewerPlanPrint = get('print-viewer-plan')
+viewerPlanPrint?.addEventListener('click', () => printPdf(viewerPlanPrint))
 
 const viewerPrint = get('print-viewer-drill')
 viewerPrint?.addEventListener('click', () => {

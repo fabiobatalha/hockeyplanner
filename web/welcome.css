@@ -60,7 +60,9 @@ body[data-page="welcome"] .welcome-hero h1 {
 .welcome-button:hover { background: #a81731; }
 .welcome-secondary { color: white; font-size: .94rem; font-weight: 700; text-decoration: underline; text-underline-offset: .28em; }
 
-.welcome-features, .welcome-about { scroll-margin-top: 5.25rem; }
+.welcome-features, .welcome-about, .welcome-library { scroll-margin-top: 5.25rem; }
+.welcome-library { background: #e3edf9; padding-block: clamp(2rem, 5vw, 3.5rem); }
+.welcome-library p { margin: .75rem 0 1.25rem; max-width: 40rem; }
 .welcome-features { padding-block: clamp(3rem, 6.5vw, 6.25rem); }
 .welcome-feature-intro {
   display: grid;
@@ -69,7 +71,7 @@ body[data-page="welcome"] .welcome-hero h1 {
   gap: 2rem clamp(2rem, 6vw, 5rem);
 }
 .welcome-features .welcome-kicker { color: var(--welcome-blue); }
-body[data-page="welcome"] :is(.welcome-features, .welcome-about) h2 {
+body[data-page="welcome"] :is(.welcome-features, .welcome-about, .welcome-library) h2 {
   margin-top: .55rem;
   font-size: clamp(2.05rem, 4.6vw, 4.4rem);
   letter-spacing: -.062em;

@@ -143,7 +143,10 @@ class Point(BaseModel):
 
 
 class Marker(Point):
-    type: Literal["player", "cone", "coach", "goal", "goalie", "puck", "pucks", "shot", "order", "referee", "pivot", "start", "end"]
+    type: Literal[
+        "player", "cone", "coach", "goal", "goalie", "puck", "pucks", "shot",
+        "order", "referee", "pivot", "start", "end", "jumpBar", "dive",
+    ]
     team: Literal["A", "B"] | None = None
     number: Annotated[int, Field(ge=1, le=9)] | None = None
     rotation: FiniteFloat | None = None
@@ -171,6 +174,7 @@ class Movement(Point):
 
 
 RinkItem = Annotated[Marker | Movement, Field(discriminator="type")]
+DrillLevel = Literal[7, 9, 11, 13, 15, 18]
 
 
 class Drill(BaseModel):
@@ -181,6 +185,15 @@ class Drill(BaseModel):
     description: str
     layout: Literal["full", "half", "quarter"] = "full"
     items: list[RinkItem]
+    min_level: DrillLevel | None = None
+    max_level: DrillLevel | None = None
+
+    @model_validator(mode="after")
+    def validate_level_range(self) -> Self:
+        low, high = self.min_level, self.max_level
+        if (low is None) != (high is None) or (low is not None and high is not None and low > high):
+            raise ValueError("Select both levels, with the minimum at or below the maximum.")
+        return self
 
 
 class PlanDrill(Drill):

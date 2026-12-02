@@ -1,0 +1,10 @@
+{% macro goalie_filter(id, disabled=false) %}
+<div class="library-type-field goalie-filter">
+  <label for="{{ id }}">{{ gettext("Goalie") }}</label>
+  <select id="{{ id }}"{% if disabled %} disabled{% endif %}>
+    <option value="all">{{ gettext("All") }}</option>
+    <option value="with">{{ gettext("With goalie") }}</option>
+    <option value="without">{{ gettext("Without goalie") }}</option>
+  </select>
+</div>
+{% endmacro %}

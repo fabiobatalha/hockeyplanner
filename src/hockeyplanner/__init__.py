@@ -68,7 +68,7 @@ def create_app(
         PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies,
     ))
 
-    app.register_blueprint(create_pages(accounts, library, sharing))
+    app.register_blueprint(create_pages(accounts, library, sharing, public_root))
 
     @app.errorhandler(HTTPException)
     def http_error(error):

@@ -1,6 +1,11 @@
 import { gettext } from './i18n.js'
 export const width = 1000
 export const height = 460
+
+const rinkLogo = new Image()
+rinkLogo.src = new URL('./rink-logo.webp', import.meta.url).href
+await rinkLogo.decode().catch(() => {})
+
 export function rinkWidth(layout) {
   return layout === 'half' || layout === 'quarter' ? width / 2 : width
 }
@@ -15,6 +20,7 @@ export const playerTeamColors = { A: '#174fc9', B: '#bb3345' }
 export const markers = {
   player: [gettext('Player'), 'P', playerTeamColors.A],
   cone: [gettext('Cone'), '▲', '#db561b'],
+  jumpBar: [gettext('Jump bar'), '▬', '#111111'],
   coach: [gettext('Coach'), 'C', '#7947ad'],
   goal: [gettext('Goal'), '∩', '#bb3345'],
   goalie: [gettext('Goalie'), 'G', '#157869'],
@@ -26,6 +32,7 @@ export const markers = {
   start: [gettext('Start'), '▶', '#157869'],
   end: [gettext('End'), '■', '#bb3345'],
   pivot: [gettext('Pivot'), '', '#b45309'],
+  dive: [gettext('Dive and get up'), '', '#0d627b'],
 }
 
 export const movements = {
@@ -42,7 +49,7 @@ export const movements = {
 
 export function movementLegend(items) {
   const used = new Set(items.map(item => item.type))
-  const types = [...Object.keys(movements), 'pivot', 'shot', 'start', 'end']
+  const types = [...Object.keys(movements), 'pivot', 'dive', 'shot', 'start', 'end']
   return types.filter(type => used.has(type)).map(type => ({
     type,
     label: (movements[type] ?? markers[type])[0],
@@ -62,6 +69,19 @@ export function drawRink(ctx, clear = true) {
   ctx.clip()
   ctx.fillStyle = '#f9fcff'
   ctx.fillRect(0, 0, width, height)
+
+  if (rinkLogo.naturalWidth) {
+    const logos = [[48, 96, .14, -Math.PI / 2], [500, 190, .20, 0], [952, 96, .14, Math.PI / 2]]
+    for (const [x, logoWidth, opacity, angle] of logos) {
+      const logoHeight = logoWidth * rinkLogo.naturalHeight / rinkLogo.naturalWidth
+      ctx.save()
+      ctx.translate(x, height / 2)
+      ctx.rotate(angle)
+      ctx.globalAlpha = opacity
+      ctx.drawImage(rinkLogo, -logoWidth / 2, -logoHeight / 2, logoWidth, logoHeight)
+      ctx.restore()
+    }
+  }
 
   for (const [x, color, weight] of [
     [93, '#e17c8b', 2], [350, '#78a1eb', 8], [500, '#e17c8b', 6],
@@ -132,6 +152,12 @@ function drawMarker(ctx, item) {
       ctx.fillStyle = 'white'
       ctx.fillRect(-5, 2, 10, 2)
       break
+    case 'jumpBar':
+      ctx.fillRect(-12, -3, 24, 6)
+      ctx.fillStyle = '#bb3345'
+      ctx.fillRect(-14, -6, 4, 12)
+      ctx.fillRect(10, -6, 4, 12)
+      break
     case 'goal':
       ctx.fillRect(-15, 9, 30, 3)
       ctx.beginPath()
@@ -170,6 +196,23 @@ function drawMarker(ctx, item) {
       break
     case 'puck':
       dot(ctx, 0, 0, 7, color)
+      break
+    case 'dive':
+      ctx.lineCap = ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(-12, 13)
+      ctx.lineTo(12, 13)
+      ctx.moveTo(-6, -10)
+      ctx.lineTo(-6, 6)
+      ctx.moveTo(-10, 2)
+      ctx.lineTo(-6, 6)
+      ctx.lineTo(-2, 2)
+      ctx.moveTo(6, 6)
+      ctx.lineTo(6, -10)
+      ctx.moveTo(2, -6)
+      ctx.lineTo(6, -10)
+      ctx.lineTo(10, -6)
+      ctx.stroke()
       break
     case 'pivot':
       ctx.lineCap = ctx.lineJoin = 'round'

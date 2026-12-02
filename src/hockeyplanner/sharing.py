@@ -32,7 +32,8 @@ def find_plan(session: Session, owner_id: int, plan_id: str) -> LibraryRecord:
 
 
 def public_drill(drill: dict) -> dict:
-    return {key: drill[key] for key in ("id", "title", "description", "layout", "items", "duration_minutes") if key in drill}
+    fields = ("id", "title", "description", "layout", "items", "duration_minutes", "min_level", "max_level")
+    return {key: drill[key] for key in fields if key in drill}
 
 
 def public_owner(session: Session, owner_id: int) -> dict:
@@ -155,6 +156,17 @@ class Sharing:
                 DrillShareLink.owner_id == owner_id, DrillShareLink.drill_id == drill_id,
             ))
 
+    def public_platform_drills(self) -> list[dict]:
+        with self.sessions() as session:
+            rows = session.execute(
+                select(PlatformDrill.token, LibraryRecord.body)
+                .join(LibraryRecord, and_(LibraryRecord.owner_id == PlatformDrill.owner_id,
+                                          LibraryRecord.id == PlatformDrill.drill_id))
+                .where(LibraryRecord.collection == "drills", LibraryRecord.body.is_not(None))
+                .order_by(LibraryRecord.revision.desc(), PlatformDrill.token)
+            )
+            return [{"token": token, "drill": public_drill(json.loads(body))} for token, body in rows]
+
     def preview_link(self, token: str, drill_id: str | None = None, *, include_plan: bool = False) -> dict:
         with self.sessions() as session:
             if drill_id is not None:
@@ -167,7 +179,9 @@ class Sharing:
                     ))
                 if standalone:
                     drill = public_drill(json.loads(find_record(session, standalone.owner_id, drill_id, "drills").body))
-                    return {**public_owner(session, standalone.owner_id), "standalone": True,
+                    platform = isinstance(standalone, PlatformDrill)
+                    owner = {"owner": "Hockey Planner", "owner_free": False} if platform else public_owner(session, standalone.owner_id)
+                    return {**owner, "standalone": True, "platform": platform,
                             "plan": {"name": drill["title"], "activities": [drill]}}
             link = find_link(session, token)
             record = find_plan(session, link.owner_id, link.plan_id)

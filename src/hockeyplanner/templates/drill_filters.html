@@ -1,0 +1,34 @@
+{% from "goalie_filter.html" import goalie_filter %}
+<div id="library-filters" class="card library-toolbar drill-filters" role="search" aria-label="{{ gettext('Search drills') }}">
+  <div class="library-search-field">
+    <label for="library-search">{{ gettext("Search drills") }}</label>
+    <input id="library-search" type="search" placeholder="{{ gettext('Search by name or description') }}" aria-controls="activity-list" disabled>
+  </div>
+  <div class="library-type-field">
+    <label for="library-type">{{ gettext("Drill type") }}</label>
+    <select id="library-type" aria-controls="activity-list" disabled>
+      <option value="all">{{ gettext("All drills") }}</option>
+      {% if page == 'drills' %}<option value="personal">{{ gettext("Personal Drill") }}</option>{% endif %}
+      <option value="platform">{{ gettext("Platform Drill") }}</option>
+    </select>
+  </div>
+  {{ goalie_filter("library-goalie", true) }}
+  <div class="library-type-field">
+    <label for="filter-min-level">{{ gettext("Minimum level") }}</label>
+    <select id="filter-min-level" aria-controls="activity-list" disabled>
+      <option value="">{{ gettext("Any level") }}</option>
+      {% for level in drill_levels %}<option value="{{ level }}">{{ gettext("U%(level)s", level=level) }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="library-type-field">
+    <label for="filter-max-level">{{ gettext("Maximum level") }}</label>
+    <select id="filter-max-level" aria-controls="activity-list" disabled>
+      <option value="">{{ gettext("Any level") }}</option>
+      {% for level in drill_levels %}<option value="{{ level }}">{{ gettext("U%(level)s", level=level) }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="library-filter-footer">
+    <p id="library-status" class="status" role="status" aria-atomic="true">{{ gettext("Loading drills…") }}</p>
+    <button id="clear-library-filters" type="button" disabled>{{ gettext("Clear filters") }}</button>
+  </div>
+</div>

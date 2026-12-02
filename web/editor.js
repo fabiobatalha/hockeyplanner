@@ -32,6 +32,13 @@ for (const element of document.querySelectorAll('.topbar, .page-heading, .rink-c
 }
 window.addEventListener('resize', fitRink)
 const title = get('title')
+const minLevel = get('min-level')
+const maxLevel = get('max-level')
+const levelPicker = get('drill-levels')
+const levelSummary = get('drill-level-summary')
+const clearLevels = get('clear-drill-levels')
+const levelTicks = [...get('drill-level-ticks').children]
+const levels = levelTicks.map(tick => Number(tick.dataset.level))
 const rinkLayout = get('rink-layout')
 const description = await setupDescriptionEditor(get('description-editor'), get('description'), get('description-mode'))
 const save = get('save')
@@ -57,6 +64,8 @@ let tool = 'select'
 let shape = 'straight'
 let playerTeam = 'A'
 let playerOptionsOpen = false
+let orderOptionsOpen = false
+let orderNumber = 1
 let selected = new Set()
 let gesture = null
 let clipboard = []
@@ -73,15 +82,20 @@ const toolButtons = document.querySelectorAll('[data-tool]')
 const playerButton = document.querySelector('[data-tool=player]')
 const playerOptions = get('player-options')
 const teamButtons = playerOptions.querySelectorAll('button')
+const orderButton = document.querySelector('[data-tool=order]')
+const orderOptions = get('order-options')
+const orderButtons = orderOptions.querySelectorAll('button')
+const rotatableMarkers = new Set(['goal', 'jumpBar'])
 
 for (const button of toolButtons) {
   const id = button.dataset.tool
   const icon = button.querySelector('.tool-icon')
   const color = (markers[id] ?? movements[id])?.[2]
   if (color) icon.style.setProperty('--icon', color)
-  if (id === 'pivot') drawItem(icon.getContext('2d'), { type: 'pivot', x: 16, y: 16 })
+  if (icon instanceof HTMLCanvasElement) drawItem(icon.getContext('2d'), { type: id, x: 16, y: 16 })
   button.addEventListener('click', () => {
     if (gesture) return
+    orderOptionsOpen = id === 'order' && !orderOptionsOpen
     if (id === 'player') {
       playerOptionsOpen = !playerOptionsOpen
       if (playerOptionsOpen && !selectedPlayers().length) {
@@ -100,6 +114,15 @@ for (const button of toolButtons) {
 
 for (const button of teamButtons) {
   button.querySelector('.tool-icon').style.setProperty('--icon', playerTeamColors[button.dataset.playerTeam])
+}
+
+for (const button of orderButtons) {
+  button.addEventListener('click', () => {
+    orderNumber = Number(button.dataset.orderNumber)
+    orderOptionsOpen = false
+    render()
+    orderButton.focus()
+  })
 }
 
 function selectedPlayers() {
@@ -172,7 +195,13 @@ function render() {
   for (const button of toolButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool))
   }
-  get('order-options').hidden = tool !== 'order'
+  if (tool !== 'order') orderOptionsOpen = false
+  orderOptions.hidden = !orderOptionsOpen
+  orderButton.setAttribute('aria-expanded', String(orderOptionsOpen))
+  orderButton.querySelector('.tool-icon').textContent = orderNumber
+  for (const button of orderButtons) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.orderNumber) === orderNumber))
+  }
   get('undo').disabled = !undo.length || !!gesture
   get('redo').disabled = !redo.length || !!gesture
   get('remove').disabled = !selected.size || !!gesture
@@ -187,13 +216,13 @@ function render() {
     button.setAttribute('aria-pressed', String(active))
     button.disabled = !!gesture
   }
-  const goalSelected = item?.type === 'goal'
-  const rotation = get('goal-rotation')
-  rotation.hidden = !goalSelected
-  if (goalSelected) {
-    rotation.style.setProperty('--goal-x', (item.x / visibleWidth * 100) + '%')
-    rotation.style.setProperty('--goal-y', (item.y / visibleHeight * 100) + '%')
-    rotation.classList.toggle('left-of-goal', item.x > visibleWidth * .65)
+  const canRotate = rotatableMarkers.has(item?.type)
+  const rotation = get('marker-rotation')
+  rotation.hidden = !canRotate
+  if (canRotate) {
+    rotation.style.setProperty('--marker-x', (item.x / visibleWidth * 100) + '%')
+    rotation.style.setProperty('--marker-y', (item.y / visibleHeight * 100) + '%')
+    rotation.classList.toggle('left-of-marker', item.x > visibleWidth * .65)
     for (const button of rotation.querySelectorAll('button')) button.disabled = !!gesture
   }
   let hint = gettext('Drag from the start point to the destination to draw a movement.')
@@ -205,8 +234,9 @@ function render() {
   if (selected.size > 1) hint = gettext('%(count)d items selected. Drag any selected item to move the group.', { count: selected.size })
   if (resizable) hint = gettext('Drag a circular handle to change the movement length, or drag the line to move it.')
   if (players.length) hint += ' ' + gettext('Choose blue or red in the Player tool to change the selected players.')
-  if (goalSelected) hint = gettext('Drag to move the goal. Use the rotation buttons to change its angle.')
+  if (canRotate) hint = gettext('Drag to move the marker. Use the rotation buttons to change its angle.')
   if (tool === 'pivot') hint = gettext('Click the rink where the player should pivot.')
+  if (tool === 'dive') hint = gettext('Click the rink where the player should dive and get up.')
   if (selected.size) hint += ' ' + gettext('Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac).')
   get('hint').textContent = hint
 }
@@ -296,9 +326,9 @@ rink.addEventListener('pointerdown', event => {
     remember()
     const item = { type: tool, ...start }
     if (tool === 'player') item.team = playerTeam
-    if (tool === 'order') item.number = Number(get('order-number').value)
+    if (tool === 'order') item.number = orderNumber
     activity.items.push(item)
-    if (item.type === 'goal') {
+    if (rotatableMarkers.has(item.type)) {
       tool = 'select'
       selected.clear()
       selected.add(activity.items.length - 1)
@@ -510,7 +540,7 @@ get('remove').addEventListener('click', removeSelected)
 for (const button of document.querySelectorAll('[data-rotation]')) {
   button.addEventListener('click', () => {
     const item = singleSelectedItem()
-    if (gesture || item?.type !== 'goal') return
+    if (gesture || !rotatableMarkers.has(item?.type)) return
     remember()
     item.rotation = ((item.rotation ?? 0) + Number(button.dataset.rotation) + 360) % 360
     render()
@@ -577,6 +607,41 @@ document.addEventListener('keydown', event => {
 })
 
 title.addEventListener('input', () => { activity.title = title.value })
+function renderLevels() {
+  const active = activity.min_level != null && activity.max_level != null
+  const low = active ? levels.indexOf(activity.min_level) : 0
+  const high = active ? levels.indexOf(activity.max_level) : levels.length - 1
+  minLevel.value = low
+  maxLevel.value = high
+  const lowLabel = levelTicks[low].textContent
+  const highLabel = levelTicks[high].textContent
+  minLevel.setAttribute('aria-valuetext', lowLabel)
+  maxLevel.setAttribute('aria-valuetext', highLabel)
+  levelPicker.style.setProperty('--level-start', low / (levels.length - 1) * 100 + '%')
+  levelPicker.style.setProperty('--level-end', high / (levels.length - 1) * 100 + '%')
+  levelPicker.classList.toggle('level-selected', active)
+  levelPicker.classList.toggle('level-overlap', low === high)
+  levelSummary.value = active ? (low === high ? lowLabel : lowLabel + ' – ' + highLabel) : levelSummary.dataset.empty
+  for (const [index, tick] of levelTicks.entries()) {
+    tick.classList.toggle('selected-level', active && index >= low && index <= high)
+  }
+  clearLevels.disabled = !active
+}
+for (const handle of [minLevel, maxLevel]) {
+  handle.addEventListener('input', () => {
+    const low = minLevel.valueAsNumber
+    const high = maxLevel.valueAsNumber
+    activity.min_level = levels[handle === minLevel ? Math.min(low, high) : low]
+    activity.max_level = levels[handle === maxLevel ? Math.max(low, high) : high]
+    renderLevels()
+  })
+}
+clearLevels.addEventListener('click', () => {
+  delete activity.min_level
+  delete activity.max_level
+  renderLevels()
+  minLevel.focus()
+})
 
 function hasUnsavedChanges() {
   activity.description = description.getValue()
@@ -595,6 +660,7 @@ function load(next, isPublished = false) {
   activity = structuredClone(next)
   baseline = JSON.stringify(activity)
   title.value = activity.title
+  renderLevels()
   description.setValue(activity.description)
   undo.length = redo.length = 0
   selected.clear()
@@ -705,7 +771,13 @@ function readDemoDraft() {
     const draft = JSON.parse(localStorage.getItem(demoDraftKey))
     if (draft && typeof draft.title === 'string' && typeof draft.description === 'string'
         && ['full', 'half', 'quarter'].includes(draft.layout) && Array.isArray(draft.items)) {
-      return { ...fresh(), title: draft.title, description: draft.description, layout: draft.layout, items: draft.items }
+      const restored = { ...fresh(), title: draft.title, description: draft.description, layout: draft.layout, items: draft.items }
+      const supported = levels.includes(draft.min_level) && levels.includes(draft.max_level)
+      if (supported && draft.min_level <= draft.max_level) {
+        restored.min_level = draft.min_level
+        restored.max_level = draft.max_level
+      }
+      return restored
     }
   } catch {
     // Fall back to the original sample if the draft is unavailable.

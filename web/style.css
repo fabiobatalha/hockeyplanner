@@ -187,7 +187,7 @@ h2 { font-size: 1.05rem; letter-spacing: -.015em; }
   .editor-fullscreen-button[aria-pressed="false"] { width: 100%; }
   .editor-fullscreen > .editor-heading > :first-child { flex-basis: 0; }
 }
-.workspace { display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.workspace { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 1rem; align-items: start; }
 .editor { display: grid; gap: 1rem; min-width: 0; }
 .card { background: white; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 4px 12px #233d6210; }
 .tools, .details { padding: 1rem; }
@@ -200,11 +200,14 @@ h2 { font-size: 1.05rem; letter-spacing: -.015em; }
 .tool[aria-pressed="true"] { background: #e6efff; border-color: #88adf5; color: #133f9e; }
 .tool-icon { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; flex: none; font-size: 1.05rem; color: var(--icon, var(--blue)); }
 .letter-icon { background: var(--icon, var(--blue)); color: white; border-radius: 50%; font-size: .8rem; font-weight: 750; }
-.player-tool { display: grid; gap: .3rem; grid-column: span 2; }
+.player-tool, .order-tool { display: grid; gap: .3rem; }
+.player-tool { grid-column: span 2; }
+.order-tool { grid-column: 1 / -1; }
 #player-options:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; }
 .referee-icon { color: #111; background: white; border: 2px solid #111; box-shadow: inset 3px 0 #111, inset -3px 0 #111; }
-.order-options:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .45rem; font-size: .875rem; }
-.order-options select { font: inherit; color: inherit; border: 1px solid var(--border); border-radius: 8px; background: #f8fafd; padding: .4rem .55rem; }
+#order-options:not([hidden]) { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .2rem; }
+#order-options button { min-height: 2rem; padding: 0; font-variant-numeric: tabular-nums; }
+#order-options button[aria-pressed="true"] { background: #223955; color: white; }
 fieldset { border: 0; padding: 0; margin: .75rem 0 0; min-width: 0; }
 legend { padding: 0; }
 .shape { display: flex; background: #edf2f8; padding: .2rem; border-radius: 8px; }
@@ -220,19 +223,19 @@ legend { padding: 0; }
   width: min(100%, calc(max(3rem, 100svh - var(--rink-top, 15rem) - .5rem) * var(--rink-width, 1000) / var(--rink-height, 460)));
   margin-inline: auto;
 }
-#goal-rotation:not([hidden]) {
+#marker-rotation:not([hidden]) {
   position: absolute;
   display: flex;
   gap: .2rem;
-  left: calc(var(--goal-x) + clamp(10px, 2.5%, 25px));
-  top: clamp(18px, var(--goal-y), calc(100% - 18px));
+  left: calc(var(--marker-x) + clamp(10px, 2.5%, 25px));
+  top: clamp(18px, var(--marker-y), calc(100% - 18px));
   transform: translateY(-50%);
 }
-#goal-rotation.left-of-goal {
-  left: calc(var(--goal-x) - clamp(10px, 2.5%, 25px));
+#marker-rotation.left-of-marker {
+  left: calc(var(--marker-x) - clamp(10px, 2.5%, 25px));
   transform: translate(-100%, -50%);
 }
-#goal-rotation button {
+#marker-rotation button {
   width: 2rem;
   height: 2rem;
   padding: 0;
@@ -247,7 +250,82 @@ legend { padding: 0; }
 .hint { color: var(--muted); font-size: .875rem; min-height: 2.7rem; padding: .65rem 1rem; }
 .fields { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); gap: .75rem; margin-top: .75rem; }
 .fields label { display: grid; align-content: start; gap: .35rem; font-size: .875rem; font-weight: 650; }
-.fields input, .fields textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: #f8fafd; color: inherit; padding: .6rem; font-weight: 400; }
+.fields :is(input, textarea, select) { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: #f8fafd; color: inherit; padding: .6rem; font: inherit; font-weight: 400; }
+.drill-metadata { display: grid; align-content: start; gap: .75rem; }
+.drill-levels {
+  --level-thumb: 1.375rem;
+  margin: 0;
+  padding: .5rem .75rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f4f8ff;
+}
+.drill-levels legend { margin: 0; padding-inline: .25rem; }
+.drill-level-summary { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.drill-level-summary output { color: var(--muted); font-size: .875rem; font-weight: 700; }
+.level-selected output { color: var(--blue); }
+.drill-level-summary button { min-height: 1.85rem; padding: .2rem .45rem; font-size: .75rem; }
+.drill-level-track { position: relative; height: 3rem; }
+.drill-level-rail {
+  position: absolute;
+  inset: 50% calc(var(--level-thumb) / 2) auto;
+  height: .4rem;
+  transform: translateY(-50%);
+  border-radius: 99px;
+  background: #d5e0ef;
+}
+.level-selected .drill-level-rail::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--level-end)) 0 var(--level-start);
+  border-radius: inherit;
+  background: var(--blue);
+}
+.drill-level-track input[type="range"] {
+  appearance: none;
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--level-thumb);
+  margin: 0;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.drill-level-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--level-thumb);
+  height: var(--level-thumb);
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: white;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.drill-level-track input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--level-thumb);
+  height: var(--level-thumb);
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: white;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.level-overlap #min-level { top: 25%; }
+.level-overlap #max-level { top: 75%; }
+.drill-level-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: calc(var(--level-thumb) / 2);
+  color: var(--muted);
+  font-size: .7rem;
+  font-variant-numeric: tabular-nums;
+}
+.drill-level-ticks span { display: grid; justify-content: center; width: 0; }
+.drill-level-ticks .selected-level { color: var(--blue); font-weight: 750; }
 textarea { resize: vertical; }
 .status { font-size: .875rem; color: #214a91; min-height: 1.2em; }
 #activity-list {
@@ -275,6 +353,16 @@ textarea { resize: vertical; }
 }
 .activity-details { flex: 1; padding: .95rem 1rem; overflow-wrap: anywhere; }
 .activity-details h2 { font-size: 1.12rem; }
+.drill-level-badge {
+  display: inline-block;
+  margin-top: .4rem;
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  background: #e6efff;
+  color: #133f9e;
+  font-size: .8rem;
+  font-weight: 750;
+}
 .activity-details p { color: var(--muted); margin-top: .3rem; }
 .activity-details .library-rink-layout { font-size: .8rem; }
 .activity > .actions {
@@ -284,6 +372,51 @@ textarea { resize: vertical; }
   border-top: 1px solid var(--border);
 }
 .activity > .actions > :is(.primary, .library-download-status) { grid-column: 1 / -1; }
+.public-drill > .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.public-drills-highlight {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin-bottom: clamp(1.25rem, 3vw, 2rem);
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border-radius: 18px;
+  background: linear-gradient(90deg, #0b1829 8%, #0b1829ed 44%, #0b182948 100%),
+    #0b1829 url("library-coaching.webp") center 35% / cover no-repeat;
+  color: #fff;
+  box-shadow: 0 14px 32px #142b4b24;
+}
+.public-drills-highlight h2 {
+  max-width: 18ch;
+  font-size: clamp(2rem, 4.8vw, 4rem);
+  line-height: 1;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.public-drills-highlight p { max-width: 52ch; color: #e7eefb; line-height: 1.6; }
+.public-drills-highlight .button-link {
+  min-height: 2.75rem;
+  margin-top: .35rem;
+  padding-inline: 1.15rem;
+  background: #fff;
+  border-color: #fff;
+  color: #102346;
+}
+.public-drills-highlight .button-link:hover { background: #dceaff; border-color: #dceaff; }
+@media (max-width: 740px) {
+  .public-drills-highlight {
+    background: #0b1829;
+    overflow: hidden;
+  }
+  .public-drills-highlight::before {
+    content: "";
+    grid-column: 1;
+    justify-self: stretch;
+    margin: -1.5rem -1.5rem 0;
+    aspect-ratio: 2 / 1;
+    background: linear-gradient(0deg, #0b1829, transparent 45%),
+      url("library-coaching.webp") right 37% / cover no-repeat;
+  }
+}
 .library-download-status:empty { display: none; }
 .drill-type-label {
   display: inline-block;
@@ -296,6 +429,8 @@ textarea { resize: vertical; }
   font-weight: 700;
 }
 .drill-type-label.platform { background: #e5efff; color: #17449c; }
+.drill-card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .4rem; }
+.drill-card-badges > span { margin: 0; padding: .2rem .5rem; }
 .library-description { margin-top: .55rem; color: var(--muted); }
 .library-description summary { cursor: pointer; list-style: none; }
 .library-description summary::-webkit-details-marker { display: none; }
@@ -535,7 +670,7 @@ body:has(.editor-fullscreen) { overflow: hidden; }
 }
 #plan-viewer-position { font-size: .875rem; white-space: nowrap; }
 
-:is(#action-message, #action-confirmation) {
+:is(#action-message, #action-confirmation, #plan-pdf-format) {
   width: min(calc(100% - 2rem), 29rem);
   padding: 0;
   border: 1px solid #cbd9ec;
@@ -544,7 +679,10 @@ body:has(.editor-fullscreen) { overflow: hidden; }
   color: inherit;
   box-shadow: 0 24px 70px #06142e55, 0 4px 14px #06142e29;
 }
-:is(#action-message, #action-confirmation)::backdrop { background: #0a183c85; backdrop-filter: blur(4px); }
+:is(#action-message, #action-confirmation, #plan-pdf-format)::backdrop { background: #0a183c85; backdrop-filter: blur(4px); }
+#plan-pdf-format form { padding: 1.25rem; }
+#plan-pdf-format h2 { margin-bottom: .9rem; font-size: 1.2rem; }
+.plan-pdf-options { display: grid; gap: .55rem; }
 .action-message-header {
   display: flex;
   align-items: center;
@@ -775,6 +913,18 @@ body:has(.editor-fullscreen) { overflow: hidden; }
 @media (max-width: 700px) {
   #plan-builder:not([hidden]) { grid-template-columns: 1fr; }
 }
+@media (min-width: 701px) {
+  #plan-builder > #plan-form {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  #plan-form fieldset {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
 
 .library-toolbar {
   display: flex;
@@ -785,14 +935,37 @@ body:has(.editor-fullscreen) { overflow: hidden; }
   padding: .9rem 1rem;
   margin-bottom: 1rem;
 }
-.library-search-field { flex: 1 1 min(100%, 20rem); max-width: 35rem; display: grid; gap: .35rem; }
+.library-search-field { flex: 2 1 16rem; min-width: 0; display: grid; gap: .35rem; }
 .library-type-field { display: grid; gap: .35rem; }
+.drill-filters .library-type-field { flex: 1 1 9rem; min-width: 0; }
+.plan-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .6rem; }
+.plan-goalie-badge { margin: 0; }
+.public-drill[hidden] { display: none; }
 .library-toolbar label { font-size: .875rem; font-weight: 650; }
-.library-search-controls { display: flex; gap: .5rem; }
-#library-search { flex: 1; min-width: 0; }
-#library-search, #library-type { min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid #a5b8d0; border-radius: 8px; background: white; color: inherit; font: inherit; }
-#library-search::-webkit-search-cancel-button { display: none; }
-#library-status { padding-block: .55rem; color: var(--muted); }
+.library-toolbar :is(input[type="search"], select) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .55rem .7rem;
+  border: 1px solid #a5b8d0;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.library-filter-footer {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  border-top: 1px solid var(--border);
+  padding-top: .6rem;
+}
+#library-status { color: var(--muted); }
+@media (max-width: 540px) {
+  .drill-filters .library-search-field { flex-basis: 100%; }
+  .drill-filters .library-type-field { flex-basis: calc(50% - .5rem); }
+}
 .formatted-description { margin-top: .4rem; }
 .formatted-description :is(h1, h2, h3, h4, h5, h6) { font-size: 1rem; }
 

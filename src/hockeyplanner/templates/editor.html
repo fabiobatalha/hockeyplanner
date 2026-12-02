@@ -59,7 +59,7 @@
               </label></div>
               <div class="actions compact"><button id="undo" type="button" aria-label="{{ gettext('Undo') }}" title="{{ gettext('Undo (Ctrl+Z)') }}">↶</button><button id="redo" type="button" aria-label="{{ gettext('Redo') }}" title="{{ gettext('Redo (Ctrl+Shift+Z)') }}">↷</button><button id="remove" type="button">{{ gettext("Delete") }}</button></div>
             </div>
-            <div class="ice-wrap"><div class="rink-surface" style="--rink-width: {{ rink_width }}; --rink-height: {{ rink_height }}"><canvas id="rink" width="{{ rink_width }}" height="{{ rink_height }}" aria-label="{{ gettext('Interactive hockey rink') }}" aria-describedby="hint" tabindex="0"></canvas><span id="goal-rotation" role="group" aria-label="{{ gettext('Goal rotation') }}" hidden><button type="button" data-rotation="-15" aria-label="{{ gettext('Rotate goal 15 degrees counterclockwise') }}" title="{{ gettext('Rotate goal 15° counterclockwise') }}">⟲</button> <button type="button" data-rotation="15" aria-label="{{ gettext('Rotate goal 15 degrees clockwise') }}" title="{{ gettext('Rotate goal 15° clockwise') }}">⟳</button></span></div></div>
+            <div class="ice-wrap"><div class="rink-surface" style="--rink-width: {{ rink_width }}; --rink-height: {{ rink_height }}"><canvas id="rink" width="{{ rink_width }}" height="{{ rink_height }}" aria-label="{{ gettext('Interactive hockey rink') }}" aria-describedby="hint" tabindex="0"></canvas><span id="marker-rotation" role="group" aria-label="{{ gettext('Marker rotation') }}" hidden><button type="button" data-rotation="-15" aria-label="{{ gettext('Rotate 15 degrees counterclockwise') }}" title="{{ gettext('Rotate 15° counterclockwise') }}">⟲</button> <button type="button" data-rotation="15" aria-label="{{ gettext('Rotate 15 degrees clockwise') }}" title="{{ gettext('Rotate 15° clockwise') }}">⟳</button></span></div></div>
             <script>
               {
                 const surface = document.getElementById('rink').parentElement;
@@ -71,7 +71,26 @@
           <section class="card details" aria-labelledby="details-title">
             <h2 id="details-title">{{ gettext("Drill Details") }}</h2>
             <div class="fields">
-              <label for="title">{{ gettext("Drill name") }}<input id="title" maxlength="120" placeholder="{{ gettext('e.g. Breakout passing drill') }}"></label>
+              <div class="drill-metadata">
+                <label for="title">{{ gettext("Drill name") }}<input id="title" maxlength="120" placeholder="{{ gettext('e.g. Breakout passing drill') }}"></label>
+                <fieldset id="drill-levels" class="drill-levels">
+                  <legend>{{ gettext('Drill level') }}</legend>
+                  <div class="drill-level-summary">
+                    <output id="drill-level-summary" for="min-level max-level" data-empty="{{ gettext('Unspecified') }}">{{ gettext('Unspecified') }}</output>
+                    <button id="clear-drill-levels" type="button" disabled>{{ gettext('Clear') }}</button>
+                  </div>
+                  <div class="drill-level-track">
+                    <div class="drill-level-rail" aria-hidden="true"></div>
+                    <input id="min-level" type="range" min="0" max="{{ drill_levels|length - 1 }}" value="0" aria-label="{{ gettext('Minimum level') }}">
+                    <input id="max-level" type="range" min="0" max="{{ drill_levels|length - 1 }}" value="{{ drill_levels|length - 1 }}" aria-label="{{ gettext('Maximum level') }}">
+                  </div>
+                  <div id="drill-level-ticks" class="drill-level-ticks" aria-hidden="true">
+                    {% for level in drill_levels %}
+                    <span data-level="{{ level }}">{{ gettext("U%(level)s", level=level) }}</span>
+                    {% endfor %}
+                  </div>
+                </fieldset>
+              </div>
               <div class="description-editor">
                 <div class="description-heading">
                   <label id="description-label" for="description">{{ gettext("Description") }}</label>

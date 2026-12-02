@@ -81,7 +81,7 @@ const freeNoticeHeight = 116
 const publicDrillNotice = gettext('Free accounts include a public QR code in exported drill PDFs. Anyone with the code can view the saved drill. Upgrade to Full Access to export drill PDFs without public sharing.')
 const noticeLineHeight = 24
 
-function drawFreeNotice(ctx, code, pageWidth, margin, top, noticeHeight, noticeLines) {
+function drawFreeNotice(ctx, code, pageWidth, margin, top, noticeHeight, noticeLines, platform) {
   const w = pageWidth - 2 * margin
   ctx.fillStyle = '#e6efff'
   ctx.fillRect(margin, top, w, noticeHeight)
@@ -90,9 +90,9 @@ function drawFreeNotice(ctx, code, pageWidth, margin, top, noticeHeight, noticeL
   const left = margin + 22
   ctx.fillStyle = '#102346'
   ctx.font = 'bold 23px system-ui'
-  ctx.fillText(gettext('Created with Hockey Planner Free'), left, top + 17)
+  ctx.fillText(platform ? gettext('Hockey Planner Public Drill Library') : gettext('Created with Hockey Planner Free'), left, top + 17)
   ctx.font = '18px system-ui'
-  ctx.fillText(gettext('These drills and practice plans were developed with a free Hockey Planner account.'), left, top + 49)
+  ctx.fillText(platform ? gettext('This drill is available in the public library.') : gettext('These drills and practice plans were developed with a free Hockey Planner account.'), left, top + 49)
   ctx.font = 'bold 18px system-ui'
   ctx.fillText(gettext('Create an account at %(host)s or scan the QR code.', { host: publicUrl().host }), left, top + 77)
   ctx.font = '18px system-ui'
@@ -132,7 +132,20 @@ function drawMovementLegend(ctx, entries, left, top) {
   }
 }
 
-function* makePages(activity, paper, { logo, planName = '', codes = [], signup, notice = '' } = {}) {
+function drawDrillRink(ctx, activity, center, top, scale) {
+  const visibleWidth = rinkWidth(activity.layout)
+  ctx.save()
+  ctx.translate(center - visibleWidth * scale / 2, top)
+  ctx.scale(scale, scale)
+  ctx.beginPath()
+  ctx.rect(0, 0, visibleWidth, rinkHeight(activity.layout))
+  ctx.clip()
+  drawRink(ctx, false)
+  activity.items.forEach(item => drawItem(ctx, item))
+  ctx.restore()
+}
+
+function* makePages(activity, paper, { logo, planName = '', codes = [], signup, notice = '', platform = false } = {}) {
   const margin = 32
   const pageWidth = width + 2 * margin
   const pageHeight = paper && Math.round(pageWidth * paper.height / paper.width)
@@ -168,23 +181,14 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
     const requestedHeight = paper ? pageHeight : top + margin + (pageLines.length ? (pageLines.length + 1) * lineHeight : 0)
     const { canvas, ctx } = makeCanvas(pageWidth, requestedHeight)
     if (paper) drawPdfHeader(ctx, logo, pageWidth, margin, pageCodes)
-    if (signup) drawFreeNotice(ctx, signup, pageWidth, margin, noticeTop, noticeHeight, pageNoticeLines)
+    if (signup) drawFreeNotice(ctx, signup, pageWidth, margin, noticeTop, noticeHeight, pageNoticeLines, platform)
     ctx.fillStyle = '#152741'
     if (first) {
       ctx.font = 'bold 18px system-ui'
       planHeading.forEach((line, i) => ctx.fillText(line, margin, headerTop + i * lineHeight))
       ctx.font = titleFont
       title.forEach((line, i) => ctx.fillText(line, margin, titleTop + i * 36))
-      ctx.save()
-      const visibleWidth = rinkWidth(activity.layout)
-      ctx.translate((pageWidth - visibleWidth * rinkScale) / 2, rinkTop)
-      ctx.scale(rinkScale, rinkScale)
-      ctx.beginPath()
-      ctx.rect(0, 0, visibleWidth, visibleHeight)
-      ctx.clip()
-      drawRink(ctx, false)
-      activity.items.forEach(item => drawItem(ctx, item))
-      ctx.restore()
+      drawDrillRink(ctx, activity, pageWidth / 2, rinkTop, rinkScale)
       if (legend.length) drawMovementLegend(ctx, legend, margin, legendTop)
     }
     if (pageLines.length) {
@@ -251,17 +255,78 @@ async function makePdf(pages, paper) {
   return new Blob(parts, { type: 'application/pdf' })
 }
 
-export async function exportActivity(activity, format, token) {
+export async function exportActivity(activity, format, token, { platform = false } = {}) {
   const paper = format === 'pdf' ? portraitLetter : null
   const codes = token && activity.id ? [{ code: shareQr(token, 'drill/' + activity.id), label: gettext('Scan to view drill') }] : []
   const pages = makePages(activity, paper, paper ? {
-    logo: await loadPdfLogo(), codes, signup: signupQr(), notice: codes.length ? publicDrillNotice : '',
+    logo: await loadPdfLogo(), codes, signup: signupQr(), platform, notice: codes.length && !platform ? publicDrillNotice : '',
   } : undefined)
   const file = paper ? await makePdf(pages, paper) : await encodeCanvas(pages.next().value, 'image/png')
   download(file, activity.title, 'drill', format)
 }
 
-export async function exportTrainingPlan(name, activities, token) {
+function* compactPlanPages(name, activities, { logo, planCode, signup, token }) {
+  const margin = 32
+  const paper = portraitLetter
+  const pageWidth = width + 2 * margin
+  const pageHeight = Math.round(pageWidth * paper.height / paper.width)
+  const codes = planCode ? [planCode] : []
+  const noticeTop = pdfDivider(codes) + 12
+  const headingTop = signup ? noticeTop + freeNoticeHeight + 14 : noticeTop
+  const contentTop = headingTop + 42
+  const slotHeight = (pageHeight - 55 - contentTop) / 2
+  const legendScale = .8
+
+  for (let index = 0; index < activities.length; index += 2) {
+    const { canvas, ctx } = makeCanvas(pageWidth, pageHeight)
+    drawPdfHeader(ctx, logo, pageWidth, margin, codes)
+    if (signup) drawFreeNotice(ctx, signup, pageWidth, margin, noticeTop, freeNoticeHeight, [])
+    ctx.fillStyle = '#152741'
+    ctx.font = 'bold 26px system-ui'
+    ctx.fillText(name, margin, headingTop, width)
+
+    for (const [slot, drill] of activities.slice(index, index + 2).entries()) {
+      const top = contentTop + slot * slotHeight
+      const rinkTop = top + 42
+      const legend = movementLegend(drill.items)
+      const legendHeight = legend.length
+        ? (legendHeadingHeight + Math.ceil(legend.length / 2) * legendRowHeight) * legendScale + 12 : 0
+      const hasQr = token && drill.id
+      const rinkSpace = hasQr ? width - 138 : width
+      const scale = Math.min(rinkSpace / rinkWidth(drill.layout), (slotHeight - 58 - legendHeight) / rinkHeight(drill.layout))
+      ctx.fillStyle = '#152741'
+      ctx.font = 'bold 21px system-ui'
+      ctx.fillText(drill.title.trim() || gettext('Untitled Drill'), margin, top + 8, width)
+      drawDrillRink(ctx, drill, margin + rinkSpace / 2, rinkTop, scale)
+      if (hasQr) {
+        const center = pageWidth - margin - 57
+        drawQr(ctx, shareQr(token, 'drill/' + drill.id), center, rinkTop, 96)
+        ctx.save()
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#152741'
+        ctx.font = '13px system-ui'
+        wrap(ctx, gettext('Scan to view drill'), 116)
+          .forEach((line, i) => ctx.fillText(line, center, rinkTop + 100 + i * 15))
+        ctx.restore()
+      }
+      if (legend.length) {
+        ctx.save()
+        ctx.translate(margin, rinkTop + rinkHeight(drill.layout) * scale + 9)
+        ctx.scale(legendScale, legendScale)
+        drawMovementLegend(ctx, legend, 0, 0)
+        ctx.restore()
+      }
+      if (slot === 0 && index + 1 < activities.length) {
+        ctx.fillStyle = '#c7d5ea'
+        ctx.fillRect(margin, top + slotHeight - 1, width, 1)
+      }
+    }
+    drawPdfFooter(ctx, pageWidth, pageHeight, margin)
+    yield canvas
+  }
+}
+
+export async function exportTrainingPlan(name, activities, token, { compact = false } = {}) {
   const logo = await loadPdfLogo()
   const planCode = token ? { code: shareQr(token, 'present'), label: gettext('Scan to view full plan') } : null
   const signup = signupQr()
@@ -273,7 +338,8 @@ export async function exportTrainingPlan(name, activities, token) {
     }
   }
 
-  download(await makePdf(pages(), portraitLetter), name, 'practice-plan', 'pdf')
+  const output = compact ? compactPlanPages(name, activities, { logo, planCode, signup, token }) : pages()
+  download(await makePdf(output, portraitLetter), compact ? name + ' - compact' : name, 'practice-plan', 'pdf')
 }
 
 function download(file, title, fallback, format) {

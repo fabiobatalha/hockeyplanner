@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section aria-labelledby="public-drills-title">
+  <div class="page-heading">
+    <h1 id="public-drills-title">{{ title }}</h1>
+  </div>
+  <div class="public-drills-highlight">
+    <h2>{{ gettext("Get inspired. Create. Plan.") }}</h2>
+    <p>{{ gettext("Explore a selection of hockey drills in our public library. Use these drills as inspiration for your next practices.") }}</p>
+    {% if not user %}
+    <p>{{ gettext("Create your free account to design your own drills, build practice plans, and share them with your coaching team.") }}</p>
+    <a class="button-link primary" href="{{ url_for('pages.register') }}">{{ gettext("Create a free account") }}</a>
+    {% endif %}
+  </div>
+  {% if drills %}
+  {% include "drill_filters.html" %}
+  <div id="activity-list">
+    {% for entry in drills %}
+    <article class="card activity public-drill" data-drill-index="{{ loop.index0 }}">
+      <div class="activity-details">
+        {% if entry.drill.min_level is defined and entry.drill.min_level is not none and entry.drill.max_level is defined and entry.drill.max_level is not none %}
+        <div class="drill-card-badges">
+          <span class="drill-level-badge">{{ gettext("U%(level)s", level=entry.drill.min_level) }}{% if entry.drill.min_level != entry.drill.max_level %} – {{ gettext("U%(level)s", level=entry.drill.max_level) }}{% endif %}</span>
+        </div>
+        {% endif %}
+        <h2>{{ entry.drill.title }}</h2>
+      </div>
+      <div class="actions">
+        <a class="button-link" href="{{ url_for('pages.share', token=entry.token, drill_id=entry.drill.id) }}">{{ gettext("Preview") }}</a>
+        <button type="button" class="public-drill-print" hidden>{{ gettext("Print Drill PDF") }}</button>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <p id="public-filter-empty" class="card library-empty" hidden>{{ gettext("No drills match your filters.") }}</p>
+  {% else %}
+  <p class="card library-empty">{{ gettext("No platform drills have been published yet.") }}</p>
+  {% endif %}
+</section>
+<script id="public-drill-data" type="application/json">{{ drills|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('web_asset', filename='public-drills.js') }}"></script>
+{% endblock %}

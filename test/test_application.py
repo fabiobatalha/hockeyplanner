@@ -267,14 +267,31 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(coach.put(path, json=original), 403)
 
         token = coach.get(platform + "/link").json["token"]
-        self.assert_status(guest.get(f"/share/{token}/drill/{original['id']}"), 200)
+        preview_path = f"/share/{token}/drill/{original['id']}"
+        private_drill = self.drill() | {"title": "Unpublished drill"}
+        self.assert_status(owner.put(f"/api/drills/{private_drill['id']}", json=private_drill), 204)
+        catalog = guest.get("/drill-library")
+        self.assert_status(catalog, 200)
+        self.assertIn(preview_path.encode(), catalog.data)
+        self.assertIn(b"data-free-pdf", catalog.data)
+        self.assertNotIn(b"Unpublished drill", catalog.data)
+        self.assertIn(b'href="/drill-library"', guest.get("/").data)
+        self.assertIn(b"https://hockeyplanner.ca/drill-library", guest.get("/sitemap.xml").data)
+        preview = guest.get(preview_path)
+        self.assert_status(preview, 200)
+        self.assertIn(b"data-free-pdf", preview.data)
+        self.assertNotIn(b'id="accept-plan-link"', preview.data)
         copy_id = str(uuid4())
         self.assert_status(coach.post(platform + "/copy", json={"id": copy_id}), 201)
         copy, = coach.get("/api/library").json["drills"]
         self.assertEqual(copy["id"], copy_id)
         self.assertNotIn("platformSource", copy)
         self.assert_status(coach.put(f"/api/drills/{copy_id}", json=copy | {"title": "My drill"}), 204)
-        self.assertEqual(owner.get("/api/library").json["drills"][0]["title"], original["title"])
+        published = next(drill for drill in owner.get("/api/library").json["drills"] if drill["id"] == original["id"])
+        self.assertEqual(published["title"], original["title"])
+        self.assert_status(owner.delete(path + "/platform"), 204)
+        self.assertNotIn(preview_path.encode(), guest.get("/drill-library").data)
+        self.assert_status(guest.get(preview_path), 404)
 
     def test_existing_accounts_and_platform_snapshots_gain_public_uuids(self):
         owner_id = self.account("admin")

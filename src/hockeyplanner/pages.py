@@ -1,15 +1,18 @@
 import re
 from os import getenv
+from typing import get_args
 
 from flask_babel import gettext
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 from urllib.parse import urlsplit
+from xml.etree.ElementTree import Element, SubElement, tostring
 
 from .accounts import Accounts
 from .api import session_token
 from .demo import sample_drill
 from .i18n import LANGUAGES, LOCALE_COOKIE
 from .library import FREE_LIMITS, Library
+from .models import DrillLevel
 from .sharing import ShareNotFound, Sharing
 
 
@@ -21,7 +24,7 @@ NEXT_PATH = re.compile(
 )
 
 
-def create_pages(accounts: Accounts, library: Library, sharing: Sharing) -> Blueprint:
+def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_root: str) -> Blueprint:
     pages = Blueprint("pages", __name__)
     tag_manager_id = getenv("HOCKEYPLANNER_GTM_CONTAINER_ID", "").strip()
     if not re.fullmatch(r"GTM-[A-Z0-9]{4,20}", tag_manager_id):
@@ -43,6 +46,8 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing) -> Blue
 
     def render(page, title, **context):
         user = g.account
+        if page in ("editor", "drills", "public_drills"):
+            context["drill_levels"] = get_args(DrillLevel)
         context.setdefault("free_pdf", bool(user and user.tier == "free"))
         counts = library.counts(user.id) if user and user.email and user.tier != "pending" else {}
         tracked = page in tracked_pages and not request.query_string and not request.view_args
@@ -66,6 +71,27 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing) -> Blue
             return redirect(url_for("pages.membership", next=next_path() or request.path))
         return None
 
+    @pages.get("/sitemap.xml")
+    def sitemap():
+        urlset = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+        for endpoint in ("index", "demo", "public_drills"):
+            location = public_root + url_for(f"pages.{endpoint}").lstrip("/")
+            SubElement(SubElement(urlset, "url"), "loc").text = location
+        return tostring(urlset, encoding="utf-8", xml_declaration=True), 200, {
+            "Content-Type": "application/xml; charset=utf-8",
+        }
+
+    @pages.get("/robots.txt")
+    def robots():
+        excluded = (
+            "/account", "/admin", "/api/", "/confirm-email/", "/drills", "/editor",
+            "/forgot-password", "/login", "/membership", "/plans", "/register",
+            "/reset-password/", "/share/",
+        )
+        lines = ["User-agent: *", *(f"Disallow: {path}" for path in excluded),
+                 "", f"Sitemap: {public_root}sitemap.xml", ""]
+        return "\n".join(lines), 200, {"Content-Type": "text/plain; charset=utf-8"}
+
     @pages.get("/")
     def index():
         if g.account:
@@ -75,6 +101,11 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing) -> Blue
     @pages.get("/demo")
     def demo():
         return render("editor", gettext("Try a sample drill"), drill=sample_drill(), demo=True, free_pdf=True)
+
+    @pages.get("/drill-library")
+    def public_drills():
+        return render("public_drills", gettext("Public Drill Library"),
+                      drills=sharing.public_platform_drills(), free_pdf=True)
 
     @pages.get("/editor/demo-draft")
     def demo_draft():
@@ -195,7 +226,7 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing) -> Blue
         if data.get("standalone"):
             title = gettext("Shared Drill")
         owner_free = data.pop("owner_free")
-        free_pdf = g.account.tier == "free" if g.account else owner_free
+        free_pdf = data.get("platform") or (g.account.tier == "free" if g.account else owner_free)
         return render("share", title, shared={**data, "token": token},
                       free_pdf=free_pdf,
                       print_drill=drill_id is not None,

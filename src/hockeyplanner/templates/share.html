@@ -6,8 +6,11 @@
     <h1 id="plan-invite-title">{{ title }}</h1>
     {% if shared %}
     <div class="actions">
+      {% if shared.platform %}
+      <a class="button-link" href="{{ url_for('pages.public_drills') }}">{{ gettext("Public Drill Library") }}</a>
+      {% endif %}
       <button id="fullscreen-plan-link" type="button">{{ gettext("View Fullscreen") }}</button>
-      <button id="print-plan-link" type="button">{{ gettext('Print Drill PDF') if print_drill else gettext('Print PDF') }}</button>
+      <button id="print-plan-link" type="button">{{ gettext('Print Drill PDF') if print_drill or shared.standalone else gettext('Print PDF') }}</button>
       {% if not shared.standalone %}
         {% if user and user.email and user.tier != 'pending' %}
         <button id="accept-plan-link" type="button" class="primary">{{ gettext("Accept shared plan") }}</button>
@@ -50,6 +53,7 @@
 
 {% block dialogs %}
 {% include "plan_viewer.html" %}
+{% if shared and not shared.standalone %}{% include "plan_pdf_format.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}

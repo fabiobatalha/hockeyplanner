@@ -122,6 +122,7 @@ function showActivity(index) {
 previous.addEventListener('click', () => showActivity(activityIndex - 1))
 next.addEventListener('click', () => showActivity(activityIndex + 1))
 presentation.addEventListener('keydown', event => {
+  if (event.target.closest('#plan-pdf-format')) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()
   showActivity(activityIndex + (event.key === 'ArrowRight' ? 1 : -1))

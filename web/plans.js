@@ -8,8 +8,10 @@ import { setupPlanSharing } from './plan-sharing.js'
 import { copySharedPlan, deleteRecord, readLibrary, readPlanLink, readReceivedPlanLink, readSharedPlans, removeReceivedShare, saveRecord } from './library.js'
 import { newRecordId } from './record-id.js'
 import { exportTrainingPlan } from './export.js'
+import { choosePlanPdfFormat } from './plan-pdf-format.js'
 import { activityThumbnail } from './drawing.js'
 import { drillSearch } from './markdown.js'
+import { hasGoalie } from './goalie-filter.js'
 
 function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
   const form = document.getElementById('plan-form')
@@ -43,7 +45,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
     return control
   }
 
-  function planCard(plan, expanded) {
+  function planCard(plan, expanded, shared = false) {
     const card = document.createElement('details')
     card.className = 'card plan-entry'
     card.open = expanded
@@ -51,7 +53,16 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
     const heading = document.createElement('h3')
     heading.textContent = plan.name
     const details = document.createElement('div')
-    details.append(heading)
+    const titleRow = document.createElement('div')
+    titleRow.className = 'plan-title-row'
+    titleRow.append(heading)
+    if (planActivities(plan, shared).some(hasGoalie)) {
+      const badge = document.createElement('span')
+      badge.className = 'drill-level-badge plan-goalie-badge'
+      badge.textContent = gettext('Goalie')
+      titleRow.append(badge)
+    }
+    details.append(titleRow)
     const timestamp = typeof plan.updated_at === 'string'
       ? plan.updated_at.replace(/(\.\d{3})\d+/, '$1') : ''
     const updated = new Date(timestamp)
@@ -113,10 +124,12 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
   function printButton(plan, ownerId) {
     const shared = ownerId !== undefined
     const print = button(gettext('Print PDF'), async () => {
+      const format = await choosePlanPdfFormat()
+      if (!format) return
       print.disabled = true
       try {
         const { token } = shared ? await readReceivedPlanLink(ownerId, plan.id) : await readPlanLink(plan.id)
-        await exportTrainingPlan(plan.name, planActivities(plan, shared), token)
+        await exportTrainingPlan(plan.name, planActivities(plan, shared), token, { compact: format === 'compact' })
       } catch {
         showActionMessage(gettext('Could not generate the PDF.'))
       } finally {
@@ -160,7 +173,8 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
         }
       })
       remove.className = 'danger-outline'
-      actions.append(view, button(gettext('Edit Plan'), () => edit(plan)), printButton(plan), button(gettext('Share'), () => openSharing(plan)), remove)
+      actions.append(view, button(gettext('Edit Plan'), () => edit(plan)), printButton(plan),
+        button(gettext('Share'), () => openSharing(plan)), remove)
       entry.append(exercises, actions)
       list.append(entry)
     }
@@ -431,7 +445,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
       sharedList.replaceChildren()
       if (!shared.length) sharedList.textContent = gettext('No practice plans have been shared with you.')
       for (const [index, { owner, owner_id: ownerId, plan }] of shared.entries()) {
-        const card = planCard(plan, index === 0)
+        const card = planCard(plan, index === 0, true)
         const byline = document.createElement('p')
         byline.className = 'shared-plan-owner'
         byline.textContent = gettext('Shared by %(owner)s · Read-only', { owner })
@@ -467,7 +481,8 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
             copy.disabled = copyWasDisabled
           }
         })
-        actions.append(button(gettext('View Fullscreen'), () => presentPlan(plan.name, plan.activities)), printButton(plan, ownerId), copy, remove)
+        actions.append(button(gettext('View Fullscreen'), () => presentPlan(plan.name, plan.activities)),
+          printButton(plan, ownerId), copy, remove)
         card.querySelector('summary > div').append(byline)
         card.append(exerciseList(plan, true), actions)
         sharedList.append(card)

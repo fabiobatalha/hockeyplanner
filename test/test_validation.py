@@ -6,11 +6,21 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from hockeyplanner.library import resolve_platform_drills, valid_id
-from hockeyplanner.models import Login, Registration
+from hockeyplanner.models import Drill, Login, Registration
 from hockeyplanner.public_urls import public_base_url
 
 
 class ValidationTests(unittest.TestCase):
+    def test_drill_level_range_is_optional_and_ordered(self):
+        drill = {"id": uuid4(), "title": "Warm-up", "description": "", "items": []}
+        self.assertIsNone(Drill.model_validate(drill).min_level)
+        for low, high in ((7, 18), (11, 11)):
+            validated = Drill.model_validate(drill | {"min_level": low, "max_level": high})
+            self.assertEqual((validated.min_level, validated.max_level), (low, high))
+        for low, high in ((13, 9), (8, 13), (None, 13), (7, None)):
+            with self.subTest(low=low, high=high), self.assertRaises(ValidationError):
+                Drill.model_validate(drill | {"min_level": low, "max_level": high})
+
     def test_registration_requires_email_and_a_strong_password(self):
         valid = {"username": "Coach", "email": "coach@example.com", "password": "Strong!Password"}
         self.assertEqual(Registration.model_validate(valid).email, valid["email"])

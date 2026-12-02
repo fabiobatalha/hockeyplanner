@@ -1,18 +1,17 @@
-import { gettext, ngettext } from './i18n.js'
+import { gettext } from './i18n.js'
 import { confirmAction, showActionMessage } from './action-message.js'
 import { activityThumbnail } from './drawing.js'
 import { copyPlatformDrill, deleteRecord, drillShareLink, platformDrillLink, readLibrary } from './library.js'
 import { exportActivity } from './export.js'
 import { newRecordId } from './record-id.js'
 import { showPlanLimit } from './plan-limit.js'
-import { drillSearch, markdownText, renderMarkdown } from './markdown.js'
+import { markdownText, renderMarkdown } from './markdown.js'
 import { prepareLibrary } from './library-onboarding.js'
 import { appUrl } from './urls.js'
+import { setupDrillFilters } from './drill-filters.js'
 
 const get = id => document.getElementById(id)
-const search = get('library-search')
-const typeFilter = get('library-type')
-const clear = get('clear-library-search')
+const filters = setupDrillFilters(refreshLibrary)
 const list = get('activity-list')
 const status = get('library-status')
 const layoutNames = { half: gettext('Half rink'), quarter: gettext('Quarter rink') }
@@ -22,14 +21,6 @@ const freePdf = document.body.hasAttribute('data-free-pdf')
 const { accountId, accountRole } = get('library-page').dataset
 let activities = []
 let platforms = []
-
-search.addEventListener('input', refreshLibrary)
-typeFilter.addEventListener('change', refreshLibrary)
-clear.addEventListener('click', () => {
-  search.value = ''
-  search.focus()
-  refreshLibrary()
-})
 
 function drillDescription(source) {
   const description = document.createElement('div')
@@ -105,25 +96,19 @@ async function refreshRecords() {
 
 function refreshLibrary() {
   get('activity-count').textContent = activities.length
-  const query = search.value.trim()
-  clear.hidden = !search.value
-  const matches = drillSearch(query)
+  const { active, matches } = filters.criteria()
   const ownedPlatforms = new Map(platforms.filter(drill => String(drill.platformSource.ownerId) === accountId).map(drill => [drill.id, drill]))
   const allDrills = [...activities.map(drill => ownedPlatforms.get(drill.id) ?? drill),
     ...platforms.filter(drill => String(drill.platformSource.ownerId) !== accountId)]
-  const type = typeFilter.value
-  const filtering = query || type !== 'all'
   const visibleDrills = allDrills.filter(entry => {
     const entryType = drillType(entry)
-    return (type === 'all' || type === entryType) && matches(entry, typeLabels[entryType])
+    return matches(entry, entryType, typeLabels[entryType])
   })
-  status.textContent = filtering
-    ? gettext('%(visible)d of %(total)d drills', { visible: visibleDrills.length, total: allDrills.length })
-    : ngettext('%(count)d drill', '%(count)d drills', allDrills.length)
+  filters.report(active, visibleDrills.length, allDrills.length)
   if (!visibleDrills.length) {
     const empty = document.createElement('p')
     empty.className = 'card library-empty'
-    empty.textContent = filtering ? gettext('No drills match your filters.') : gettext('Drills you save will appear here.')
+    empty.textContent = active ? gettext('No drills match your filters.') : gettext('Drills you save will appear here.')
     list.replaceChildren(empty)
     return
   }
@@ -138,13 +123,23 @@ function refreshLibrary() {
     const layout = document.createElement('p')
     layout.className = 'library-rink-layout'
     layout.textContent = layoutNames[entry.layout] ?? gettext('Full rink')
-    details.append(heading, layout)
     const platform = entry.platformSource
     const own = !platform || String(platform.ownerId) === accountId
+    const badges = document.createElement('div')
+    badges.className = 'drill-card-badges'
     const badge = document.createElement('span')
     badge.classList.add('drill-type-label', drillType(entry))
     badge.textContent = typeLabels[drillType(entry)]
-    details.prepend(badge)
+    badges.append(badge)
+    if (entry.min_level != null && entry.max_level != null) {
+      const level = document.createElement('span')
+      level.className = 'drill-level-badge'
+      const minimum = gettext('U%(level)s', { level: entry.min_level })
+      const maximum = gettext('U%(level)s', { level: entry.max_level })
+      level.textContent = entry.min_level === entry.max_level ? minimum : minimum + ' – ' + maximum
+      badges.append(level)
+    }
+    details.append(badges, heading, layout)
     if (entry.description?.trim()) details.append(drillDescription(entry.description))
     const actions = document.createElement('div')
     actions.className = 'actions'
@@ -208,7 +203,7 @@ function refreshLibrary() {
 try {
   await prepareLibrary()
   await refreshRecords()
-  search.disabled = typeFilter.disabled = false
+  filters.enable()
 } catch {
   status.textContent = gettext('Could not load the drill library. Reload the page to try again.')
 } finally {
