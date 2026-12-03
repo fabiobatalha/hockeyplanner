@@ -1,11 +1,33 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
-{% block content %}
-    <section id="admin-page" aria-labelledby="admin-title">
-      <div class="page-heading"><h1 id="admin-title" tabindex="-1">{{ gettext("Account Administration") }}</h1></div>
-      <p id="admin-status" class="status" role="status"></p>
-      <div id="admin-users"></div>
-    </section>
+{% block admin_content %}
+<div class="admin-user-search" role="search" aria-label="{{ gettext('Search users') }}">
+  <label>
+    {{ gettext("Search users") }}
+    <input id="admin-user-search" type="search" placeholder="{{ gettext('Username or email') }}" aria-controls="admin-users" disabled>
+  </label>
+  <label>
+    {{ gettext("Subscription plan") }}
+    <select id="admin-plan-filter" aria-controls="admin-users" disabled>
+      <option value="all">{{ gettext("All subscriptions") }}</option>
+      <option value="full">{{ gettext("Full Access") }}</option>
+      <option value="expired">{{ gettext("Expired") }}</option>
+      <option value="free">{{ gettext("Free") }}</option>
+      <option value="pending">{{ gettext("Plan not selected") }}</option>
+    </select>
+  </label>
+  <label>
+    {{ gettext("Access") }}
+    <select id="admin-access-filter" aria-controls="admin-users" disabled>
+      <option value="all">{{ gettext("All") }}</option>
+      <option value="enabled">{{ gettext("Active") }}</option>
+      <option value="disabled">{{ gettext("Disabled") }}</option>
+    </select>
+  </label>
+  <button id="clear-admin-user-search" type="button" disabled>{{ gettext("Clear filters") }}</button>
+</div>
+<p id="admin-status" class="status" role="status"></p>
+<div id="admin-users"></div>
 <span id="admin-user-id" data-id="{{ user.public_id }}" hidden></span>
 {% endblock %}
 

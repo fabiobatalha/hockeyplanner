@@ -97,6 +97,25 @@ spec:
           port: 8000
         initialDelaySeconds: 25
         periodSeconds: 30
+    - name: subscription-worker
+      image: localhost/hockeyplanner:latest
+      imagePullPolicy: Never
+      command: ["/app/.venv/bin/python", "-m", "hockeyplanner.subscription_worker"]
+      envFrom:
+        - secretRef:
+            name: hockeyplanner-app-environment
+      env:
+        - name: HOCKEYPLANNER_DB_HOST
+          value: "127.0.0.1"
+        - name: HOCKEYPLANNER_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hockeyplanner-postgres-app
+              key: password
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        allowPrivilegeEscalation: false
   volumes:
     - name: database
       persistentVolumeClaim:

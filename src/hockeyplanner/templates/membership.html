@@ -8,7 +8,7 @@
           <p>{{ gettext("Both plans include the same coaching tools. The difference is how many drills and plans you can save.") }}</p>
         </div>
         <div id="membership-account-actions" class="actions" {% if user.tier != "pending" %}hidden{% endif %}>
-          <button id="membership-delete-account" class="danger-outline" type="button">{{ gettext("Delete my account") }}</button>
+          {% if user.username|lower != 'admin' %}<button id="membership-delete-account" class="danger-outline" type="button">{{ gettext("Delete my account") }}</button>{% endif %}
         </div>
       </header>
       <div class="membership-options">

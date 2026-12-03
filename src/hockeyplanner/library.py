@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from flask_babel import gettext
 
 from .accounts import AccountNotFound, AdministrationDenied
-from .database import DrillShareLink, LibraryRecord, PlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert
+from .database import DrillShareLink, LibraryRecord, MembershipExpiration, PlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin
 from .models import Drill, LibraryImport, PracticePlan
 
 
@@ -106,7 +106,12 @@ def check_capacity(session: Session, owner_id: int, collection: str, additions: 
     if additions <= 0:
         return
     membership = session.get(UserMembership, owner_id)
-    if membership is not None and membership.tier == "full":
+    expiration = session.get(MembershipExpiration, owner_id)
+    user = session.get(User, owner_id)
+    access = session.get(UserAccess, owner_id)
+    lifetime = user is not None and is_lifetime_admin(user.username, access.role if access else None)
+    if effective_tier(membership.tier if membership else None, expiration.expires_on if expiration else None,
+                      lifetime=lifetime) == "full":
         return
     total = session.scalar(select(func.count()).select_from(LibraryRecord).where(
         LibraryRecord.owner_id == owner_id,

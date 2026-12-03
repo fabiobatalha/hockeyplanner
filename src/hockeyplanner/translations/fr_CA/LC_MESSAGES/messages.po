@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hockey Planner VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-27 08:56-0500\n"
+"POT-Creation-Date: 2026-12-03 12:47-0500\n"
 "PO-Revision-Date: 2026-11-25 09:24-0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr_CA\n"
@@ -20,122 +20,144 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: src/hockeyplanner/__init__.py:80
+#: src/hockeyplanner/__init__.py:81
 msgid "The server could not complete the request."
 msgstr "Le serveur n’a pas pu traiter la demande."
 
-#: src/hockeyplanner/__init__.py:85
+#: src/hockeyplanner/__init__.py:86
 msgid "Sign in required"
 msgstr "Connexion requise"
 
-#: src/hockeyplanner/__init__.py:86
+#: src/hockeyplanner/__init__.py:87
 msgid "Sign in to open this page."
 msgstr "Connectez-vous pour ouvrir cette page."
 
-#: src/hockeyplanner/__init__.py:87 src/hockeyplanner/pages.py:137
+#: src/hockeyplanner/__init__.py:88 src/hockeyplanner/pages.py:138
 #: src/hockeyplanner/templates/login.html:5
 #: src/hockeyplanner/templates/login.html:15
 #: src/hockeyplanner/templates/welcome_header.html:11
 msgid "Sign in"
 msgstr "Se connecter"
 
-#: src/hockeyplanner/__init__.py:89
+#: src/hockeyplanner/__init__.py:90
 msgid "Page not found"
 msgstr "Page introuvable"
 
-#: src/hockeyplanner/__init__.py:90
+#: src/hockeyplanner/__init__.py:91
 msgid "This page or shared link may have moved or expired."
 msgstr "Cette page a peut-être été déplacée, ou le lien de partage a expiré."
 
-#: src/hockeyplanner/__init__.py:91 src/hockeyplanner/__init__.py:95
+#: src/hockeyplanner/__init__.py:92 src/hockeyplanner/__init__.py:96
 #: src/hockeyplanner/templates/confirm_email.html:16
 #: src/hockeyplanner/templates/error.html:23
 #: src/hockeyplanner/templates/reset_password.html:16
 msgid "Back to Hockey Planner"
 msgstr "Retour à Hockey Planner"
 
-#: src/hockeyplanner/__init__.py:93
+#: src/hockeyplanner/__init__.py:94
 msgid "Something went wrong"
 msgstr "Un problème est survenu"
 
-#: src/hockeyplanner/__init__.py:94
+#: src/hockeyplanner/__init__.py:95
 msgid "Hockey Planner couldn’t load this page. Try again in a moment."
 msgstr "Hockey Planner n’a pas pu charger cette page. Réessayez dans un instant."
 
-#: src/hockeyplanner/__init__.py:95
+#: src/hockeyplanner/__init__.py:96
 msgid "Try again"
 msgstr "Réessayer"
 
-#: src/hockeyplanner/accounts.py:230
+#: src/hockeyplanner/accounts.py:142
+msgid "Only the admin account can change its own password online."
+msgstr "Seul le compte admin peut changer son propre mot de passe en ligne."
+
+#: src/hockeyplanner/accounts.py:249
 msgid "You cannot change your own account here."
 msgstr "Vous ne pouvez pas modifier votre propre compte ici."
 
-#: src/hockeyplanner/accounts.py:238 src/hockeyplanner/api.py:137
-#: src/hockeyplanner/library.py:179 src/hockeyplanner/pages.py:213
+#: src/hockeyplanner/accounts.py:257 src/hockeyplanner/api.py:141
+#: src/hockeyplanner/library.py:184 src/hockeyplanner/pages.py:224
 msgid "Poweruser access is required."
 msgstr "L’accès administrateur est requis."
 
-#: src/hockeyplanner/api.py:58
+#: src/hockeyplanner/accounts.py:264
+msgid "Lifetime access has no expiration date."
+msgstr "L’accès à vie n’a pas de date d’expiration."
+
+#: src/hockeyplanner/accounts.py:267
+msgid "An expiration date requires a Full Access subscription."
+msgstr "Une date d’expiration exige un abonnement Accès complet."
+
+#: src/hockeyplanner/accounts.py:281
+msgid "The fallback admin must remain active with lifetime Poweruser access."
+msgstr ""
+"Le compte admin de secours doit rester actif avec un accès "
+"superutilisateur à vie."
+
+#: src/hockeyplanner/accounts.py:337
+msgid "The admin account cannot be deleted."
+msgstr "Le compte admin ne peut pas être supprimé."
+
+#: src/hockeyplanner/api.py:62
 msgid "Invalid data. Check your input and try again."
 msgstr "Données invalides. Vérifiez les renseignements saisis et réessayez."
 
-#: src/hockeyplanner/api.py:62
+#: src/hockeyplanner/api.py:66
 msgid "This username is already taken."
 msgstr "Ce nom d’utilisateur est déjà utilisé."
 
-#: src/hockeyplanner/api.py:70
+#: src/hockeyplanner/api.py:74
 msgid "User account not found."
 msgstr "Compte introuvable."
 
-#: src/hockeyplanner/api.py:74
+#: src/hockeyplanner/api.py:78
 msgid "That email address is already in use."
 msgstr "Cette adresse courriel est déjà utilisée."
 
-#: src/hockeyplanner/api.py:78
+#: src/hockeyplanner/api.py:82
 msgid "Incorrect current password."
 msgstr "Le mot de passe actuel est incorrect."
 
-#: src/hockeyplanner/api.py:111
+#: src/hockeyplanner/api.py:115
 msgid "This platform drill is no longer available."
 msgstr "Cet exercice de la plateforme n’est plus disponible."
 
-#: src/hockeyplanner/api.py:115
+#: src/hockeyplanner/api.py:119
 msgid "The application database is unavailable."
 msgstr "La base de données de l’application est indisponible."
 
-#: src/hockeyplanner/api.py:123
+#: src/hockeyplanner/api.py:127
 msgid "This request must come from the planner."
 msgstr "Cette demande doit provenir du planificateur."
 
-#: src/hockeyplanner/api.py:131
+#: src/hockeyplanner/api.py:135
 msgid "Sign in to continue."
 msgstr "Connectez-vous pour continuer."
 
-#: src/hockeyplanner/api.py:133
+#: src/hockeyplanner/api.py:137
 msgid "Add an email address to your account to continue."
 msgstr "Ajoutez une adresse courriel à votre compte pour continuer."
 
-#: src/hockeyplanner/api.py:135
+#: src/hockeyplanner/api.py:139
 msgid "Choose an account plan to continue."
 msgstr "Choisissez un forfait pour continuer."
 
-#: src/hockeyplanner/api.py:155
+#: src/hockeyplanner/api.py:159
 msgid "Too many attempts. Try again in a minute."
 msgstr "Trop de tentatives. Réessayez dans une minute."
 
-#: src/hockeyplanner/api.py:185
-msgid "Poweruser accounts always have Full Access."
-msgstr "Les comptes administrateurs ont toujours l’Accès complet."
+#: src/hockeyplanner/api.py:189
+msgid "Manage poweruser subscriptions in Administration."
+msgstr "Gérez les abonnements des superutilisateurs dans Administration."
 
-#: src/hockeyplanner/api.py:187
+#: src/hockeyplanner/api.py:191
 msgid "Full Access is not available yet."
 msgstr "Le forfait Accès complet n’est pas encore disponible."
 
-#: src/hockeyplanner/api.py:189
+#: src/hockeyplanner/api.py:193
 msgid "Confirm that you want to switch from Full Access to Free."
 msgstr "Confirmez que vous souhaitez passer de l’Accès complet au forfait gratuit."
 
-#: src/hockeyplanner/api.py:199
+#: src/hockeyplanner/api.py:203
 msgid ""
 "Use a username of 3–32 letters, numbers, dots, underscores or hyphens and"
 " a valid email address. "
@@ -144,11 +166,11 @@ msgstr ""
 "points, traits de soulignement ou traits d’union) et une adresse courriel"
 " valide. "
 
-#: src/hockeyplanner/api.py:233
+#: src/hockeyplanner/api.py:237
 msgid "Incorrect username, email, or password."
 msgstr "Nom d’utilisateur, courriel ou mot de passe incorrect."
 
-#: src/hockeyplanner/api.py:359
+#: src/hockeyplanner/api.py:378
 msgid "Unknown record."
 msgstr "Enregistrement inconnu."
 
@@ -192,11 +214,11 @@ msgstr ""
 "La demande expire dans 30 minutes. Si vous ne l’avez pas faite, vous "
 "pouvez ignorer ce message."
 
-#: src/hockeyplanner/email_confirmation.py:91
+#: src/hockeyplanner/email_confirmation.py:101
 msgid "Could not send the email. Try again later."
 msgstr "Impossible d’envoyer le courriel. Réessayez plus tard."
 
-#: src/hockeyplanner/email_confirmation.py:187
+#: src/hockeyplanner/email_confirmation.py:197
 msgid ""
 "This confirmation request is expired or no longer available. Start a new "
 "request."
@@ -204,15 +226,15 @@ msgstr ""
 "Cette demande de confirmation a expiré ou n’est plus disponible. Faites "
 "une nouvelle demande."
 
-#: src/hockeyplanner/email_confirmation.py:195
+#: src/hockeyplanner/email_confirmation.py:205
 msgid "Incorrect code. Check the six digits in your email."
 msgstr "Code incorrect. Vérifiez les six chiffres dans votre courriel."
 
-#: src/hockeyplanner/email_tasks.py:23
+#: src/hockeyplanner/email_tasks.py:27
 msgid "Email delivery is busy. Try again later."
 msgstr "Le service de courriel est occupé. Réessayez plus tard."
 
-#: src/hockeyplanner/email_tasks.py:28
+#: src/hockeyplanner/email_tasks.py:32
 msgid "Email delivery is unavailable. Try again later."
 msgstr "Le service de courriel est indisponible. Réessayez plus tard."
 
@@ -228,81 +250,97 @@ msgstr ""
 "Un compte gratuit permet d’enregistrer jusqu’à %(limit)d plans "
 "d’entraînement."
 
-#: src/hockeyplanner/library.py:242
+#: src/hockeyplanner/library.py:247
 msgid "Copy the platform drill before editing it."
 msgstr "Copiez l’exercice de la plateforme pour pouvoir le modifier."
 
-#: src/hockeyplanner/pages.py:99
+#: src/hockeyplanner/pages.py:100
 msgid "Plan your next practice"
 msgstr "Planifiez votre prochain entraînement"
 
-#: src/hockeyplanner/pages.py:103 src/hockeyplanner/templates/editor.html:14
+#: src/hockeyplanner/pages.py:104 src/hockeyplanner/templates/editor.html:14
 #: src/hockeyplanner/templates/welcome.html:38
 msgid "Try a sample drill"
 msgstr "Essayer un exercice"
 
-#: src/hockeyplanner/pages.py:107 src/hockeyplanner/templates/share.html:10
+#: src/hockeyplanner/pages.py:108 src/hockeyplanner/templates/share.html:10
 #: src/hockeyplanner/templates/welcome.html:64
 msgid "Public Drill Library"
 msgstr "Bibliothèque publique d’exercices"
 
-#: src/hockeyplanner/pages.py:117 src/hockeyplanner/pages.py:183
+#: src/hockeyplanner/pages.py:118 src/hockeyplanner/pages.py:184
 #: src/hockeyplanner/templates/editor.html:14
 msgid "Drill Editor"
 msgstr "Éditeur d’exercices"
 
-#: src/hockeyplanner/pages.py:141 src/hockeyplanner/templates/login.html:19
+#: src/hockeyplanner/pages.py:142 src/hockeyplanner/templates/login.html:19
 #: src/hockeyplanner/templates/register.html:5
 msgid "Create an account"
 msgstr "Créer un compte"
 
-#: src/hockeyplanner/pages.py:145
+#: src/hockeyplanner/pages.py:146
 #: src/hockeyplanner/templates/forgot_password.html:6
 msgid "Forgot your password?"
 msgstr "Vous avez oublié votre mot de passe?"
 
-#: src/hockeyplanner/pages.py:151
+#: src/hockeyplanner/pages.py:152
 #: src/hockeyplanner/templates/confirm_email.html:6
 msgid "Confirm your email"
 msgstr "Confirmez votre adresse courriel"
 
-#: src/hockeyplanner/pages.py:157
+#: src/hockeyplanner/pages.py:158
 #: src/hockeyplanner/templates/reset_password.html:6
 msgid "Reset your password"
 msgstr "Réinitialisez votre mot de passe"
 
-#: src/hockeyplanner/pages.py:187 src/hockeyplanner/templates/base.html:33
+#: src/hockeyplanner/pages.py:188 src/hockeyplanner/templates/base.html:33
 #: src/hockeyplanner/templates/drills.html:6
 msgid "Drill Library"
 msgstr "Bibliothèque d’exercices"
 
-#: src/hockeyplanner/pages.py:191 src/hockeyplanner/templates/base.html:34
+#: src/hockeyplanner/pages.py:192 src/hockeyplanner/templates/base.html:34
 #: src/hockeyplanner/templates/plans.html:6
 msgid "Practice Plans"
 msgstr "Plans d’entraînement"
 
-#: src/hockeyplanner/pages.py:204
+#: src/hockeyplanner/pages.py:204 web/admin.js:115
+#, python-format
+msgid "%(num)d day remaining"
+msgid_plural "%(num)d days remaining"
+msgstr[0] "%(num)d jour restant"
+msgstr[1] "%(num)d jours restants"
+msgstr[2] "%(num)d jours restants"
+
+#: src/hockeyplanner/pages.py:205 web/admin.js:114
+msgid "Expires today"
+msgstr "Expire aujourd’hui"
+
+#: src/hockeyplanner/pages.py:216
 msgid "Choose your plan"
 msgstr "Choisissez votre forfait"
 
-#: src/hockeyplanner/pages.py:204 src/hockeyplanner/templates/account.html:33
+#: src/hockeyplanner/pages.py:216 src/hockeyplanner/templates/account.html:45
 #: src/hockeyplanner/templates/plan_limit.html:12
 msgid "Compare plans"
 msgstr "Comparer les forfaits"
 
-#: src/hockeyplanner/pages.py:213
+#: src/hockeyplanner/pages.py:224
 msgid "Access denied"
 msgstr "Accès refusé"
 
-#: src/hockeyplanner/pages.py:214 src/hockeyplanner/templates/admin.html:5
-msgid "Account Administration"
-msgstr "Administration des comptes"
+#: src/hockeyplanner/pages.py:230 src/hockeyplanner/templates/admin_base.html:8
+msgid "Users"
+msgstr "Utilisateurs"
 
-#: src/hockeyplanner/pages.py:221
+#: src/hockeyplanner/pages.py:234 src/hockeyplanner/templates/admin_base.html:9
+msgid "Platform workers"
+msgstr "Workers de la plateforme"
+
+#: src/hockeyplanner/pages.py:241
 msgid "Shared Practice Plan"
 msgstr "Plan d’entraînement partagé"
 
-#: src/hockeyplanner/pages.py:227
+#: src/hockeyplanner/pages.py:247
 msgid "Shared Drill"
 msgstr "Exercice partagé"
 
@@ -324,7 +362,7 @@ msgstr ""
 "vous n’avez pas demandé de réinitialisation, vous pouvez ignorer ce "
 "message."
 
-#: src/hockeyplanner/password_reset.py:125
+#: src/hockeyplanner/password_reset.py:127
 msgid "This password reset link is invalid or expired. Request a new link."
 msgstr ""
 "Ce lien de réinitialisation est invalide ou expiré. Demandez un nouveau "
@@ -338,124 +376,215 @@ msgstr "Plan introuvable."
 msgid "Drill not found."
 msgstr "Exercice introuvable."
 
-#: src/hockeyplanner/sharing.py:48
+#: src/hockeyplanner/sharing.py:53
 msgid "This share link is no longer available."
 msgstr "Ce lien de partage n’est plus disponible."
 
-#: src/hockeyplanner/sharing.py:97
+#: src/hockeyplanner/sharing.py:102
 msgid "No active account matches that username."
 msgstr "Aucun compte actif ne correspond à ce nom d’utilisateur."
 
-#: src/hockeyplanner/sharing.py:133 src/hockeyplanner/sharing.py:234
+#: src/hockeyplanner/sharing.py:138 src/hockeyplanner/sharing.py:239
 msgid "Shared plan not found."
 msgstr "Plan partagé introuvable."
 
-#: src/hockeyplanner/sharing.py:194
+#: src/hockeyplanner/sharing.py:199
 msgid "This drill is no longer in the shared plan."
 msgstr "Cet exercice ne fait plus partie du plan partagé."
+
+#: src/hockeyplanner/subscription_worker.py:56
+msgid "Your Hockey Planner Full Access subscription expires soon"
+msgstr "Votre abonnement Accès complet à Hockey Planner expire bientôt"
+
+#: src/hockeyplanner/subscription_worker.py:58
+#, python-format
+msgid "Your Full Access subscription is active through %(date)s (UTC)."
+msgstr "Votre abonnement Accès complet est valide jusqu’au %(date)s (UTC)."
+
+#: src/hockeyplanner/subscription_worker.py:62
+msgid ""
+"After that date, Free plan limits apply. Your saved drills and practice "
+"plans will remain in your account."
+msgstr ""
+"Après cette date, les limites du forfait gratuit s’appliqueront. Vos "
+"exercices et vos plans d’entraînement resteront dans votre compte."
+
+#: src/hockeyplanner/subscription_worker.py:64
+#, python-format
+msgid "View your account: %(link)s"
+msgstr "Consultez votre compte : %(link)s"
+
+#: src/hockeyplanner/subscription_worker.py:66
+msgid "A hockey coach surprised by an alarm clock on the ice"
+msgstr "Un entraîneur surpris par un réveil qui sonne sur la glace"
+
+#: src/hockeyplanner/subscription_worker.py:67
+msgid "View your account"
+msgstr "Consulter mon compte"
 
 #: src/hockeyplanner/templates/account.html:6
 msgid "Account Profile"
 msgstr "Profil du compte"
 
-#: src/hockeyplanner/templates/account.html:10
+#: src/hockeyplanner/templates/account.html:12
 msgid "Current subscription"
 msgstr "Abonnement actuel"
 
-#: src/hockeyplanner/templates/account.html:11
-#: src/hockeyplanner/templates/membership.html:31 web/admin.js:65
+#: src/hockeyplanner/templates/account.html:13
+#: src/hockeyplanner/templates/admin.html:13
+#: src/hockeyplanner/templates/membership.html:31 web/admin.js:102
 msgid "Full Access"
 msgstr "Accès complet"
 
-#: src/hockeyplanner/templates/account.html:11
-#: src/hockeyplanner/templates/membership.html:16 web/admin.js:65
+#: src/hockeyplanner/templates/account.html:13
+#: src/hockeyplanner/templates/admin.html:15
+#: src/hockeyplanner/templates/membership.html:16 web/admin.js:102
 msgid "Free"
 msgstr "Gratuit"
 
 #: src/hockeyplanner/templates/account.html:14
+msgid "Unlimited drills and practice plans"
+msgstr "Nombre illimité d’exercices et de plans d’entraînement"
+
+#: src/hockeyplanner/templates/account.html:18
+msgid "Lifetime"
+msgstr "À vie"
+
+#: src/hockeyplanner/templates/account.html:20
+#, python-format
+msgid "Valid through %(date)s"
+msgstr "Valide jusqu’au %(date)s"
+
+#: src/hockeyplanner/templates/account.html:27
 #: src/hockeyplanner/templates/membership.html:18
 #: src/hockeyplanner/templates/membership.html:33
 msgid "Drills"
 msgstr "Exercices"
 
-#: src/hockeyplanner/templates/account.html:14
+#: src/hockeyplanner/templates/account.html:27
 #: src/hockeyplanner/templates/membership.html:19
 #: src/hockeyplanner/templates/membership.html:34
 msgid "Practice plans"
 msgstr "Plans d’entraînement"
 
-#: src/hockeyplanner/templates/account.html:20
+#: src/hockeyplanner/templates/account.html:33
 #, python-format
 msgid "%(used)d of %(limit)d used"
 msgstr "%(used)d sur %(limit)d utilisés"
 
-#: src/hockeyplanner/templates/account.html:24
+#: src/hockeyplanner/templates/account.html:37
 msgid "Over the Free plan limit"
 msgstr "Limite du forfait gratuit dépassée"
 
-#: src/hockeyplanner/templates/account.html:24
+#: src/hockeyplanner/templates/account.html:37
 msgid "Limit reached"
 msgstr "Limite atteinte"
 
-#: src/hockeyplanner/templates/account.html:30
-msgid "Unlimited drills and practice plans"
-msgstr "Nombre illimité d’exercices et de plans d’entraînement"
-
-#: src/hockeyplanner/templates/account.html:34 web/account.js:101
-msgid "Switch to Free"
-msgstr "Passer au forfait gratuit"
-
-#: src/hockeyplanner/templates/account.html:37
+#: src/hockeyplanner/templates/account.html:49
 msgid "Add an email address to continue to the planner."
 msgstr "Ajoutez une adresse courriel pour accéder au planificateur."
 
-#: src/hockeyplanner/templates/account.html:39
+#: src/hockeyplanner/templates/account.html:51
 msgid "Email"
 msgstr "Courriel"
 
-#: src/hockeyplanner/templates/account.html:41
-#: src/hockeyplanner/templates/account.html:48
+#: src/hockeyplanner/templates/account.html:53
+#: src/hockeyplanner/templates/account.html:60
 #: src/hockeyplanner/templates/self_delete.html:7
 msgid "Current password"
 msgstr "Mot de passe actuel"
 
-#: src/hockeyplanner/templates/account.html:43
+#: src/hockeyplanner/templates/account.html:55
 msgid "Save email"
 msgstr "Enregistrer le courriel"
 
-#: src/hockeyplanner/templates/account.html:46
+#: src/hockeyplanner/templates/account.html:58
 msgid "Change Password"
 msgstr "Modifier le mot de passe"
 
-#: src/hockeyplanner/templates/account.html:50
+#: src/hockeyplanner/templates/account.html:62
 #: src/hockeyplanner/templates/reset_password.html:9
 msgid "New password"
 msgstr "Nouveau mot de passe"
 
-#: src/hockeyplanner/templates/account.html:53
+#: src/hockeyplanner/templates/account.html:65
 msgid "Change password"
 msgstr "Modifier le mot de passe"
 
-#: src/hockeyplanner/templates/account.html:57
-#: src/hockeyplanner/templates/admin_delete.html:3 web/admin.js:112
+#: src/hockeyplanner/templates/account.html:70
+#: src/hockeyplanner/templates/admin_delete.html:3 web/admin.js:190
 msgid "Delete account"
 msgstr "Supprimer le compte"
 
-#: src/hockeyplanner/templates/account.html:58
+#: src/hockeyplanner/templates/account.html:71
 msgid "Permanently remove your profile, drills, and practice plans."
 msgstr ""
 "Supprimez définitivement votre profil, vos exercices et vos plans "
 "d’entraînement."
 
-#: src/hockeyplanner/templates/account.html:59
+#: src/hockeyplanner/templates/account.html:72
 #: src/hockeyplanner/templates/membership.html:11
 #: src/hockeyplanner/templates/self_delete.html:3
 msgid "Delete my account"
 msgstr "Supprimer mon compte"
 
+#: src/hockeyplanner/templates/admin.html:4
+#: src/hockeyplanner/templates/admin.html:6
+msgid "Search users"
+msgstr "Rechercher des utilisateurs"
+
+#: src/hockeyplanner/templates/admin.html:7
+#: src/hockeyplanner/templates/login.html:8
+msgid "Username or email"
+msgstr "Nom d’utilisateur ou courriel"
+
+#: src/hockeyplanner/templates/admin.html:10 web/admin.js:179
+msgid "Subscription plan"
+msgstr "Forfait"
+
+#: src/hockeyplanner/templates/admin.html:12
+msgid "All subscriptions"
+msgstr "Tous les forfaits"
+
+#: src/hockeyplanner/templates/admin.html:14 web/admin.js:113
+msgid "Expired"
+msgstr "Expiré"
+
+#: src/hockeyplanner/templates/admin.html:16 web/admin.js:102
+msgid "Plan not selected"
+msgstr "Aucun forfait sélectionné"
+
+#: src/hockeyplanner/templates/admin.html:20 web/admin.js:178
+msgid "Access"
+msgstr "Accès"
+
+#: src/hockeyplanner/templates/admin.html:22
+#: src/hockeyplanner/templates/goalie_filter.html:5
+msgid "All"
+msgstr "Tous"
+
+#: src/hockeyplanner/templates/admin.html:23 web/admin.js:117 web/admin.js:161
+msgid "Active"
+msgstr "Actif"
+
+#: src/hockeyplanner/templates/admin.html:24 web/admin.js:117 web/admin.js:161
+msgid "Disabled"
+msgstr "Désactivé"
+
+#: src/hockeyplanner/templates/admin.html:27
+#: src/hockeyplanner/templates/drill_filters.html:32
+msgid "Clear filters"
+msgstr "Effacer les filtres"
+
+#: src/hockeyplanner/templates/admin_base.html:6
+#: src/hockeyplanner/templates/admin_base.html:7
+#: src/hockeyplanner/templates/base.html:36
+msgid "Administration"
+msgstr "Administration"
+
 #: src/hockeyplanner/templates/admin_delete.html:7
 #: src/hockeyplanner/templates/base.html:88
-#: src/hockeyplanner/templates/editor.html:114
+#: src/hockeyplanner/templates/editor.html:111
 #: src/hockeyplanner/templates/plan_pdf_format.html:7
 #: src/hockeyplanner/templates/plans.html:35
 #: src/hockeyplanner/templates/self_delete.html:10
@@ -465,6 +594,10 @@ msgstr "Annuler"
 #: src/hockeyplanner/templates/admin_delete.html:8
 msgid "Permanently delete"
 msgstr "Supprimer définitivement"
+
+#: src/hockeyplanner/templates/admin_workers.html:5
+msgid "Loading worker status…"
+msgstr "Chargement de l’état des workers…"
 
 #: src/hockeyplanner/templates/base.html:17
 msgid "Draw hockey drills and organize your practice plans."
@@ -477,10 +610,6 @@ msgstr "Navigation principale"
 #: src/hockeyplanner/templates/base.html:32
 msgid "Editor"
 msgstr "Éditeur"
-
-#: src/hockeyplanner/templates/base.html:36
-msgid "Administration"
-msgstr "Administration"
 
 #: src/hockeyplanner/templates/base.html:41
 #, python-format
@@ -508,6 +637,7 @@ msgid "Notification"
 msgstr "Notification"
 
 #: src/hockeyplanner/templates/base.html:76
+#: src/hockeyplanner/templates/editor_mobile.html:20
 #: src/hockeyplanner/templates/plan_limit.html:11
 #: src/hockeyplanner/templates/plan_sharing.html:4
 msgid "Close"
@@ -561,7 +691,7 @@ msgid "Platform Drill"
 msgstr "Exercice de la plateforme"
 
 #: src/hockeyplanner/templates/drill_filters.html:17
-#: src/hockeyplanner/templates/editor.html:84
+#: src/hockeyplanner/templates/editor.html:80
 msgid "Minimum level"
 msgstr "Niveau minimal"
 
@@ -572,7 +702,7 @@ msgstr "Tous les niveaux"
 
 #: src/hockeyplanner/templates/drill_filters.html:20
 #: src/hockeyplanner/templates/drill_filters.html:27
-#: src/hockeyplanner/templates/editor.html:89
+#: src/hockeyplanner/templates/editor.html:85
 #: src/hockeyplanner/templates/public_drills.html:24 web/drill-library.js:137
 #: web/drill-library.js:138
 #, python-format
@@ -580,17 +710,13 @@ msgid "U%(level)s"
 msgstr "M%(level)s"
 
 #: src/hockeyplanner/templates/drill_filters.html:24
-#: src/hockeyplanner/templates/editor.html:85
+#: src/hockeyplanner/templates/editor.html:81
 msgid "Maximum level"
 msgstr "Niveau maximal"
 
 #: src/hockeyplanner/templates/drill_filters.html:31
 msgid "Loading drills…"
 msgstr "Chargement des exercices…"
-
-#: src/hockeyplanner/templates/drill_filters.html:32
-msgid "Clear filters"
-msgstr "Effacer les filtres"
 
 #: src/hockeyplanner/templates/drills.html:7
 msgid "New Drill"
@@ -608,7 +734,7 @@ msgstr ""
 msgid "Draw drills and plan your on-ice practices."
 msgstr "Dessinez vos exercices et planifiez vos entraînements sur glace."
 
-#: src/hockeyplanner/templates/editor.html:19 web/editor.js:482
+#: src/hockeyplanner/templates/editor.html:19 web/editor.js:515
 msgid "Edit in fullscreen mode"
 msgstr "Modifier en plein écran"
 
@@ -648,11 +774,11 @@ msgstr "Continuer pour enregistrer"
 msgid "Create an account to save"
 msgstr "Créer un compte pour enregistrer"
 
-#: src/hockeyplanner/templates/editor.html:33 web/editor.js:687
+#: src/hockeyplanner/templates/editor.html:33 web/editor.js:720
 msgid "Update Drill"
 msgstr "Mettre à jour l’exercice"
 
-#: src/hockeyplanner/templates/editor.html:33 web/editor.js:687
+#: src/hockeyplanner/templates/editor.html:33 web/editor.js:720
 msgid "Save Drill"
 msgstr "Enregistrer l’exercice"
 
@@ -668,90 +794,77 @@ msgstr ""
 
 #: src/hockeyplanner/templates/editor.html:46
 #: src/hockeyplanner/templates/editor.html:47
+#: src/hockeyplanner/templates/editor_mobile.html:7
+#: src/hockeyplanner/templates/editor_mobile.html:17
 msgid "Tools"
 msgstr "Outils"
 
-#: src/hockeyplanner/templates/editor.html:50
-msgid "Line shape"
-msgstr "Forme du tracé"
-
-#: src/hockeyplanner/templates/editor.html:51
-msgid "Straight"
-msgstr "Droit"
-
-#: src/hockeyplanner/templates/editor.html:51
-msgid "Curved"
-msgstr "Courbe"
-
-#: src/hockeyplanner/templates/editor.html:51
-msgid "Freehand"
-msgstr "Libre"
-
-#: src/hockeyplanner/templates/editor.html:57
+#: src/hockeyplanner/templates/editor.html:53
 msgid "Hockey Rink"
 msgstr "Patinoire"
 
-#: src/hockeyplanner/templates/editor.html:57
+#: src/hockeyplanner/templates/editor.html:53
 msgid "Layout"
 msgstr "Configuration"
 
-#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:125
+#: src/hockeyplanner/templates/editor.html:54 web/drill-library.js:125
 msgid "Full rink"
 msgstr "Patinoire complète"
 
-#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:17
+#: src/hockeyplanner/templates/editor.html:54 web/drill-library.js:17
 msgid "Half rink"
 msgstr "Demi-patinoire"
 
-#: src/hockeyplanner/templates/editor.html:58 web/drill-library.js:17
+#: src/hockeyplanner/templates/editor.html:54 web/drill-library.js:17
 msgid "Quarter rink"
 msgstr "Quart de patinoire"
 
-#: src/hockeyplanner/templates/editor.html:60
+#: src/hockeyplanner/templates/editor.html:56
+#: src/hockeyplanner/templates/editor_mobile.html:11
 msgid "Undo"
 msgstr "Annuler"
 
-#: src/hockeyplanner/templates/editor.html:60
+#: src/hockeyplanner/templates/editor.html:56
 msgid "Undo (Ctrl+Z)"
 msgstr "Annuler (Ctrl+Z)"
 
-#: src/hockeyplanner/templates/editor.html:60
+#: src/hockeyplanner/templates/editor.html:56
 msgid "Redo"
 msgstr "Rétablir"
 
-#: src/hockeyplanner/templates/editor.html:60
+#: src/hockeyplanner/templates/editor.html:56
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr "Rétablir (Ctrl+Maj+Z)"
 
-#: src/hockeyplanner/templates/editor.html:60 web/drill-library.js:153
+#: src/hockeyplanner/templates/editor.html:56 web/drill-library.js:153
 msgid "Delete"
 msgstr "Supprimer"
 
-#: src/hockeyplanner/templates/editor.html:62
+#: src/hockeyplanner/templates/editor.html:58
 msgid "Interactive hockey rink"
 msgstr "Patinoire interactive"
 
-#: src/hockeyplanner/templates/editor.html:62
+#: src/hockeyplanner/templates/editor.html:58
 msgid "Marker rotation"
 msgstr "Rotation du marqueur"
 
-#: src/hockeyplanner/templates/editor.html:62
+#: src/hockeyplanner/templates/editor.html:58
 msgid "Rotate 15 degrees counterclockwise"
 msgstr "Faire pivoter de 15 degrés dans le sens antihoraire"
 
-#: src/hockeyplanner/templates/editor.html:62
+#: src/hockeyplanner/templates/editor.html:58
 msgid "Rotate 15° counterclockwise"
 msgstr "Tourner de 15° dans le sens antihoraire"
 
-#: src/hockeyplanner/templates/editor.html:62
+#: src/hockeyplanner/templates/editor.html:58
 msgid "Rotate 15 degrees clockwise"
 msgstr "Faire pivoter de 15 degrés dans le sens horaire"
 
-#: src/hockeyplanner/templates/editor.html:62
+#: src/hockeyplanner/templates/editor.html:58
 msgid "Rotate 15° clockwise"
 msgstr "Tourner de 15° dans le sens horaire"
 
-#: src/hockeyplanner/templates/editor.html:69 web/editor.js:233
+#: src/hockeyplanner/templates/editor.html:65 web/editor.js:235
 msgid ""
 "Click to select, Shift-click to add or remove items, or drag from an "
 "empty spot to select an area."
@@ -760,196 +873,231 @@ msgstr ""
 "retirer un élément de la sélection, ou glissez depuis une zone vide pour "
 "sélectionner une région."
 
-#: src/hockeyplanner/templates/editor.html:72
+#: src/hockeyplanner/templates/editor.html:68
 msgid "Drill Details"
 msgstr "Détails de l’exercice"
 
-#: src/hockeyplanner/templates/editor.html:75
+#: src/hockeyplanner/templates/editor.html:71
 msgid "Drill name"
 msgstr "Nom de l’exercice"
 
-#: src/hockeyplanner/templates/editor.html:75
+#: src/hockeyplanner/templates/editor.html:71
 msgid "e.g. Breakout passing drill"
 msgstr "p. ex. Passes en sortie de zone"
 
-#: src/hockeyplanner/templates/editor.html:77
+#: src/hockeyplanner/templates/editor.html:73
 msgid "Drill level"
 msgstr "Niveau de l’exercice"
 
-#: src/hockeyplanner/templates/editor.html:79
+#: src/hockeyplanner/templates/editor.html:75
 msgid "Unspecified"
 msgstr "Non précisé"
 
-#: src/hockeyplanner/templates/editor.html:80
+#: src/hockeyplanner/templates/editor.html:76
 msgid "Clear"
 msgstr "Effacer"
 
-#: src/hockeyplanner/templates/editor.html:96 web/export.js:196
+#: src/hockeyplanner/templates/editor.html:92 web/export.js:196
 msgid "Description"
 msgstr "Description"
 
-#: src/hockeyplanner/templates/editor.html:97 web/description-editor.js:57
+#: src/hockeyplanner/templates/editor.html:93 web/description-editor.js:57
 msgid "Edit Markdown"
 msgstr "Modifier le Markdown"
 
-#: src/hockeyplanner/templates/editor.html:100
+#: src/hockeyplanner/templates/editor.html:96
 msgid "Drill objectives, instructions, and variations"
 msgstr "Objectifs, consignes et variantes de l’exercice"
 
-#: src/hockeyplanner/templates/editor.html:104 web/editor.js:872
+#: src/hockeyplanner/templates/editor.html:100 web/editor.js:906
 msgid "Loading the editor…"
 msgstr "Chargement de l’éditeur…"
 
-#: src/hockeyplanner/templates/editor.html:109
+#: src/hockeyplanner/templates/editor.html:106
 msgid "Save a copy"
 msgstr "Enregistrer une copie"
 
-#: src/hockeyplanner/templates/editor.html:110
+#: src/hockeyplanner/templates/editor.html:107
 msgid "Save your current changes as a new drill and keep the original."
 msgstr ""
 "Enregistrez vos modifications dans un nouvel exercice et conservez "
 "l’original."
 
-#: src/hockeyplanner/templates/editor.html:111
+#: src/hockeyplanner/templates/editor.html:108
 msgid "Name for the copy"
 msgstr "Nom de la copie"
 
-#: src/hockeyplanner/templates/editor.html:115
+#: src/hockeyplanner/templates/editor.html:112
 msgid "Save Copy"
 msgstr "Enregistrer la copie"
+
+#: src/hockeyplanner/templates/editor_mobile.html:5
+msgid "Recenter rink"
+msgstr "Recentrer"
+
+#: src/hockeyplanner/templates/editor_mobile.html:8
+msgid "Select"
+msgstr "Sélection"
+
+#: src/hockeyplanner/templates/editor_mobile.html:9
+#: src/hockeyplanner/templates/editor_tools.html:17
+msgid "Markers"
+msgstr "Marqueurs"
+
+#: src/hockeyplanner/templates/editor_mobile.html:10
+#: src/hockeyplanner/templates/editor_tools.html:51
+msgid "Movements"
+msgstr "Mouvements"
+
+#: src/hockeyplanner/templates/editor_mobile.html:12
+msgid "Details"
+msgstr "Détails"
+
+#: src/hockeyplanner/templates/editor_mobile.html:13
+#: src/hockeyplanner/templates/editor_mobile.html:19
+msgid "Save"
+msgstr "Enregistrer"
 
 #: src/hockeyplanner/templates/editor_tools.html:14
 msgid "Select and Move"
 msgstr "Sélectionner et déplacer"
 
-#: src/hockeyplanner/templates/editor_tools.html:16
-msgid "Markers"
-msgstr "Marqueurs"
-
-#: src/hockeyplanner/templates/editor_tools.html:19 web/drawing.js:21
+#: src/hockeyplanner/templates/editor_tools.html:20 web/drawing.js:21
 msgid "Player"
 msgstr "Joueur"
 
-#: src/hockeyplanner/templates/editor_tools.html:20
+#: src/hockeyplanner/templates/editor_tools.html:21
 msgid "Player team"
 msgstr "Équipe du joueur"
 
-#: src/hockeyplanner/templates/editor_tools.html:21
+#: src/hockeyplanner/templates/editor_tools.html:22
 msgid "blue"
 msgstr "bleue"
 
-#: src/hockeyplanner/templates/editor_tools.html:21
+#: src/hockeyplanner/templates/editor_tools.html:22
 msgid "red"
 msgstr "rouge"
 
-#: src/hockeyplanner/templates/editor_tools.html:22
+#: src/hockeyplanner/templates/editor_tools.html:23
 #, python-format
 msgid "Team %(team)s (%(color)s)"
 msgstr "Équipe %(team)s (%(color)s)"
 
-#: src/hockeyplanner/templates/editor_tools.html:23
+#: src/hockeyplanner/templates/editor_tools.html:24
 #, python-format
 msgid "Team %(team)s"
 msgstr "Équipe %(team)s"
 
-#: src/hockeyplanner/templates/editor_tools.html:28 web/drawing.js:22
+#: src/hockeyplanner/templates/editor_tools.html:29 web/drawing.js:22
 msgid "Cone"
 msgstr "Cône"
 
-#: src/hockeyplanner/templates/editor_tools.html:29 web/drawing.js:23
+#: src/hockeyplanner/templates/editor_tools.html:30 web/drawing.js:23
 msgid "Jump bar"
 msgstr "Barre à sauter"
 
-#: src/hockeyplanner/templates/editor_tools.html:30 web/drawing.js:24
+#: src/hockeyplanner/templates/editor_tools.html:31 web/drawing.js:24
 msgid "Coach"
 msgstr "Entraîneur"
 
-#: src/hockeyplanner/templates/editor_tools.html:31 web/drawing.js:25
+#: src/hockeyplanner/templates/editor_tools.html:32 web/drawing.js:25
 msgid "Goal"
 msgstr "Filet"
 
-#: src/hockeyplanner/templates/editor_tools.html:32
+#: src/hockeyplanner/templates/editor_tools.html:33
 #: src/hockeyplanner/templates/goalie_filter.html:3 web/drawing.js:26
 #: web/plans.js:62
 msgid "Goalie"
 msgstr "Gardien"
 
-#: src/hockeyplanner/templates/editor_tools.html:33 web/drawing.js:27
+#: src/hockeyplanner/templates/editor_tools.html:34 web/drawing.js:27
 msgid "Puck"
 msgstr "Rondelle"
 
-#: src/hockeyplanner/templates/editor_tools.html:34 web/drawing.js:28
+#: src/hockeyplanner/templates/editor_tools.html:35 web/drawing.js:28
 msgid "Puck pile"
 msgstr "Rondelles"
 
-#: src/hockeyplanner/templates/editor_tools.html:35 web/drawing.js:29
+#: src/hockeyplanner/templates/editor_tools.html:36 web/drawing.js:29
 msgid "Shot on goal"
 msgstr "Tir au but"
 
-#: src/hockeyplanner/templates/editor_tools.html:36 web/drawing.js:31
+#: src/hockeyplanner/templates/editor_tools.html:37 web/drawing.js:31
 msgid "Referee"
 msgstr "Arbitre"
 
-#: src/hockeyplanner/templates/editor_tools.html:37 web/drawing.js:32
+#: src/hockeyplanner/templates/editor_tools.html:38 web/drawing.js:32
 msgid "Start"
 msgstr "Départ"
 
-#: src/hockeyplanner/templates/editor_tools.html:38 web/drawing.js:33
+#: src/hockeyplanner/templates/editor_tools.html:39 web/drawing.js:33
 msgid "End"
 msgstr "Fin"
 
-#: src/hockeyplanner/templates/editor_tools.html:40
-#: src/hockeyplanner/templates/editor_tools.html:41 web/drawing.js:30
+#: src/hockeyplanner/templates/editor_tools.html:41
+#: src/hockeyplanner/templates/editor_tools.html:42 web/drawing.js:30
 msgid "Step number"
 msgstr "Étapes"
 
-#: src/hockeyplanner/templates/editor_tools.html:48
-msgid "Movements"
-msgstr "Mouvements"
-
-#: src/hockeyplanner/templates/editor_tools.html:50 web/drawing.js:39
+#: src/hockeyplanner/templates/editor_tools.html:53 web/drawing.js:39
 msgid "Skate forward"
 msgstr "Patinage avant"
 
-#: src/hockeyplanner/templates/editor_tools.html:51 web/drawing.js:40
+#: src/hockeyplanner/templates/editor_tools.html:54 web/drawing.js:40
 msgid "Forward with puck"
 msgstr "Patinage avant avec rondelle"
 
-#: src/hockeyplanner/templates/editor_tools.html:52 web/drawing.js:41
+#: src/hockeyplanner/templates/editor_tools.html:55 web/drawing.js:41
 msgid "Forward and stop"
 msgstr "Patinage avant avec arrêt"
 
-#: src/hockeyplanner/templates/editor_tools.html:53 web/drawing.js:42
+#: src/hockeyplanner/templates/editor_tools.html:56 web/drawing.js:42
 msgid "Forward with puck and stop"
 msgstr "Patinage avant avec rondelle et arrêt"
 
-#: src/hockeyplanner/templates/editor_tools.html:54 web/drawing.js:43
+#: src/hockeyplanner/templates/editor_tools.html:57 web/drawing.js:43
 msgid "Skate backward"
 msgstr "Patinage arrière"
 
-#: src/hockeyplanner/templates/editor_tools.html:55 web/drawing.js:44
+#: src/hockeyplanner/templates/editor_tools.html:58 web/drawing.js:44
 msgid "Backward with puck"
 msgstr "Patinage arrière avec rondelle"
 
-#: src/hockeyplanner/templates/editor_tools.html:56 web/drawing.js:45
+#: src/hockeyplanner/templates/editor_tools.html:59 web/drawing.js:45
 msgid "Backward and stop"
 msgstr "Patinage arrière avec arrêt"
 
-#: src/hockeyplanner/templates/editor_tools.html:57 web/drawing.js:46
+#: src/hockeyplanner/templates/editor_tools.html:60 web/drawing.js:46
 msgid "Backward with puck and stop"
 msgstr "Patinage arrière avec rondelle et arrêt"
 
-#: src/hockeyplanner/templates/editor_tools.html:58 web/drawing.js:47
+#: src/hockeyplanner/templates/editor_tools.html:61 web/drawing.js:47
 msgid "Pass"
 msgstr "Passe"
 
-#: src/hockeyplanner/templates/editor_tools.html:59 web/drawing.js:34
+#: src/hockeyplanner/templates/editor_tools.html:62 web/drawing.js:34
 msgid "Pivot"
 msgstr "Pivot"
 
-#: src/hockeyplanner/templates/editor_tools.html:60 web/drawing.js:35
+#: src/hockeyplanner/templates/editor_tools.html:63 web/drawing.js:35
 msgid "Dive and get up"
 msgstr "Plonger et se relever"
+
+#: src/hockeyplanner/templates/editor_tools.html:66
+msgid "Line shape"
+msgstr "Forme du tracé"
+
+#: src/hockeyplanner/templates/editor_tools.html:67
+msgid "Straight"
+msgstr "Droit"
+
+#: src/hockeyplanner/templates/editor_tools.html:67
+msgid "Curved"
+msgstr "Courbe"
+
+#: src/hockeyplanner/templates/editor_tools.html:67
+msgid "Freehand"
+msgstr "Libre"
 
 #: src/hockeyplanner/templates/error.html:5
 msgid ""
@@ -1017,10 +1165,6 @@ msgstr "Dessinez vos exercices et créez des plans d’entraînement."
 msgid "Create a free account"
 msgstr "Créer un compte gratuit"
 
-#: src/hockeyplanner/templates/goalie_filter.html:5
-msgid "All"
-msgstr "Tous"
-
 #: src/hockeyplanner/templates/goalie_filter.html:6
 msgid "With goalie"
 msgstr "Avec gardien"
@@ -1028,10 +1172,6 @@ msgstr "Avec gardien"
 #: src/hockeyplanner/templates/goalie_filter.html:7
 msgid "Without goalie"
 msgstr "Sans gardien"
-
-#: src/hockeyplanner/templates/login.html:8
-msgid "Username or email"
-msgstr "Nom d’utilisateur ou courriel"
 
 #: src/hockeyplanner/templates/login.html:12
 #: src/hockeyplanner/templates/register.html:17
@@ -1618,100 +1758,108 @@ msgstr ""
 "Vérifiez votre nouvelle boîte de réception pour trouver le lien et le "
 "code. Vous avez 30 minutes pour confirmer."
 
-#: web/account.js:101
-msgid "Switch to Free? You will keep your existing drills and plans."
-msgstr "Passer au forfait gratuit? Vous conserverez vos exercices et vos plans."
-
-#: web/account.js:105
-msgid ""
-"Your subscription was switched to Free. Your saved drills and plans were "
-"kept."
-msgstr ""
-"Vous êtes passé au forfait gratuit. Vos exercices et vos plans ont été "
-"conservés."
-
-#: web/account.js:120
+#: web/account.js:108
 msgid "Free plan selected."
 msgstr "Forfait gratuit sélectionné."
 
-#: web/admin.js:24
+#: web/admin-workers.js:8
+msgid "Starting"
+msgstr "Démarrage"
+
+#: web/admin-workers.js:9
+msgid "Healthy"
+msgstr "Opérationnel"
+
+#: web/admin-workers.js:10
+msgid "Degraded"
+msgstr "Dégradé"
+
+#: web/admin-workers.js:11
+msgid "Offline"
+msgstr "Hors ligne"
+
+#: web/admin-workers.js:17
+msgid "Subscription reminders"
+msgstr "Rappels d’expiration des abonnements"
+
+#: web/admin-workers.js:24
+msgid "Last heartbeat"
+msgstr "Dernier signal"
+
+#: web/admin-workers.js:25
+msgid "Last check"
+msgstr "Dernière vérification"
+
+#: web/admin-workers.js:37
+msgid "Not recorded"
+msgstr "Non enregistré"
+
+#: web/admin-workers.js:53
+msgid "Could not load worker status."
+msgstr "Impossible de charger l’état des workers."
+
+#: web/admin.js:35
+msgid "No users match your filters."
+msgstr "Aucun utilisateur ne correspond aux filtres."
+
+#: web/admin.js:35
+msgid "No users found."
+msgstr "Aucun utilisateur trouvé."
+
+#: web/admin.js:55
 msgid "Deleting account…"
 msgstr "Suppression du compte…"
 
-#: web/admin.js:28
+#: web/admin.js:59
 #, python-format
 msgid "%(username)s and their content were deleted."
 msgstr "Le compte de %(username)s et son contenu ont été supprimés."
 
-#: web/admin.js:63
+#: web/admin.js:98
 msgid "No email on file"
 msgstr "Aucun courriel au dossier"
 
-#: web/admin.js:65
-msgid "Plan not selected"
-msgstr "Aucun forfait sélectionné"
-
-#: web/admin.js:69
+#: web/admin.js:129
 #, python-format
 msgid "Poweruser · Your account · %(plan)s"
 msgstr "Administrateur · Votre compte · %(plan)s"
 
-#: web/admin.js:75
+#: web/admin.js:134 web/admin.js:180
+msgid "Full Access expiration date (UTC)"
+msgstr "Date d’expiration de l’accès complet (UTC)"
+
+#: web/admin.js:138 web/admin.js:184
+msgid "Save changes"
+msgstr "Enregistrer les changements"
+
+#: web/admin.js:145 web/admin.js:222
+#, python-format
+msgid "Changes saved for %(username)s."
+msgstr "Changements enregistrés pour %(username)s."
+
+#: web/admin.js:159
 #, python-format
 msgid "Manage %(username)s"
 msgstr "Gérer le compte de %(username)s"
 
-#: web/admin.js:76
+#: web/admin.js:160
 msgid "User"
 msgstr "Utilisateur"
 
-#: web/admin.js:76
+#: web/admin.js:160
 msgid "Poweruser"
 msgstr "Administrateur"
 
-#: web/admin.js:77
-msgid "Active"
-msgstr "Actif"
-
-#: web/admin.js:77
-msgid "Disabled"
-msgstr "Désactivé"
-
-#: web/admin.js:93
-msgid "Leave blank to keep current password"
-msgstr "Laissez vide pour garder le mot de passe actuel"
-
-#: web/admin.js:95
+#: web/admin.js:177
 msgid "Role"
 msgstr "Rôle"
 
-#: web/admin.js:96
-msgid "Access"
-msgstr "Accès"
-
-#: web/admin.js:97
-msgid "Subscription plan"
-msgstr "Forfait"
-
-#: web/admin.js:98
-msgid "New password (optional)"
-msgstr "Nouveau mot de passe (facultatif)"
-
-#: web/admin.js:99
-#, python-format
-msgid "new password for %(username)s"
-msgstr "le nouveau mot de passe de %(username)s"
-
-#: web/admin.js:108
-msgid "Save changes"
-msgstr "Enregistrer les changements"
-
-#: web/admin.js:113
+#: web/admin.js:191
 #, python-format
 msgid "Delete account %(username)s"
 msgstr "Supprimer le compte de %(username)s"
 
-#: web/admin.js:116
+#: web/admin.js:194
 #, python-format
 msgid ""
 "Permanently delete %(username)s, their drills and practice plans? This "
@@ -1722,12 +1870,7 @@ msgstr ""
 "plans d’entraînement? Ses sessions et ses partages seront aussi "
 "supprimés. Cette action est irréversible."
 
-#: web/admin.js:141
-#, python-format
-msgid "Changes saved for %(username)s."
-msgstr "Changements enregistrés pour %(username)s."
-
-#: web/admin.js:155
+#: web/admin.js:236
 msgid "Loading accounts…"
 msgstr "Chargement des comptes…"
 
@@ -1813,7 +1956,7 @@ msgstr "Masquer la description"
 msgid "Download %(format)s for %(title)s"
 msgstr "Télécharger le fichier %(format)s de %(title)s"
 
-#: web/drill-library.js:64 web/editor.js:860 web/plan-invite.js:46
+#: web/drill-library.js:64 web/editor.js:894 web/plan-invite.js:46
 #: web/plans.js:134 web/public-drills.js:38
 msgid "Could not generate the PDF."
 msgstr "Impossible de générer le PDF."
@@ -1875,11 +2018,19 @@ msgstr "Afficher l’aperçu de %(title)s"
 msgid "Could not load the drill library. Reload the page to try again."
 msgstr "Impossible de charger la bibliothèque. Rechargez la page pour réessayer."
 
-#: web/editor.js:228
+#: web/editor.js:224
+msgid "Rotate goal"
+msgstr "Pivoter le filet"
+
+#: web/editor.js:224
+msgid "Rotate jump bar"
+msgstr "Pivoter la barre"
+
+#: web/editor.js:230
 msgid "Drag from the start point to the destination to draw a movement."
 msgstr "Glissez du point de départ à la destination pour tracer un déplacement."
 
-#: web/editor.js:229
+#: web/editor.js:231
 msgid ""
 "Drag to draw a curve. Move the pointer off the straight path to shape the"
 " curve."
@@ -1887,28 +2038,28 @@ msgstr ""
 "Glissez pour tracer une courbe. Éloignez le pointeur du trajet droit pour"
 " donner sa forme à la courbe."
 
-#: web/editor.js:230
+#: web/editor.js:232
 msgid "Drag across the rink to draw a freehand path."
 msgstr "Glissez sur la patinoire pour tracer un trajet à main levée."
 
-#: web/editor.js:231
+#: web/editor.js:233
 msgid "Click the rink to place the marker."
 msgstr "Cliquez sur la patinoire pour placer le marqueur."
 
-#: web/editor.js:232
+#: web/editor.js:234
 msgid "Choose a number from 1 to 9, then click the rink to mark the step."
 msgstr ""
 "Choisissez un numéro de 1 à 9, puis cliquez sur la patinoire pour marquer"
 " l’étape."
 
-#: web/editor.js:234
+#: web/editor.js:236
 #, python-format
 msgid "%(count)d items selected. Drag any selected item to move the group."
 msgstr ""
 "%(count)d éléments sélectionnés. Glissez un des éléments pour déplacer le"
 " groupe."
 
-#: web/editor.js:235
+#: web/editor.js:237
 msgid ""
 "Drag a circular handle to change the movement length, or drag the line to"
 " move it."
@@ -1916,35 +2067,35 @@ msgstr ""
 "Glissez une poignée ronde pour modifier la longueur du tracé, ou glissez "
 "le tracé pour le déplacer."
 
-#: web/editor.js:236
+#: web/editor.js:238
 msgid "Choose blue or red in the Player tool to change the selected players."
 msgstr ""
 "Choisissez le bleu ou le rouge dans l’outil Joueur pour modifier les "
 "joueurs sélectionnés."
 
-#: web/editor.js:237
+#: web/editor.js:239
 msgid "Drag to move the marker. Use the rotation buttons to change its angle."
 msgstr ""
 "Glissez le marqueur pour le déplacer. Utilisez les boutons de rotation "
 "pour changer son angle."
 
-#: web/editor.js:238
+#: web/editor.js:240
 msgid "Click the rink where the player should pivot."
 msgstr "Cliquez à l’endroit où le joueur doit pivoter."
 
-#: web/editor.js:239
+#: web/editor.js:241
 msgid "Click the rink where the player should dive and get up."
 msgstr "Cliquez sur la glace à l’endroit où le joueur doit plonger et se relever."
 
-#: web/editor.js:240
+#: web/editor.js:242
 msgid "Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac)."
 msgstr "Copiez et collez avec Ctrl+C / Ctrl+V (⌘ sur Mac)."
 
-#: web/editor.js:482
+#: web/editor.js:515
 msgid "Exit Fullscreen"
 msgstr "Quitter le plein écran"
 
-#: web/editor.js:559
+#: web/editor.js:592
 #, python-format
 msgid "Object copied."
 msgid_plural "%(count)d objects copied."
@@ -1952,7 +2103,7 @@ msgstr[0] "Objet copié."
 msgstr[1] "%(count)d objets copiés."
 msgstr[2] ""
 
-#: web/editor.js:586
+#: web/editor.js:619
 #, python-format
 msgid "Object pasted."
 msgid_plural "%(count)d objects pasted."
@@ -1960,27 +2111,27 @@ msgstr[0] "Objet collé."
 msgstr[1] "%(count)d objets collés."
 msgstr[2] ""
 
-#: web/editor.js:652
+#: web/editor.js:685
 msgid "Discard unsaved changes?"
 msgstr "Abandonner les changements non enregistrés?"
 
-#: web/editor.js:652
+#: web/editor.js:685
 msgid "Discard changes"
 msgstr "Abandonner les changements"
 
-#: web/editor.js:683
+#: web/editor.js:716
 msgid "New drill."
 msgstr "Nouvel exercice."
 
-#: web/editor.js:694
+#: web/editor.js:727
 msgid "Make this drill available to all users"
 msgstr "Rendre cet exercice accessible à tout le monde"
 
-#: web/editor.js:694
+#: web/editor.js:727
 msgid "Save the drill first"
 msgstr "Enregistrez d’abord l’exercice"
 
-#: web/editor.js:704
+#: web/editor.js:738
 msgid ""
 "Make the saved drill available to all Hockey Planner users? They can "
 "copy, use, and share it."
@@ -1988,7 +2139,7 @@ msgstr ""
 "Publier l’exercice enregistré? Toutes les personnes utilisant Hockey "
 "Planner pourront le copier, l’utiliser et le partager."
 
-#: web/editor.js:705
+#: web/editor.js:739
 msgid ""
 "Remove this drill from the platform library and disable its platform "
 "share link?"
@@ -1996,48 +2147,48 @@ msgstr ""
 "Retirer l’exercice de la bibliothèque de la plateforme et désactiver son "
 "lien de partage?"
 
-#: web/editor.js:706
+#: web/editor.js:740
 msgid "Publish drill"
 msgstr "Publier l’exercice"
 
-#: web/editor.js:706
+#: web/editor.js:740
 msgid "Unpublish drill"
 msgstr "Retirer l’exercice"
 
-#: web/editor.js:710
+#: web/editor.js:744
 msgid "Drill published to the platform."
 msgstr "Exercice publié sur la plateforme."
 
-#: web/editor.js:710
+#: web/editor.js:744
 msgid "Drill unpublished."
 msgstr "Exercice retiré de la plateforme."
 
-#: web/editor.js:712
+#: web/editor.js:746
 msgid "Could not update platform visibility."
 msgstr "Impossible de modifier la visibilité sur la plateforme."
 
-#: web/editor.js:730 web/editor.js:815 web/export.js:157 web/export.js:299
+#: web/editor.js:764 web/editor.js:849 web/export.js:157 web/export.js:299
 msgid "Untitled Drill"
 msgstr "Exercice sans titre"
 
-#: web/editor.js:751
+#: web/editor.js:785
 #, python-format
 msgid "Saved a copy as “%(title)s”."
 msgstr "Copie enregistrée sous « %(title)s »."
 
-#: web/editor.js:751
+#: web/editor.js:785
 msgid "Drill saved to the library."
 msgstr "Exercice enregistré dans la bibliothèque."
 
-#: web/editor.js:751
+#: web/editor.js:785
 msgid "Drill updated."
 msgstr "Exercice mis à jour."
 
-#: web/editor.js:753
+#: web/editor.js:787
 msgid "Could not save the drill. Try again."
 msgstr "Impossible d’enregistrer l’exercice. Réessayez."
 
-#: web/editor.js:798
+#: web/editor.js:832
 msgid ""
 "This browser could not keep your sample drill. Enable browser storage and"
 " try again."
@@ -2045,24 +2196,24 @@ msgstr ""
 "Ce navigateur n’a pas pu conserver votre exercice. Activez le stockage du"
 " navigateur et réessayez."
 
-#: web/editor.js:824
+#: web/editor.js:858
 #, python-format
 msgid "%(title)s (copy)"
 msgstr "%(title)s (copie)"
 
-#: web/editor.js:838
+#: web/editor.js:872
 msgid "Enter a name different from the original drill."
 msgstr "Entrez un nom différent de celui de l’exercice original."
 
-#: web/editor.js:851
+#: web/editor.js:885
 msgid "Save your changes before exporting with a public QR code."
 msgstr "Enregistrez vos changements avant d’exporter avec un code QR public."
 
-#: web/editor.js:858
+#: web/editor.js:892
 msgid "PNG file ready."
 msgstr "Fichier PNG prêt."
 
-#: web/editor.js:861
+#: web/editor.js:895
 msgid "Could not generate the PNG file."
 msgstr "Impossible de générer le fichier PNG."
 

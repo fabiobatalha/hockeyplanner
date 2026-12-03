@@ -1,0 +1,50 @@
+from datetime import UTC, datetime
+from time import time
+
+from sqlalchemy import select
+
+from .database import WorkerHeartbeat, conflict_insert
+
+
+SUBSCRIPTION_WORKER = "subscription-reminders"
+PLATFORM_WORKERS = (SUBSCRIPTION_WORKER,)
+HEARTBEAT_SECONDS = 60
+STALE_SECONDS = 5 * HEARTBEAT_SECONDS
+
+
+def iso_timestamp(value: int | None) -> str | None:
+    return datetime.fromtimestamp(value, UTC).isoformat() if value is not None else None
+
+
+class WorkerHealth:
+    def __init__(self, sessions) -> None:
+        self.sessions = sessions
+
+    def heartbeat(self, name: str, *, check_ok: bool | None = None) -> None:
+        now = int(time())
+        fields = {"last_seen": now}
+        if check_ok is not None:
+            fields.update(last_check=now, check_ok=check_ok)
+        with self.sessions.begin() as session:
+            session.execute(conflict_insert(session, WorkerHeartbeat).values(name=name, **fields)
+                            .on_conflict_do_update(index_elements=["name"], set_=fields))
+
+    def read(self) -> dict:
+        with self.sessions() as session:
+            rows = {row.name: row for row in session.scalars(
+                select(WorkerHeartbeat).where(WorkerHeartbeat.name.in_(PLATFORM_WORKERS))
+            )}
+            now = int(time())
+            workers = []
+            for name in PLATFORM_WORKERS:
+                row = rows.get(name)
+                status = "offline"
+                if row and now - row.last_seen < STALE_SECONDS:
+                    status = "starting" if row.check_ok is None else "healthy" if row.check_ok else "degraded"
+                workers.append({
+                    "id": name, "status": status,
+                    "last_seen": iso_timestamp(row.last_seen if row else None),
+                    "last_check": iso_timestamp(row.last_check if row else None),
+                })
+        return {"status": "healthy" if all(item["status"] == "healthy" for item in workers) else "degraded",
+                "workers": workers}

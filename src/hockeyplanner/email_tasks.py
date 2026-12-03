@@ -13,6 +13,10 @@ class EmailDeliveryError(Exception):
     pass
 
 
+class EmailNotSubmitted(EmailDeliveryError):
+    """SMTP failed before the message was submitted."""
+
+
 class EmailTasks:
     def __init__(self, workers: int = 2, capacity: int = 16) -> None:
         self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="hockeyplanner-email")

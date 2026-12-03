@@ -10,13 +10,16 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from .accounts import SESSION_AGE, AccountNotFound, Accounts, AdministrationDenied, EmailTaken, IncorrectPassword, UsernameTaken
+from .database import subscription_today
 from .email_confirmation import ConfirmationError, EmailConfirmations
 from .email_tasks import EmailDeliveryError
 from .i18n import language_tag
 from .library import MODELS, CapacityExceeded, Library, PlatformDrillNotFound, valid_id
 from .models import PASSWORD_REQUIREMENTS, AccountDeletion, AccountUpdate, ConfirmEmail, EmailUpdate, ForgotPassword, LibraryImport, Login, PasswordChange, Registration, ResetPassword, PlanCopyRequest, PlanLinkClaim, PlanLinkPreview, PlanShareRequest, TierSelection
 from .password_reset import InvalidPasswordReset, PasswordResets
+from .models import SubscriptionExpiration
 from .sharing import ShareNotFound, Sharing
+from .worker_health import WorkerHealth
 
 
 SESSION_COOKIE = "hockeyplanner_session"
@@ -41,7 +44,8 @@ def session_token() -> str | None:
     return token if re.fullmatch(r"[A-Za-z0-9_-]{43}", token) else None
 
 
-def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations, resets: PasswordResets, secure_cookies: bool) -> Blueprint:
+def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations,
+               resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth) -> Blueprint:
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
 
@@ -182,7 +186,7 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         request.max_content_length = 4096
         choice = TierSelection.model_validate(request.get_json())
         if g.user.role == "poweruser":
-            abort(403, gettext("Poweruser accounts always have Full Access."))
+            abort(403, gettext("Manage poweruser subscriptions in Administration."))
         if choice.tier == "full":
             abort(400, gettext("Full Access is not available yet."))
         if not accounts.select_free_tier(g.user.id, allow_downgrade=choice.confirm_downgrade):
@@ -240,14 +244,29 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
 
     @api.get("/admin/users")
     def list_users():
-        return jsonify(users=[user.public_payload() for user in accounts.list_users()])
+        return jsonify(users=[admin_account_payload(user) for user in accounts.list_users() if user.username.casefold() != "admin"])
+
+    def admin_account_payload(user):
+        days = (user.expires_on - subscription_today()).days if user.expires_on is not None else None
+        return {**user.public_payload(), "days_until_expiration": days}
+
+    @api.get("/admin/workers/health")
+    def platform_workers_health():
+        return jsonify(worker_health.read())
+
+    @api.put("/admin/subscription-expiration")
+    def update_own_subscription_expiration():
+        request.max_content_length = 4096
+        changes = SubscriptionExpiration.model_validate(request.get_json())
+        accounts.set_own_subscription_expiration(g.user.id, changes.expires_on)
+        return "", 204
 
     @api.put("/admin/users/<uuid:user_id>")
     def update_user(user_id):
         request.max_content_length = 4096
         changes = AccountUpdate.model_validate(request.get_json())
         updated = accounts.update_user(g.user.id, accounts.internal_id(user_id), changes)
-        return jsonify(user=updated.public_payload())
+        return jsonify(user=admin_account_payload(updated))
 
     @api.delete("/admin/users/<uuid:user_id>")
     def delete_user(user_id):

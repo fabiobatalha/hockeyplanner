@@ -1,0 +1,12 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<div class="admin-workers">
+  <p id="worker-health-status" class="status" role="status">{{ gettext("Loading worker status…") }}</p>
+  <ul id="worker-health-list"></ul>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('web_asset', filename='admin-workers.js') }}"></script>
+{% endblock %}

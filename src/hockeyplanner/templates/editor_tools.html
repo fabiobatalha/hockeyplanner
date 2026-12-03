@@ -13,7 +13,8 @@
 <div id="selection-tools" class="tool-list">
   {{ tool('select', gettext('Select and Move'), '⌖') }}
 </div>
-<h3>{{ gettext("Markers") }}</h3>
+<section id="marker-panel" aria-labelledby="marker-panel-title">
+<h3 id="marker-panel-title">{{ gettext("Markers") }}</h3>
 <div id="marker-tools" class="tool-list markers">
   <div class="player-tool">
     {{ tool('player', gettext('Player'), 'P', true) }}
@@ -45,7 +46,9 @@
     </div>
   </div>
 </div>
-<h3>{{ gettext("Movements") }}</h3>
+</section>
+<section id="movement-panel" aria-labelledby="movement-panel-title">
+<h3 id="movement-panel-title">{{ gettext("Movements") }}</h3>
 <div id="movement-tools" class="tool-list">
   {{ tool('forward', gettext('Skate forward'), '⟶') }}
   {{ tool('carry', gettext('Forward with puck'), '∿') }}
@@ -59,3 +62,8 @@
   {{ tool('pivot', gettext('Pivot'), '') }}
   {{ tool('dive', gettext('Dive and get up'), '') }}
 </div>
+  <fieldset>
+    <legend>{{ gettext("Line shape") }}</legend>
+    <div class="shape"><label><input type="radio" name="shape" value="straight" checked><span>{{ gettext("Straight") }}</span></label><label><input type="radio" name="shape" value="curve"><span>{{ gettext("Curved") }}</span></label><label><input type="radio" name="shape" value="freehand"><span>{{ gettext("Freehand") }}</span></label></div>
+  </fieldset>
+  </section>

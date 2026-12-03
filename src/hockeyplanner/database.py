@@ -1,9 +1,10 @@
+from datetime import UTC, date, datetime, timedelta
 from os import getenv
 from pathlib import Path
 from time import sleep
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, Index, MetaData, String, Table, UniqueConstraint, create_engine, func, insert, inspect, literal, select, update
+from sqlalchemy import ForeignKey, Index, MetaData, String, Table, UniqueConstraint, create_engine, delete, func, insert, inspect, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection, Engine, URL
@@ -87,6 +88,49 @@ class UserMembership(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     tier: Mapped[str]
+
+
+class MembershipExpiration(Base):
+    __tablename__ = "membership_expirations"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("user_memberships.user_id"), primary_key=True)
+    expires_on: Mapped[date]
+
+
+class SubscriptionReminder(Base):
+    __tablename__ = "subscription_reminders"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    expires_on: Mapped[date] = mapped_column(primary_key=True)
+
+
+class WorkerHeartbeat(Base):
+    __tablename__ = "worker_heartbeats"
+
+    name: Mapped[str] = mapped_column(primary_key=True)
+    last_seen: Mapped[int]
+    last_check: Mapped[int | None]
+    check_ok: Mapped[bool | None]
+
+
+def subscription_today() -> date:
+    return datetime.now(UTC).date()
+
+
+def default_subscription_expiration() -> date:
+    return subscription_today() + timedelta(days=365)
+
+
+def is_lifetime_admin(username: str, role: str | None) -> bool:
+    return username.casefold() == "admin" and role == "poweruser"
+
+
+def effective_tier(tier: str | None, expires_on: date | None, *, lifetime=False) -> str:
+    if lifetime:
+        return "full"
+    if tier == "full" and (expires_on is None or expires_on < subscription_today()):
+        return "free"
+    return tier or "free"
 
 
 class UserAccess(Base):
@@ -210,6 +254,10 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
                 ["user_id", "role", "enabled"], first_user,
             ))
         powerusers = select(UserAccess.user_id).where(UserAccess.role == "poweruser")
+        lifetime_admins = select(User.id).where(func.lower(User.username) == "admin", User.id.in_(powerusers))
+        connection.execute(update(UserAccess).where(
+            UserAccess.user_id.in_(lifetime_admins), UserAccess.enabled.is_(False),
+        ).values(enabled=True))
         connection.execute(update(UserMembership).where(
             UserMembership.user_id.in_(powerusers), UserMembership.tier != "full",
         ).values(tier="full"))
@@ -217,6 +265,17 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
             ["user_id", "tier"],
             powerusers.add_columns(literal("full")).where(
                 ~select(UserMembership.user_id).where(UserMembership.user_id == UserAccess.user_id).exists(),
+            ),
+        ))
+        connection.execute(delete(MembershipExpiration).where(MembershipExpiration.user_id.in_(lifetime_admins)))
+        connection.execute(insert(MembershipExpiration.__table__).from_select(
+            ["user_id", "expires_on"],
+            select(UserMembership.user_id, literal(default_subscription_expiration())).where(
+                UserMembership.tier == "full",
+                UserMembership.user_id.not_in(lifetime_admins),
+                ~select(MembershipExpiration.user_id).where(
+                    MembershipExpiration.user_id == UserMembership.user_id,
+                ).exists(),
             ),
         ))
         if connection.dialect.name == "sqlite" and inspect(connection).has_table("records"):

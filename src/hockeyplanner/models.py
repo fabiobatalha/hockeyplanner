@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, Literal, Self
 from unicodedata import category
 from uuid import UUID
@@ -56,6 +57,11 @@ class Registration(Credentials):
     email: EmailStr
     password: StrongPassword
     return_to: Annotated[str, StringConstraints(pattern=r"^(/share/[A-Za-z0-9_-]{43}|/editor/demo-draft)?$")] = ""
+
+
+class AdminRecovery(BaseModel):
+    email: EmailStr
+    password: StrongPassword
 
 
 class ConfirmEmail(BaseModel):
@@ -123,16 +129,22 @@ class AccountUpdate(BaseModel):
 
     role: AccountRole
     enabled: bool
-    password: StrongPassword | None = None
     tier: Literal["free", "full"] | None = None
+    expires_on: Annotated[date, Field(strict=False)] | None = None
+
+
+class SubscriptionExpiration(BaseModel):
+    expires_on: date
 
 
 class AccountProfile(UserProfile):
     tier: AccountTier = "free"
     email: str | None = None
+    expires_on: date | None = None
+    lifetime_access: bool = False
 
     def public_payload(self) -> dict:
-        return {**self.model_dump(exclude={"id", "public_id"}), "id": str(self.public_id)}
+        return {**self.model_dump(mode="json", exclude={"id", "public_id"}), "id": str(self.public_id)}
 
 
 class Point(BaseModel):

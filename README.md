@@ -138,6 +138,18 @@ Open the app at [http://127.0.0.1:8000](http://127.0.0.1:8000). For a LAN-only d
 
 After editing `.env`, run `python3 deploy/configure-secrets.py` again and recreate the pod with `podman kube play --replace --network hockeyplanner deploy/hockeyplanner.yaml`. The configuration script preserves the database passwords on subsequent runs. Keep the PostgreSQL volume when replacing the pod.
 
+The subscription worker checks Full Access expiration dates at startup and hourly afterward. It sends one illustrated email reminder per account and expiration date when 30 days or fewer remain, including the expiration date. The database records the attempt before sending to prevent duplicates. A later scan retries only if the SMTP failure occurred before the message was submitted. Delivery failures are logged in `hockeyplanner-subscription-worker`.
+
 For local development, launching `hockeyplanner` without `HOCKEYPLANNER_DB_HOST` still uses SQLite. To connect directly to PostgreSQL, set `HOCKEYPLANNER_DB_HOST` and `HOCKEYPLANNER_DB_PASSWORD`. The optional `HOCKEYPLANNER_DB_NAME`, `HOCKEYPLANNER_DB_USER`, and `HOCKEYPLANNER_DB_PORT` default to `hockeyplanner`, `hockeyplanner`, and `5432`.
 
 A database client on the Podman host can connect to `127.0.0.1:5432` with database and user `hockeyplanner`. Use the password from the `hockeyplanner-postgres-app` Podman secret. The PostgreSQL port is published on the host's IPv4 loopback address only.
+
+### Recover the admin account
+
+From the Podman host, reset the email and password of the account named `admin`:
+
+```sh
+podman exec -it hockeyplanner-web hockeyplanner-reset-admin --email info@hockeyplanner.net
+```
+
+For a local SQLite deployment, run `uv run --locked hockeyplanner-reset-admin --email info@hockeyplanner.net` from the project root. Pass `--data-file` if the app uses a custom SQLite file. The command prompts twice for the new password with terminal echo disabled, sets the email directly, and revokes previous sessions and recovery links.

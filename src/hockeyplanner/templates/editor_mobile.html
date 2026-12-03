@@ -1,0 +1,23 @@
+<div id="mobile-editor-dock" class="mobile-editor-dock">
+  <div class="mobile-editor-context">
+    <span id="mobile-active-tool" aria-live="polite"></span>
+    <div id="mobile-marker-rotation"></div>
+    <button id="mobile-reset-view" type="button" hidden>{{ gettext("Recenter rink") }}</button>
+  </div>
+  <nav class="mobile-editor-actions" aria-label="{{ gettext('Tools') }}">
+    <button type="button" data-editor-action="select"><span aria-hidden="true">⌖</span>{{ gettext("Select") }}</button>
+    <button type="button" data-editor-panel="marker-panel" aria-haspopup="dialog"><span aria-hidden="true">●</span>{{ gettext("Markers") }}</button>
+    <button type="button" data-editor-panel="movement-panel" aria-haspopup="dialog"><span aria-hidden="true">➜</span>{{ gettext("Movements") }}</button>
+    <button type="button" data-editor-action="undo" disabled><span aria-hidden="true">↶</span>{{ gettext("Undo") }}</button>
+    <button type="button" data-editor-panel="drill-details-panel" aria-haspopup="dialog"><span aria-hidden="true">☰</span>{{ gettext("Details") }}</button>
+    <button type="button" data-editor-action="save" class="primary" disabled><span aria-hidden="true">✓</span>{{ gettext("Save") }}</button>
+  </nav>
+</div>
+<canvas id="mobile-rink-magnifier" width="232" height="232" aria-hidden="true" hidden></canvas>
+<dialog id="mobile-editor-sheet" aria-label="{{ gettext('Tools') }}">
+  <form method="dialog" class="mobile-editor-sheet-header">
+    <button type="button" data-editor-action="save" class="primary mobile-details-save" disabled>{{ gettext("Save") }}</button>
+    <button type="submit" autofocus>{{ gettext("Close") }}</button>
+  </form>
+  <div id="mobile-editor-sheet-content"></div>
+</dialog>

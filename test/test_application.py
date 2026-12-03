@@ -52,6 +52,181 @@ class ApplicationTestCase(unittest.TestCase):
 
 
 class PageAndAccountTests(ApplicationTestCase):
+    def test_platform_worker_health_reports_heartbeat_and_requires_poweruser(self):
+        from hockeyplanner.worker_health import STALE_SECONDS, SUBSCRIPTION_WORKER, WorkerHealth
+
+        app = self.create_app()
+        self.account("admin")
+        self.account("coach")
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        path = "/api/admin/workers/health"
+        self.assert_status(guest.get(path), 401)
+        self.assert_status(coach.get(path), 403)
+        self.assert_status(guest.get("/admin/workers"), 401)
+        self.assert_status(coach.get("/admin/workers"), 403)
+        users_page = admin.get("/admin/users")
+        workers_page = admin.get("/admin/workers")
+        self.assertIn(b'id="admin-users"', users_page.data)
+        self.assertNotIn(b'id="worker-health-list"', users_page.data)
+        self.assertIn(b'id="worker-health-list"', workers_page.data)
+        self.assertNotIn(b'id="admin-users"', workers_page.data)
+        health = WorkerHealth(self.sessions)
+        self.assertEqual(admin.get(path).json["workers"][0]["status"], "offline")
+        with patch("hockeyplanner.worker_health.time", return_value=1_000):
+            health.heartbeat(SUBSCRIPTION_WORKER)
+            self.assertEqual(admin.get(path).json["workers"][0]["status"], "starting")
+            health.heartbeat(SUBSCRIPTION_WORKER, check_ok=False)
+            self.assertEqual(admin.get(path).json["workers"][0]["status"], "degraded")
+            health.heartbeat(SUBSCRIPTION_WORKER, check_ok=True)
+            worker = admin.get(path).json["workers"][0]
+            self.assertEqual(worker["status"], "healthy")
+            self.assertEqual(worker["last_seen"], worker["last_check"])
+        with patch("hockeyplanner.worker_health.time", return_value=1_000 + STALE_SECONDS):
+            self.assertEqual(admin.get(path).json["workers"][0]["status"], "offline")
+
+    def test_subscription_worker_sends_once_per_expiration(self):
+        from datetime import timedelta
+        from hockeyplanner.database import subscription_today
+        from hockeyplanner.email_tasks import EmailDeliveryError, EmailNotSubmitted
+        from hockeyplanner.subscription_worker import send_due_reminders
+
+        app = self.create_app()
+        self.account("admin")
+        coach_id = self.account("coach")
+        Accounts(self.sessions).set_locale(coach_id, "fr-CA")
+        admin = app.test_client()
+        self.sign_in(admin, "admin")
+        coach = next(user for user in admin.get("/api/admin/users").json["users"] if user["username"] == "coach")
+        path = f"/api/admin/users/{coach['id']}"
+        today = subscription_today()
+        deliveries = []
+
+        def collect(*parts, **options):
+            deliveries.append((parts, options))
+
+        for days, expected in ((31, 0), (30, 1), (30, 1), (28, 2), (-1, 2)):
+            self.assert_status(admin.put(path, json={
+                "role": "user", "enabled": True, "tier": "full",
+                "expires_on": (today + timedelta(days=days)).isoformat(),
+            }), 200)
+            send_due_reminders(self.sessions, collect)
+            send_due_reminders(self.sessions, collect)
+            self.assertEqual(len(deliveries), expected)
+        (address, subject, body), options = deliveries[0]
+        self.assertEqual(address, "coach@example.com")
+        self.assertIn("expire bientôt", subject)
+        self.assertIn("https://hockeyplanner.ca/account", body)
+        cid, image = options["inline_jpeg"]
+        self.assertIn(f'src="cid:{cid}"', options["html"])
+        self.assertTrue(image.startswith(b"\xff\xd8"))
+        for days, failure, expected in ((5, EmailNotSubmitted, 3), (4, EmailDeliveryError, 3)):
+            self.assert_status(admin.put(path, json={
+                "role": "user", "enabled": True, "tier": "full",
+                "expires_on": (today + timedelta(days=days)).isoformat(),
+            }), 200)
+            def fail(*args, **kwargs):
+                raise failure("Test SMTP failure")
+            self.assertFalse(send_due_reminders(self.sessions, fail))
+            send_due_reminders(self.sessions, collect)
+            self.assertEqual(len(deliveries), expected)
+
+    def test_full_access_expiration_can_be_set_and_renewed_by_admin(self):
+        from datetime import timedelta
+        from hockeyplanner.database import subscription_today
+
+        app = self.create_app()
+        self.account("admin")
+        self.account("coach")
+        admin, coach = app.test_client(), app.test_client()
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        admin_profile = admin.get("/api/account").json["user"]
+        self.assertTrue(admin_profile["lifetime_access"])
+        self.assertIsNone(admin_profile["expires_on"])
+        self.assertEqual(admin_profile["tier"], "full")
+        self.assertIn(b"Lifetime", admin.get("/account").data)
+        coach_id = coach.get("/api/account").json["user"]["id"]
+        path = f"/api/admin/users/{coach_id}"
+        today = subscription_today()
+        changes = {"role": "user", "enabled": True, "tier": "full"}
+        for expiration, active_tier in ((today, "full"), (today - timedelta(days=1), "free"), (today + timedelta(days=30), "full")):
+            with self.subTest(expiration=expiration):
+                date_text = expiration.isoformat()
+                response = admin.put(path, json=changes | {"expires_on": date_text})
+                self.assert_status(response, 200)
+                self.assertEqual(response.json["user"]["expires_on"], date_text)
+                self.assertEqual(response.json["user"]["days_until_expiration"], (expiration - today).days)
+                entry = next(user for user in admin.get("/api/admin/users").json["users"] if user["id"] == coach_id)
+                self.assertEqual(entry["days_until_expiration"], (expiration - today).days)
+                self.assertEqual(coach.get("/api/account").json["user"]["tier"], active_tier)
+                profile_page = coach.get("/account").data
+                if expiration == today:
+                    self.assertIn(b"Expires today", profile_page)
+                if expiration > today:
+                    self.assertIn(b"30 days remaining", profile_page)
+        renewal = {"expires_on": (today + timedelta(days=30)).isoformat()}
+        self.assert_status(coach.put("/api/admin/subscription-expiration", json=renewal), 403)
+        self.assert_status(admin.put("/api/admin/subscription-expiration", json=renewal), 403)
+        self.assert_status(admin.put(path, json={"role": "poweruser", "enabled": True}), 200)
+        self.assert_status(coach.put("/api/admin/subscription-expiration", json=renewal), 204)
+
+    def test_admin_cannot_be_deleted_and_can_be_recovered_from_console(self):
+        from hockeyplanner.admin_recovery import main
+
+        app = self.create_app()
+        self.account("admin")
+        self.account("coach")
+        admin, coach = (app.test_client() for _ in range(2))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        admin_id = admin.get("/api/account").json["user"]["id"]
+        coach_id = coach.get("/api/account").json["user"]["id"]
+        self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}), 200)
+        for client in (admin, coach):
+            users = client.get("/api/admin/users").json["users"]
+            self.assertIn(coach_id, {user["id"] for user in users})
+            self.assertNotIn(admin_id, {user["id"] for user in users})
+        admin_path = f"/api/admin/users/{admin_id}"
+        self.assert_status(coach.delete(admin_path), 403)
+        self.assert_status(coach.put(admin_path, json={
+            "role": "poweruser", "enabled": True, "password": "Replacement!Password",
+        }), 400)
+        self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={
+            "role": "poweruser", "enabled": True, "password": "Replacement!Password",
+        }), 400)
+        self.assert_status(admin.put("/api/account/password", json={
+            "current_password": "Incorrect!Password", "new_password": "Replacement!Password",
+        }), 403)
+        for changes in (
+            {"role": "user", "enabled": True},
+            {"role": "poweruser", "enabled": False},
+            {"role": "poweruser", "enabled": True, "tier": "free"},
+            {"role": "poweruser", "enabled": True, "expires_on": "2030-01-01"},
+        ):
+            with self.subTest(changes=changes):
+                self.assert_status(coach.put(admin_path, json=changes), 403)
+        profile = admin.get("/api/account").json["user"]
+        self.assertTrue(profile["enabled"] and profile["lifetime_access"])
+        self.assertEqual(profile["role"], "poweruser")
+        self.assert_status(admin.delete("/api/account", json={"password": PASSWORD}), 403)
+        self.assertNotIn(b'id="profile-delete-account"', admin.get("/account").data)
+
+        new_password = "Replacement!Password"
+        with (
+            patch("sys.argv", ["hockeyplanner-reset-admin", "--email", "new@example.com", "--data-file", str(self.database)]),
+            patch("hockeyplanner.admin_recovery.getpass", side_effect=[new_password, new_password]),
+        ):
+            main()
+        self.assertIsNone(admin.get("/api/account").json["user"])
+        self.assert_status(admin.post("/api/login", json={"identifier": "admin", "password": PASSWORD}), 401)
+        self.assert_status(admin.post("/api/login", json={"identifier": "new@example.com", "password": new_password}), 204)
+        self.assertEqual(admin.get("/api/account").json["user"]["id"], admin_id)
+        self.assert_status(admin.put("/api/account/password", json={
+            "current_password": new_password, "new_password": "Final!Password",
+        }), 204)
+
     def test_guests_can_edit_the_sample_but_need_an_account_to_save(self):
         app = self.create_app()
         guest = app.test_client()

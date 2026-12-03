@@ -9,6 +9,7 @@ import { width, height, rinkWidth, rinkHeight, markers, movements, drawRink, dra
 import { setupDescriptionEditor } from './description-editor.js'
 import { exportActivity } from './export.js'
 import { itemBounds, movementEnds, resizeMovement, translateItem } from './editor-geometry.js'
+import { setupMobileEditor } from './editor-mobile.js'
 
 const get = id => document.getElementById(id)
 const rink = get('rink')
@@ -142,11 +143,11 @@ function endpointRadius(pixels) {
   return pixels * rink.width / rink.getBoundingClientRect().width
 }
 
-function hitEndpoint(item, point) {
+function hitEndpoint(item, point, pixels = 13) {
   const [start, end] = movementEnds(item)
   const fromStart = distance(start, point)
   const fromEnd = distance(end, point)
-  if (Math.min(fromStart, fromEnd) > endpointRadius(13)) return -1
+  if (Math.min(fromStart, fromEnd) > endpointRadius(pixels)) return -1
   return fromStart < fromEnd ? 0 : 1
 }
 
@@ -171,7 +172,7 @@ function render() {
     ctx.lineWidth = endpointRadius(2)
     for (const end of movementEnds(resizable)) {
       ctx.beginPath()
-      ctx.arc(end.x, end.y, endpointRadius(6), 0, Math.PI * 2)
+      ctx.arc(end.x, end.y, endpointRadius(editorPage.classList.contains('mobile-layout') ? 9 : 6), 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
     }
@@ -220,6 +221,7 @@ function render() {
   const rotation = get('marker-rotation')
   rotation.hidden = !canRotate
   if (canRotate) {
+    get('mobile-rotation-label').textContent = item.type === 'goal' ? gettext('Rotate goal') : gettext('Rotate jump bar')
     rotation.style.setProperty('--marker-x', (item.x / visibleWidth * 100) + '%')
     rotation.style.setProperty('--marker-y', (item.y / visibleHeight * 100) + '%')
     rotation.classList.toggle('left-of-marker', item.x > visibleWidth * .65)
@@ -239,6 +241,7 @@ function render() {
   if (tool === 'dive') hint = gettext('Click the rink where the player should dive and get up.')
   if (selected.size) hint += ' ' + gettext('Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac).')
   get('hint').textContent = hint
+  syncMobile()
 }
 
 function remember(previous = structuredClone(activity.items)) {
@@ -317,29 +320,44 @@ function movement(start, end, samples) {
   return item
 }
 
+function createMarker(point) {
+  const item = { type: tool, ...point }
+  if (tool === 'player') item.team = playerTeam
+  if (tool === 'order') item.number = orderNumber
+  return item
+}
+
+function placeMarker(item) {
+  remember()
+  activity.items.push(item)
+  if (rotatableMarkers.has(item.type)) {
+    tool = 'select'
+    selected.clear()
+    selected.add(activity.items.length - 1)
+  }
+  render()
+}
+
 rink.addEventListener('pointerdown', event => {
   if (event.button !== 0 || gesture) return
   event.preventDefault()
   rink.focus({ preventScroll: true })
   const start = coordinates(event)
   if (markers[tool]) {
-    remember()
-    const item = { type: tool, ...start }
-    if (tool === 'player') item.team = playerTeam
-    if (tool === 'order') item.number = orderNumber
-    activity.items.push(item)
-    if (rotatableMarkers.has(item.type)) {
-      tool = 'select'
-      selected.clear()
-      selected.add(activity.items.length - 1)
+    if (event.pointerType === 'touch') {
+      gesture = { kind: 'marker', preview: createMarker(start), pointer: event.pointerId }
+      rink.setPointerCapture(event.pointerId)
+      render()
+      showMagnifier(event)
+    } else {
+      placeMarker(createMarker(start))
     }
-    render()
     return
   }
   if (tool === 'select') {
     const tolerance = Math.max(8, 7 * rinkWidth(activity.layout) / rink.getBoundingClientRect().width)
     const resizable = selectedMovement()
-    const endpoint = resizable && !event.shiftKey ? hitEndpoint(resizable, start) : -1
+    const endpoint = resizable && !event.shiftKey ? hitEndpoint(resizable, start, event.pointerType === 'touch' ? 21 : 13) : -1
     const hit = endpoint < 0 ? activity.items.findLastIndex(item => hitsItem(ctx, item, start, tolerance)) : -1
     if (endpoint >= 0) {
       gesture = {
@@ -363,10 +381,15 @@ rink.addEventListener('pointerdown', event => {
   }
   if (gesture) rink.setPointerCapture(event.pointerId)
   render()
+  if (gesture.kind !== 'area') showMagnifier(event)
 })
 
 function updateGesture(event) {
   const p = coordinates(event)
+  if (gesture.kind === 'marker') {
+    Object.assign(gesture.preview, p)
+    return
+  }
   const { start } = gesture
   if (gesture.kind === 'draw') {
     if (shape !== 'freehand' || distance(gesture.samples.at(-1), p) >= 6) gesture.samples.push(p)
@@ -425,11 +448,19 @@ rink.addEventListener('pointermove', event => {
   if (gesture.pointer !== event.pointerId) return
   updateGesture(event)
   render()
+  if (gesture.kind !== 'area') showMagnifier(event)
 })
 
 rink.addEventListener('pointerup', event => {
   if (gesture?.pointer !== event.pointerId) return
+  hideMagnifier()
   updateGesture(event)
+  if (gesture.kind === 'marker') {
+    const { preview } = gesture
+    gesture = null
+    placeMarker(preview)
+    return
+  }
   const { before, preview } = gesture
   const length = preview?.path
     ? preview.path.reduce((sum, point, i, path) => i ? sum + distance(path[i - 1], point) : sum, 0)
@@ -449,6 +480,7 @@ rink.addEventListener('pointerup', event => {
 
 function cancelGesture(event) {
   if (gesture?.pointer !== event.pointerId) return
+  hideMagnifier()
   if (gesture.before) activity.items = gesture.before
   if (gesture.previousSelection) selected = gesture.previousSelection
   gesture = null
@@ -456,6 +488,7 @@ function cancelGesture(event) {
 }
 rink.addEventListener('pointercancel', cancelGesture)
 rink.addEventListener('lostpointercapture', cancelGesture)
+const { sync: syncMobile, showMagnifier, hideMagnifier } = setupMobileEditor(editorPage, rink, cancelGesture)
 
 for (const input of document.querySelectorAll('[name=shape]')) {
   input.addEventListener('change', () => {
@@ -693,6 +726,7 @@ function updateSaveControls() {
     publishPlatform.disabled = !libraryReady || !activity.id || savingDrill || publishingDrill
     publishPlatform.parentElement.title = activity.id ? gettext('Make this drill available to all users') : gettext('Save the drill first')
   }
+  syncMobile()
 }
 
 publishPlatform?.addEventListener('change', async () => {

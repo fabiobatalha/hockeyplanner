@@ -1,5 +1,5 @@
 import { gettext } from './i18n.js'
-import { confirmAction, navigateWithMessage, showActionMessage } from './action-message.js'
+import { navigateWithMessage, showActionMessage } from './action-message.js'
 import { request } from './http.js'
 import { appUrl } from './urls.js'
 import { addPasswordVisibility, checkNewPassword, passwordRequirements } from './password-policy.js'
@@ -96,18 +96,6 @@ function setupProfile() {
     }
   })
 
-  const downgrade = get('profile-downgrade')
-  downgrade.addEventListener('click', async () => {
-    if (downgrade.disabled || !await confirmAction(gettext('Switch to Free? You will keep your existing drills and plans.'), gettext('Switch to Free'))) return
-    downgrade.disabled = true
-    try {
-      await request('account/tier', 'PUT', { tier: 'free', confirm_downgrade: true })
-      navigateWithMessage(appUrl('account'), gettext('Your subscription was switched to Free. Your saved drills and plans were kept.'))
-    } catch (error) {
-      downgrade.disabled = false
-      showActionMessage(error.message)
-    }
-  })
 }
 
 function setupMembership() {

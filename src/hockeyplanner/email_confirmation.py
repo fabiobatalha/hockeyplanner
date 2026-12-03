@@ -15,7 +15,7 @@ from flask_babel import gettext
 
 from .accounts import Accounts, EmailTaken, IncorrectPassword, UsernameTaken, password_hash, token_hash
 from .database import EmailConfirmation, PasswordResetRequest, User, UserAccess, UserEmail
-from .email_tasks import EmailDeliveryError, EmailTasks
+from .email_tasks import EmailDeliveryError, EmailNotSubmitted, EmailTasks
 from .i18n import email_text
 from .models import ConfirmEmail, EmailUpdate, Registration
 from .public_urls import public_base_url
@@ -59,14 +59,23 @@ def smtp_settings() -> tuple[str, str, str, int]:
     return host, sender, mode, port
 
 
-def send_email(address: str, subject: str, body: str) -> None:
+def send_email(address: str, subject: str, body: str, *, html: str | None = None,
+               inline_jpeg: tuple[str, bytes] | None = None) -> None:
     host, sender, mode, port = smtp_settings()
+    sending = False
     try:
         message = EmailMessage()
         message["From"] = sender
         message["To"] = address
         message["Subject"] = subject
         message.set_content(body)
+        if html is not None:
+            message.add_alternative(html, subtype="html")
+            if inline_jpeg is not None:
+                cid, image = inline_jpeg
+                message.get_payload()[-1].add_related(
+                    image, maintype="image", subtype="jpeg", cid=f"<{cid}>", disposition="inline",
+                )
         context = ssl.create_default_context()
         username = os.getenv("HOCKEYPLANNER_SMTP_USERNAME")
         password = os.getenv("HOCKEYPLANNER_SMTP_PASSWORD", "")
@@ -88,7 +97,8 @@ def send_email(address: str, subject: str, body: str) -> None:
                 if sending or attempt == 2:
                     raise
     except (OSError, ValueError, smtplib.SMTPException) as error:
-        raise EmailDeliveryError(gettext("Could not send the email. Try again later.")) from error
+        failure = EmailDeliveryError if sending else EmailNotSubmitted
+        raise failure(gettext("Could not send the email. Try again later.")) from error
 
 
 def code_hash(code: str, salt: bytes) -> bytes:

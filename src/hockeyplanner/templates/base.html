@@ -33,7 +33,7 @@
         <a href="{{ url_for('pages.drills') }}" {% if page == 'drills' %}aria-current="page"{% endif %}>{{ gettext("Drill Library") }} <span class="nav-count" id="activity-count">{{ counts.get('drills', 0) }}</span></a>
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
         {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page == 'admin' %}aria-current="page"{% endif %}>{{ gettext("Administration") }}</a>
+        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}

@@ -46,10 +46,6 @@
         <aside class="card tools" aria-label="{{ gettext('Tools') }}">
           <h2>{{ gettext("Tools") }}</h2>
           {% include "editor_tools.html" %}
-          <fieldset>
-            <legend>{{ gettext("Line shape") }}</legend>
-            <div class="shape"><label><input type="radio" name="shape" value="straight" checked><span>{{ gettext("Straight") }}</span></label><label><input type="radio" name="shape" value="curve"><span>{{ gettext("Curved") }}</span></label><label><input type="radio" name="shape" value="freehand"><span>{{ gettext("Freehand") }}</span></label></div>
-          </fieldset>
         </aside>
         <div class="editor">
           <section class="card rink-card" aria-labelledby="rink-title">
@@ -59,7 +55,7 @@
               </label></div>
               <div class="actions compact"><button id="undo" type="button" aria-label="{{ gettext('Undo') }}" title="{{ gettext('Undo (Ctrl+Z)') }}">↶</button><button id="redo" type="button" aria-label="{{ gettext('Redo') }}" title="{{ gettext('Redo (Ctrl+Shift+Z)') }}">↷</button><button id="remove" type="button">{{ gettext("Delete") }}</button></div>
             </div>
-            <div class="ice-wrap"><div class="rink-surface" style="--rink-width: {{ rink_width }}; --rink-height: {{ rink_height }}"><canvas id="rink" width="{{ rink_width }}" height="{{ rink_height }}" aria-label="{{ gettext('Interactive hockey rink') }}" aria-describedby="hint" tabindex="0"></canvas><span id="marker-rotation" role="group" aria-label="{{ gettext('Marker rotation') }}" hidden><button type="button" data-rotation="-15" aria-label="{{ gettext('Rotate 15 degrees counterclockwise') }}" title="{{ gettext('Rotate 15° counterclockwise') }}">⟲</button> <button type="button" data-rotation="15" aria-label="{{ gettext('Rotate 15 degrees clockwise') }}" title="{{ gettext('Rotate 15° clockwise') }}">⟳</button></span></div></div>
+            <div class="ice-wrap"><div class="rink-surface" style="--rink-width: {{ rink_width }}; --rink-height: {{ rink_height }}"><canvas id="rink" width="{{ rink_width }}" height="{{ rink_height }}" aria-label="{{ gettext('Interactive hockey rink') }}" aria-describedby="hint" tabindex="0"></canvas><span id="marker-rotation" role="group" aria-label="{{ gettext('Marker rotation') }}" hidden><span id="mobile-rotation-label"></span><button type="button" data-rotation="-15" aria-label="{{ gettext('Rotate 15 degrees counterclockwise') }}" title="{{ gettext('Rotate 15° counterclockwise') }}">⟲</button> <button type="button" data-rotation="15" aria-label="{{ gettext('Rotate 15 degrees clockwise') }}" title="{{ gettext('Rotate 15° clockwise') }}">⟳</button></span></div></div>
             <script>
               {
                 const surface = document.getElementById('rink').parentElement;
@@ -68,7 +64,7 @@
             </script>
             <p class="hint" id="hint">{{ gettext("Click to select, Shift-click to add or remove items, or drag from an empty spot to select an area.") }}</p>
           </section>
-          <section class="card details" aria-labelledby="details-title">
+          <section id="drill-details-panel" class="card details" aria-labelledby="details-title">
             <h2 id="details-title">{{ gettext("Drill Details") }}</h2>
             <div class="fields">
               <div class="drill-metadata">
@@ -104,6 +100,7 @@
           <p id="status" class="status" role="status">{{ gettext("Loading the editor…") }}</p>
         </div>
       </div>
+      {% include "editor_mobile.html" %}
       <dialog id="copy-drill-dialog" aria-labelledby="copy-drill-title">
         <form id="copy-drill-form" class="copy-drill-form" method="post">
           <h2 id="copy-drill-title">{{ gettext("Save a copy") }}</h2>

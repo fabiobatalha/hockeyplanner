@@ -7,8 +7,21 @@
     </header>
     <div class="share-plan-body">
       <section id="profile-subscription" aria-labelledby="profile-subscription-title" {% if not user.email or user.tier == "pending" %}hidden{% endif %}>
-        <h2 id="profile-subscription-title">{{ gettext("Current subscription") }}</h2>
-        <p class="profile-plan-name">{{ gettext("Full Access") if user.tier == "full" else gettext("Free") }}</p>
+        <div class="profile-subscription-header">
+          <div>
+            <h2 id="profile-subscription-title">{{ gettext("Current subscription") }}</h2>
+            <p class="profile-plan-name">{{ gettext("Full Access") if user.tier == "full" else gettext("Free") }}</p>
+            {% if user.tier == "full" %}<p class="profile-plan-benefit">{{ gettext("Unlimited drills and practice plans") }}</p>{% endif %}
+          </div>
+          {% if user.lifetime_access or expiration_message %}
+          <div class="profile-expiration">
+            <strong>{{ gettext("Lifetime") if user.lifetime_access else expiration_message }}</strong>
+            {% if expiration_date %}
+            <time datetime="{{ user.expires_on.isoformat() }}">{{ gettext("Valid through %(date)s", date=expiration_date) }}</time>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
         {% if user.tier == "free" %}
         <div class="profile-usage">
           {% for collection, label in [("drills", gettext("Drills")), ("plans", gettext("Practice plans"))] %}
@@ -26,13 +39,12 @@
             </div>
           {% endfor %}
         </div>
-        {% else %}
-        <p>{{ gettext("Unlimited drills and practice plans") }}</p>
         {% endif %}
+        {% if user.tier == "free" %}
         <div class="actions">
           <a class="button-link" href="{{ url_for('pages.membership') }}">{{ gettext("Compare plans") }}</a>
-          <button id="profile-downgrade" type="button" {% if user.tier != "full" or user.role == "poweruser" %}hidden{% endif %}>{{ gettext("Switch to Free") }}</button>
         </div>
+        {% endif %}
       </section>
       <p id="profile-email-required" {% if user.email %}hidden{% endif %}>{{ gettext("Add an email address to continue to the planner.") }}</p>
       <form method="post" id="profile-email-form">
@@ -53,11 +65,13 @@
           <div class="actions"><button class="primary" type="submit">{{ gettext("Change password") }}</button></div>
         </form>
       </section>
+      {% if user.username|lower != 'admin' %}
       <section class="profile-deletion" aria-labelledby="profile-deletion-title">
         <h2 id="profile-deletion-title">{{ gettext("Delete account") }}</h2>
         <p>{{ gettext("Permanently remove your profile, drills, and practice plans.") }}</p>
         <button id="profile-delete-account" class="danger-outline" type="button">{{ gettext("Delete my account") }}</button>
       </section>
+      {% endif %}
     </div>
   </section>
 {% endblock %}

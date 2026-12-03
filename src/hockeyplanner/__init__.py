@@ -19,6 +19,7 @@ from .pages import create_pages
 from .password_reset import PasswordResets, smtp_password_reset
 from .public_urls import public_base_url
 from .sharing import Sharing
+from .worker_health import WorkerHealth
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -65,7 +66,7 @@ def create_app(
     babel.domain_instance = PlannerDomain()
     app.register_blueprint(create_api(
         library, accounts, sharing, confirmations,
-        PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies,
+        PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies, WorkerHealth(sessions),
     ))
 
     app.register_blueprint(create_pages(accounts, library, sharing, public_root))

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section id="admin-page" class="admin-layout" aria-labelledby="admin-title">
+  <aside class="admin-sidebar">
+    <p class="admin-sidebar-title">{{ gettext("Administration") }}</p>
+    <nav class="admin-nav" aria-label="{{ gettext('Administration') }}">
+      <a href="{{ url_for('pages.admin') }}"{% if page == "admin" %} aria-current="page"{% endif %}>{{ gettext("Users") }}</a>
+      <a href="{{ url_for('pages.admin_workers') }}"{% if page == "admin_workers" %} aria-current="page"{% endif %}>{{ gettext("Platform workers") }}</a>
+    </nav>
+  </aside>
+  <div class="admin-content">
+    <header class="admin-content-header"><h1 id="admin-title">{{ title }}</h1></header>
+    {% block admin_content %}{% endblock %}
+  </div>
+</section>
+{% endblock %}

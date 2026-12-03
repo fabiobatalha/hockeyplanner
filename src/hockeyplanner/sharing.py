@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from flask_babel import gettext
 
 from .library import check_capacity, lock_library, plan_body, platform_records, public_drill_sources, resolve_platform_drills, with_plan_duration
-from .database import DrillShareLink, LibraryRecord, PlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert
+from .database import DrillShareLink, LibraryRecord, MembershipExpiration, PlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin
 
 
 class ShareNotFound(Exception):
@@ -39,7 +39,12 @@ def public_drill(drill: dict) -> dict:
 def public_owner(session: Session, owner_id: int) -> dict:
     owner = session.get(User, owner_id)
     membership = session.get(UserMembership, owner_id)
-    return {"owner": owner.username, "owner_free": membership is None or membership.tier == "free"}
+    expiration = session.get(MembershipExpiration, owner_id)
+    access = session.get(UserAccess, owner_id)
+    lifetime = is_lifetime_admin(owner.username, access.role if access else None)
+    tier = effective_tier(membership.tier if membership else None, expiration.expires_on if expiration else None,
+                          lifetime=lifetime)
+    return {"owner": owner.username, "owner_free": tier == "free"}
 
 
 def find_link(session: Session, token: str) -> PlanShareLink:

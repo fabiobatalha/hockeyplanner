@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 import time
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_, select, update
@@ -12,10 +13,10 @@ from flask_babel import gettext
 
 from .database import (
     AccountSession, DrillShareLink, EmailConfirmation, LibraryRecord, PasswordResetRequest, PlanShare, PlanShareLink,
-    PlatformDrill, RetiredUserId, User, UserAccess, UserEmail, UserLocale, UserMembership, UserPublicIdentity,
-    conflict_insert, lock_postgres,
+    MembershipExpiration, PlatformDrill, RetiredUserId, User, UserAccess, UserEmail, UserLocale, UserMembership, UserPublicIdentity,
+    conflict_insert, default_subscription_expiration, effective_tier, is_lifetime_admin, lock_postgres,
 )
-from .models import AccountProfile, AccountTier, AccountUpdate, Credentials, Login, PasswordChange, UserProfile
+from .models import AccountProfile, AccountTier, AccountUpdate, AdminRecovery, Credentials, Login, PasswordChange, UserProfile
 
 
 SESSION_AGE = 7 * 24 * 60 * 60
@@ -48,6 +49,12 @@ def profile(user: User, access: UserAccess | None) -> UserProfile:
         role=access.role if access else "user",
         enabled=access.enabled if access else True,
     )
+
+
+def account_profile(account: UserProfile, email: str | None, tier: str | None, expires_on: date | None) -> AccountProfile:
+    lifetime = is_lifetime_admin(account.username, account.role)
+    return AccountProfile(**account.model_dump(), email=email, tier=effective_tier(tier, expires_on, lifetime=lifetime),
+                          expires_on=None if lifetime else expires_on, lifetime_access=lifetime)
 
 
 def password_hash(password: str, salt: bytes) -> bytes:
@@ -89,7 +96,11 @@ class Accounts:
         if email:
             cls.save_email(session, user.id, email)
         first_account = session.scalar(select(User.id).where(User.id != user.id).limit(1)) is None
-        session.add(UserMembership(user_id=user.id, tier="full" if first_account else tier))
+        tier = "full" if first_account else tier
+        session.add(UserMembership(user_id=user.id, tier=tier))
+        if tier == "full" and not (first_account and is_lifetime_admin(username, "poweruser")):
+            session.flush()
+            session.add(MembershipExpiration(user_id=user.id, expires_on=default_subscription_expiration()))
         session.add(UserAccess(user_id=user.id, role="poweruser" if first_account else "user", enabled=True))
         if first_account:
             session.execute(update(LibraryRecord).where(LibraryRecord.owner_id == 0).values(owner_id=user.id))
@@ -107,6 +118,7 @@ class Accounts:
                 ~poweruser,
             ).values(tier="free"))
             if changed.rowcount:
+                session.execute(delete(MembershipExpiration).where(MembershipExpiration.user_id == user_id))
                 return True
             membership = session.get(UserMembership, user_id)
             return membership is None or membership.tier == "free"
@@ -125,7 +137,9 @@ class Accounts:
             return user if matched and (access is None or access.enabled) else None
 
     @staticmethod
-    def replace_password(session: Session, user: User, salt: bytes, digest: bytes) -> None:
+    def replace_password(session: Session, user: User, salt: bytes, digest: bytes, *, allow_admin: bool = False) -> None:
+        if user.username.casefold() == "admin" and not allow_admin:
+            raise AdministrationDenied(gettext("Only the admin account can change its own password online."))
         user.salt = salt
         user.password_hash = digest
         session.execute(delete(AccountSession).where(AccountSession.user_id == user.id))
@@ -139,7 +153,7 @@ class Accounts:
             user = session.get(User, user_id)
             if user is None or not hmac.compare_digest(password_hash(changes.current_password, user.salt), user.password_hash):
                 raise IncorrectPassword
-            self.replace_password(session, user, salt, digest)
+            self.replace_password(session, user, salt, digest, allow_admin=True)
             session.add(AccountSession(
                 token_hash=token_hash(token), user_id=user_id, expires=int(time.time()) + SESSION_AGE,
             ))
@@ -179,30 +193,35 @@ class Accounts:
             return None
         with self.sessions() as session:
             row = session.execute(
-                select(User, UserAccess, UserEmail.address, UserMembership.tier)
+                select(User, UserAccess, UserEmail.address, UserMembership.tier, MembershipExpiration.expires_on)
                 .join(AccountSession, AccountSession.user_id == User.id)
                 .outerjoin(UserAccess, UserAccess.user_id == User.id)
                 .outerjoin(UserEmail, UserEmail.user_id == User.id)
                 .outerjoin(UserMembership, UserMembership.user_id == User.id)
+                .outerjoin(MembershipExpiration, MembershipExpiration.user_id == User.id)
                 .where(AccountSession.token_hash == token_hash(token), AccountSession.expires > int(time.time()))
             ).one_or_none()
             if row is None:
                 return None
-            user, access, email, tier = row
+            user, access, email, tier, expires_on = row
             account = profile(user, access)
-            return AccountProfile(**account.model_dump(), email=email, tier=tier or "free") if account.enabled else None
+            return account_profile(account, email, tier, expires_on) if account.enabled else None
 
     def list_users(self) -> list[AccountProfile]:
         with self.sessions() as session:
             rows = session.execute(
-                select(User, UserAccess, UserEmail.address, UserMembership.tier)
+                select(User, UserAccess, UserEmail.address, UserMembership.tier, MembershipExpiration.expires_on)
                 .options(selectinload(User.public_identity))
                 .outerjoin(UserAccess, UserAccess.user_id == User.id)
                 .outerjoin(UserEmail, UserEmail.user_id == User.id)
                 .outerjoin(UserMembership, UserMembership.user_id == User.id)
+                .outerjoin(MembershipExpiration, MembershipExpiration.user_id == User.id)
                 .order_by(User.username)
             )
-            return [AccountProfile(**profile(user, access).model_dump(), email=email, tier=tier or "free") for user, access, email, tier in rows]
+            return [
+                account_profile(profile(user, access), email, tier, expires_on)
+                for user, access, email, tier, expires_on in rows
+            ]
 
     def internal_id(self, public_id: UUID) -> int:
         with self.sessions() as session:
@@ -225,8 +244,8 @@ class Accounts:
                             .on_conflict_do_update(index_elements=["user_id"], set_={"language": language}))
 
     @staticmethod
-    def require_account_administrator(session: Session, actor_id: int, user_id: int) -> None:
-        if actor_id == user_id:
+    def require_account_administrator(session: Session, actor_id: int, user_id: int, *, allow_self=False) -> None:
+        if actor_id == user_id and not allow_self:
             raise AdministrationDenied(gettext("You cannot change your own account here."))
         # Check authority inside the write transaction to make concurrent role changes safe.
         result = session.execute(update(UserAccess).where(
@@ -237,6 +256,18 @@ class Accounts:
         if not result.rowcount:
             raise AdministrationDenied(gettext("Poweruser access is required."))
 
+    def set_own_subscription_expiration(self, user_id: int, expires_on: date) -> None:
+        with self.sessions.begin() as session:
+            self.require_account_administrator(session, user_id, user_id, allow_self=True)
+            user = session.get(User, user_id)
+            if is_lifetime_admin(user.username, "poweruser"):
+                raise AdministrationDenied(gettext("Lifetime access has no expiration date."))
+            membership = session.get(UserMembership, user_id)
+            if not membership or membership.tier != "full":
+                raise AdministrationDenied(gettext("An expiration date requires a Full Access subscription."))
+            session.execute(conflict_insert(session, MembershipExpiration).values(user_id=user_id, expires_on=expires_on)
+                            .on_conflict_do_update(index_elements=["user_id"], set_={"expires_on": expires_on}))
+
     def update_user(self, actor_id: int, user_id: int, changes: AccountUpdate) -> AccountProfile:
         with self.sessions.begin() as session:
             self.require_account_administrator(session, actor_id, user_id)
@@ -244,6 +275,10 @@ class Accounts:
             if user is None:
                 raise AccountNotFound
             access = session.get(UserAccess, user_id)
+            if is_lifetime_admin(user.username, access.role if access else None) and (
+                not changes.enabled or changes.role != "poweruser" or changes.tier == "free" or changes.expires_on is not None
+            ):
+                raise AdministrationDenied(gettext("The fallback admin must remain active with lifetime Poweruser access."))
             if access is None:
                 access = UserAccess(user_id=user_id)
                 session.add(access)
@@ -258,18 +293,23 @@ class Accounts:
                     membership = UserMembership(user_id=user_id)
                     session.add(membership)
                 membership.tier = tier
-            if changes.password is not None:
-                salt = secrets.token_bytes(16)
-                self.replace_password(session, user, salt, password_hash(changes.password, salt))
-            elif not changes.enabled:
+            expiration = session.get(MembershipExpiration, user_id)
+            expires_on = None
+            if membership and membership.tier == "full" and not is_lifetime_admin(user.username, access.role):
+                expires_on = changes.expires_on or (expiration.expires_on if expiration else default_subscription_expiration())
+                if expiration:
+                    expiration.expires_on = expires_on
+                else:
+                    session.flush()
+                    session.add(MembershipExpiration(user_id=user_id, expires_on=expires_on))
+            elif expiration:
+                session.delete(expiration)
+            if not changes.enabled:
                 session.execute(delete(AccountSession).where(AccountSession.user_id == user_id))
                 session.execute(delete(PasswordResetRequest).where(PasswordResetRequest.user_id == user_id))
             email = session.get(UserEmail, user_id)
-            return AccountProfile(
-                **profile(user, access).model_dump(),
-                tier=membership.tier if membership else "free",
-                email=email.address if email else None,
-            )
+            return account_profile(profile(user, access), email.address if email else None,
+                                   membership.tier if membership else None, expires_on)
 
     def delete_user(self, actor_id: int, user_id: int) -> None:
         with self.sessions.begin() as session:
@@ -293,6 +333,8 @@ class Accounts:
 
     @staticmethod
     def purge_user(session: Session, user: User) -> None:
+        if user.username.casefold() == "admin":
+            raise AdministrationDenied(gettext("The admin account cannot be deleted."))
         user_id = user.id
         session.execute(delete(PlatformDrill).where(PlatformDrill.owner_id == user_id))
         session.execute(delete(PlanShare).where(or_(
@@ -305,10 +347,21 @@ class Accounts:
             EmailConfirmation.user_id == user_id,
             func.lower(EmailConfirmation.username) == user.username.lower(),
         )))
-        for record in (AccountSession, PasswordResetRequest, UserEmail, UserLocale, UserMembership, UserAccess):
+        for record in (AccountSession, PasswordResetRequest, UserEmail, UserLocale, MembershipExpiration, UserMembership, UserAccess):
             session.execute(delete(record).where(record.user_id == user_id))
         session.add(RetiredUserId(id=user_id))
         session.delete(user)
+
+    def reset_admin_credentials(self, changes: AdminRecovery) -> None:
+        salt = secrets.token_bytes(16)
+        digest = password_hash(changes.password, salt)
+        with self.sessions.begin() as session:
+            user = session.scalar(select(User).where(func.lower(User.username) == "admin").with_for_update())
+            if user is None:
+                raise AccountNotFound
+            self.save_email(session, user.id, changes.email)
+            self.replace_password(session, user, salt, digest, allow_admin=True)
+            session.execute(delete(EmailConfirmation).where(EmailConfirmation.user_id == user.id))
 
     def end_session(self, token: str | None) -> None:
         if token:

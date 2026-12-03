@@ -61,6 +61,8 @@ class PasswordResets:
             if account is None:
                 return
             user, verified_email = account
+            if user.username.casefold() == "admin":
+                return
             pending = session.get(PasswordResetRequest, user.id)
             if pending is not None and pending.expires > now + RESET_AGE - RESEND_INTERVAL:
                 return
@@ -114,7 +116,7 @@ class PasswordResets:
                 access = session.get(UserAccess, pending.user_id)
                 address = session.get(UserEmail, pending.user_id)
                 if (
-                    user is not None and (access is None or access.enabled)
+                    user is not None and user.username.casefold() != "admin" and (access is None or access.enabled)
                     and address is not None and address.lookup_key == pending.email_key
                     and hmac.compare_digest(user.password_hash, pending.password_digest)
                 ):

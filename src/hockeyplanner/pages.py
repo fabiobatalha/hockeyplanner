@@ -2,13 +2,14 @@ import re
 from os import getenv
 from typing import get_args
 
-from flask_babel import gettext
+from flask_babel import format_date, gettext, ngettext
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 from urllib.parse import urlsplit
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 from .accounts import Accounts
 from .api import session_token
+from .database import subscription_today
 from .demo import sample_drill
 from .i18n import LANGUAGES, LOCALE_COOKIE
 from .library import FREE_LIMITS, Library
@@ -19,7 +20,7 @@ from .sharing import ShareNotFound, Sharing
 TOKEN = r"[A-Za-z0-9_-]{43}"
 UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
-    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|admin|account|membership"
+    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|admin(?:/(?:users|workers))?|account|membership"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
@@ -192,9 +193,20 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
 
     @pages.get("/account")
     def account():
-        return require_user(email=False, selected_plan=False) or render(
-            "account", "Account Profile", free_limits=FREE_LIMITS,
-        )
+        denied = require_user(email=False, selected_plan=False)
+        if denied is not None:
+            return denied
+        expiration_message = None
+        expiration_date = None
+        if g.account.tier == "full" and g.account.expires_on is not None:
+            days = (g.account.expires_on - subscription_today()).days
+            expiration_message = (
+                ngettext("%(num)d day remaining", "%(num)d days remaining", days)
+                if days > 0 else gettext("Expires today")
+            )
+            expiration_date = format_date(g.account.expires_on, format="long")
+        return render("account", "Account Profile", free_limits=FREE_LIMITS, expiration_message=expiration_message,
+                      expiration_date=expiration_date)
 
     @pages.get("/membership")
     def membership():
@@ -204,14 +216,22 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
         return render("membership", gettext("Choose your plan") if g.account.tier == "pending" else gettext("Compare plans"),
                       next_path=next_path(), free_limits=FREE_LIMITS)
 
-    @pages.get("/admin")
-    def admin():
+    def require_poweruser():
         denied = require_user()
         if denied is not None:
             return denied
         if g.account.role != "poweruser":
             return render("error", gettext("Access denied"), error=gettext("Poweruser access is required."), status_code=403), 403
-        return render("admin", gettext("Account Administration"))
+        return None
+
+    @pages.get("/admin")
+    @pages.get("/admin/users")
+    def admin():
+        return require_poweruser() or render("admin", gettext("Users"))
+
+    @pages.get("/admin/workers")
+    def admin_workers():
+        return require_poweruser() or render("admin_workers", gettext("Platform workers"))
 
     @pages.get("/share/<token>")
     @pages.get("/share/<token>/drill/<uuid:drill_id>")
