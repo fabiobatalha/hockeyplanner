@@ -11,6 +11,7 @@ from werkzeug.exceptions import HTTPException
 from .accounts import Accounts
 from .api import create_api, session_token
 from .database import configured_database, open_database
+from .drill_generation import DrillGenerator
 from .email_confirmation import EmailConfirmations, smtp_confirmation
 from .email_tasks import EmailTasks
 from .library import Library
@@ -70,7 +71,7 @@ def create_app(
     app.register_blueprint(create_api(
         library, accounts, sharing, confirmations,
         PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies, WorkerHealth(sessions), Promotions(sessions),
-        system_health,
+        system_health, DrillGenerator(sessions),
     ))
 
     app.register_blueprint(create_pages(accounts, library, sharing, public_root))

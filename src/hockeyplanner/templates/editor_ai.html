@@ -1,0 +1,70 @@
+<dialog id="ai-drill-dialog" aria-labelledby="ai-drill-title">
+  <div class="ai-drill-panel">
+    <header class="ai-drill-header">
+      <span class="editor-ai-icon" aria-hidden="true">✦</span>
+      <h2 id="ai-drill-title">{{ gettext("Generate with AI") }}</h2>
+      <form method="dialog">
+        <button type="submit" class="ai-drill-close" aria-label="{{ gettext('Close') }}">×</button>
+      </form>
+    </header>
+    <div class="ai-drill-body">
+      {% if ai_drill_available %}
+      <form id="ai-drill-form" class="ai-drill-form" method="post" enctype="multipart/form-data">
+        <label for="ai-drill-prompt">{{ gettext("What drill do you want to create?") }}</label>
+        <div class="ai-drill-composer">
+          <div id="ai-drill-image-preview" hidden>
+            <img id="ai-drill-uploaded-image" alt="{{ gettext('Reference image') }}">
+            <button id="ai-drill-remove-image" type="button" aria-label="{{ gettext('Remove image') }}" title="{{ gettext('Remove image') }}">×</button>
+          </div>
+          <textarea id="ai-drill-prompt" name="prompt" rows="4" maxlength="2500"
+                    aria-describedby="ai-drill-help"
+                    placeholder="{{ gettext('e.g. Half-ice U11 passing drill with one goalie and three cones') }}"></textarea>
+          <button id="ai-drill-attach-image" type="button" aria-label="{{ gettext('Attach an image') }}" title="{{ gettext('Attach an image') }}">+</button>
+          <input id="ai-drill-image" name="image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <p id="ai-drill-help">{{ gettext("Paste or attach a PNG, JPEG or WebP image up to 8 MB. You can add notes or use the image alone.") }}</p>
+      </form>
+      <p id="ai-drill-status" class="ai-drill-status" role="status"></p>
+      <form id="ai-drill-review" class="ai-drill-form" method="post" hidden>
+        <h3 id="ai-drill-preview-title" tabindex="-1"></h3>
+        <div class="ai-drill-previews">
+          <section class="ai-drill-preview" aria-labelledby="ai-drill-diagram-title">
+            <h4 id="ai-drill-diagram-title">{{ gettext("Rink diagram") }}</h4>
+            <div id="ai-drill-diagram"></div>
+            <details id="ai-drill-reference" hidden>
+              <summary>{{ gettext("Reference image") }}</summary>
+              <img id="ai-drill-review-image" alt="{{ gettext('Reference image') }}">
+            </details>
+          </section>
+          <section class="ai-drill-preview" aria-labelledby="ai-drill-description-title">
+            <h4 id="ai-drill-description-title">{{ gettext("Description") }}</h4>
+            <div id="ai-drill-description" class="formatted-description"></div>
+          </section>
+        </div>
+        <fieldset class="ai-drill-choices">
+          <legend>{{ gettext("Choose what to replace in the editor") }}</legend>
+          <label><input name="diagram" type="checkbox" checked> {{ gettext("Rink diagram") }}</label>
+          <label><input name="description" type="checkbox" checked> {{ gettext("Description") }}</label>
+        </fieldset>
+        <p class="ai-drill-save-hint">{{ gettext("You can edit the result before saving the drill.") }}</p>
+      </form>
+      {% else %}
+      <p class="ai-drill-status" data-state="error">{{ gettext("AI drill generation is not configured.") }}</p>
+      {% endif %}
+    </div>
+    {% if ai_drill_available %}
+    <footer class="ai-drill-footer">
+      <div id="ai-drill-prompt-actions">
+        <button id="ai-drill-show-preview" type="button" hidden>{{ gettext("Back to preview") }}</button>
+        <button id="ai-drill-generate" class="editor-ai-button" type="submit" form="ai-drill-form">
+          <span aria-hidden="true">✦</span> {{ gettext("Generate drill") }}
+        </button>
+      </div>
+      <div id="ai-drill-review-actions" hidden>
+        <button id="ai-drill-edit-prompt" type="button">{{ gettext("Edit prompt") }}</button>
+        <button id="ai-drill-apply" class="primary" type="submit" form="ai-drill-review">{{ gettext("Apply to editor") }}</button>
+      </div>
+    </footer>
+    {% endif %}
+  </div>
+</dialog>

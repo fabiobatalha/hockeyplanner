@@ -52,6 +52,136 @@ class ApplicationTestCase(unittest.TestCase):
 
 
 class PageAndAccountTests(ApplicationTestCase):
+    def test_ai_drill_generation_is_admin_only_and_returns_an_unsaved_draft(self):
+        from base64 import b64decode
+        from io import BytesIO
+
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        coach_id = coach.get("/api/account").json["user"]["id"]
+        self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}), 200)
+        path = "/api/admin/drills/generate"
+        prompt = {"prompt": "U11 left goal and curved passing drill"}
+        self.assert_status(guest.post(path, json=prompt), 401)
+        self.assert_status(coach.post(path, json=prompt), 403)
+        self.assertNotIn(b'id="open-ai-drill"', coach.get("/editor").data)
+        self.assertIn(b'id="open-ai-drill"', admin.get("/editor").data)
+        with patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": ""}):
+            self.assert_status(admin.post(path, json=prompt), 503)
+
+        for title, public in (("Public passing example", True), ("Private passing notes", False)):
+            drill_id = str(uuid4())
+            drill_path = f"/api/drills/{drill_id}"
+            self.assert_status(admin.put(drill_path, json={
+                "id": drill_id, "title": title, "description": "## Setup", "layout": "half", "items": [],
+            }), 204)
+            if public:
+                self.assert_status(admin.put(drill_path + "/platform"), 204)
+
+        draft = {
+            "title": "Passing warmup", "description": "## Setup\n\nPlace one cone near the net.",
+            "layout": "half", "min_level": 11, "max_level": 11,
+            "items": [
+                {"type": "goal", "x": 93, "y": 230, "rotation": -90, "bendX": None},
+                {"type": "pass", "x": 210, "y": 190, "endX": 160, "endY": 260,
+                 "path": [{"x": 210, "y": 190}, {"x": 195, "y": 235}, {"x": 160, "y": 260}]},
+            ],
+        }
+
+        def provider_result():
+            return BytesIO(json.dumps({"status": "completed", "output": [{
+                "type": "message", "content": [{"type": "output_text", "text": json.dumps(draft)}],
+            }]}).encode())
+
+        with (patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
+              patch("hockeyplanner.drill_generation.urlopen", side_effect=lambda *a, **kw: provider_result()) as provider):
+            self.assertIn(b'id="ai-drill-prompt"', admin.get("/editor").data)
+            result = admin.post(path, json=prompt)
+            self.assert_status(result, 200)
+            generated = result.json["drill"]
+            self.assertEqual(generated["description"], draft["description"])
+            self.assertEqual(generated["items"][0]["rotation"], -90)
+            self.assertEqual(generated["items"][1]["path"], draft["items"][1]["path"])
+            self.assertNotIn("id", generated)
+            self.assertNotIn("bendX", generated["items"][0])
+            request_data = json.loads(provider.call_args.args[0].data)
+            self.assertTrue(request_data["text"]["format"]["strict"])
+            self.assertFalse(request_data["store"])
+            examples = json.loads(request_data["input"])["public_examples"]
+            self.assertEqual([example["title"] for example in examples], ["Public passing example"])
+            self.assertEqual(len(admin.get("/api/library").json["drills"]), 2)
+
+            png = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42"
+                   "mP8/x8AAwMCAO+aN3sAAAAASUVORK5CYII=")
+            result = admin.post(path, data={"image": (BytesIO(b64decode(png)), "diagram.png")})
+            self.assert_status(result, 200)
+            request_data = json.loads(provider.call_args.args[0].data)
+            text, image = request_data["input"][0]["content"]
+            self.assertEqual(json.loads(text["text"])["request"], "")
+            self.assertEqual(image, {"type": "input_image", "detail": "high", "image_url": f"data:image/png;base64,{png}"})
+            result = admin.post(path, data={
+                "image": (BytesIO(b64decode(png)), "diagram.png"), "prompt": "Add passing cues",
+            })
+            self.assert_status(result, 200)
+            text = json.loads(provider.call_args.args[0].data)["input"][0]["content"][0]["text"]
+            self.assertEqual(json.loads(text)["request"], "Add passing cues")
+            self.assert_status(admin.post(path, data={"image": (BytesIO(b"wrong"), "diagram.png")}), 400)
+            self.assert_status(admin.post(path, json={"prompt": "short"}), 400)
+            self.assertEqual(provider.call_count, 3)
+            draft["items"][0]["x"] = 999
+            self.assert_status(admin.post(path, json=prompt), 502)
+
+    def test_ai_generation_pauses_for_provider_rate_limits_and_quota(self):
+        from email.message import Message
+        from io import BytesIO
+        from urllib.error import HTTPError
+
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach = app.test_client(), app.test_client()
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        path = "/api/admin/drills/generate"
+        status = "/api/admin/drills/generation-status"
+        prompt = {"prompt": "Half-ice passing drill"}
+
+        def provider_error(code, retry_after=None):
+            headers = Message()
+            if retry_after is not None:
+                headers["Retry-After"] = retry_after
+            return HTTPError("https://api.openai.com/v1/responses", 429, "Too Many Requests", headers,
+                             BytesIO(json.dumps({"error": {"code": code}}).encode()))
+
+        with (patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
+              patch("hockeyplanner.drill_generation.urlopen") as provider,
+              patch("hockeyplanner.drill_generation.time", return_value=1000) as now):
+            provider.side_effect = provider_error("rate_limit_exceeded", "20")
+            result = admin.post(path, json=prompt)
+            self.assert_status(result, 429)
+            self.assertEqual(result.headers["Retry-After"], "20")
+            self.assertEqual(admin.get(status).json, {"state": "rate_limit", "retry_after": 20})
+            self.assertEqual(admin.delete(status).json["state"], "rate_limit")
+            self.assert_status(admin.post(path, json=prompt), 429)
+            self.assertEqual(provider.call_count, 1)
+
+            now.return_value = 1020
+            self.assertEqual(admin.get(status).json["state"], "available")
+            provider.side_effect = provider_error("credit_balance_exhausted", "5")
+            result = admin.post(path, json=prompt)
+            self.assert_status(result, 503)
+            self.assertEqual(result.json["code"], "quota")
+            now.return_value = 1100
+            self.assertEqual(admin.get("/api/admin/system/health").json["drill_generation"]["state"], "quota")
+            self.assertEqual(admin.post(path, json=prompt).json["code"], "quota")
+            self.assertEqual(provider.call_count, 2)
+            self.assert_status(coach.delete(status), 403)
+            self.assertEqual(admin.delete(status).json["state"], "available")
+
     def test_promotion_codes_enforce_expiration_capacity_and_unique_use(self):
         from datetime import timedelta
         from hockeyplanner.database import subscription_today

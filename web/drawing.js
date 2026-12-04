@@ -21,6 +21,7 @@ export const markers = {
   player: [gettext('Player'), 'P', playerTeamColors.A],
   cone: [gettext('Cone'), '▲', '#db561b'],
   jumpBar: [gettext('Bar'), '▬', '#111111'],
+  stick: [gettext('Stick'), '', '#23364d'],
   coach: [gettext('Coach'), 'C', '#7947ad'],
   goal: [gettext('Goal'), '∩', '#bb3345'],
   goalie: [gettext('Goalie'), 'G', '#157869'],
@@ -157,6 +158,19 @@ function drawMarker(ctx, item) {
       ctx.fillStyle = '#bb3345'
       ctx.fillRect(-14, -6, 4, 12)
       ctx.fillRect(10, -6, 4, 12)
+      break
+    case 'stick':
+      ctx.lineCap = 'round'
+      ctx.lineWidth = 3.5
+      ctx.beginPath()
+      ctx.moveTo(-12, -11)
+      ctx.lineTo(5, 8)
+      ctx.stroke()
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.moveTo(5, 8)
+      ctx.quadraticCurveTo(8, 12, 13, 9)
+      ctx.stroke()
       break
     case 'goal':
       ctx.fillRect(-15, 9, 30, 3)
@@ -436,11 +450,11 @@ export function hitsItem(ctx, item, point, tolerance) {
   return hit
 }
 
-export function activityThumbnail(entry) {
+export function activityThumbnail(entry, previewWidth = 360, previewHeight = 180) {
   const thumbnail = document.createElement('canvas')
   thumbnail.className = 'activity-thumbnail'
-  thumbnail.width = 360
-  thumbnail.height = 180
+  thumbnail.width = previewWidth
+  thumbnail.height = previewHeight
   thumbnail.setAttribute('aria-label', gettext('Rink thumbnail for %(title)s', { title: entry.title }))
 
   const thumbnailContext = thumbnail.getContext('2d')

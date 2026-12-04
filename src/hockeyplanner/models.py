@@ -187,7 +187,7 @@ class Point(BaseModel):
 class Marker(Point):
     type: Literal[
         "player", "cone", "coach", "goal", "goalie", "puck", "pucks", "shot",
-        "order", "referee", "pivot", "start", "end", "jumpBar", "dive",
+        "order", "referee", "pivot", "start", "end", "jumpBar", "stick", "dive",
     ]
     team: Literal["A", "B"] | None = None
     number: Annotated[int, Field(ge=1, le=9)] | None = None
@@ -217,6 +217,12 @@ class Movement(Point):
 
 RinkItem = Annotated[Marker | Movement, Field(discriminator="type")]
 DrillLevel = Literal[7, 9, 11, 13, 15, 18]
+
+
+class DrillGenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2500)] = ""
 
 
 class Drill(BaseModel):

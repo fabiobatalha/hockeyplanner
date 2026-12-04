@@ -19,6 +19,12 @@
           <span id="fullscreen-label">{{ gettext("Edit in fullscreen mode") }}</span>
         </button>
         <div class="actions">
+          {% if user and user.lifetime_access and not demo and not restore_demo %}
+          <button id="open-ai-drill" class="editor-ai-button" type="button" aria-haspopup="dialog">
+            <span class="editor-ai-icon" aria-hidden="true">✦</span>
+            {{ gettext("Generate with AI") }}
+          </button>
+          {% endif %}
           <button id="new" type="button">{{ gettext("Reset sample") if demo else gettext("＋ New") }}</button>
           <button id="png" type="button"{% if demo %} hidden{% endif %}>{{ gettext("↓ PNG") }}</button>
           <button id="pdf" type="button"{% if demo %} hidden{% endif %}>{{ gettext("↓ PDF") }}</button>
@@ -101,6 +107,9 @@
         </div>
       </div>
       {% include "editor_mobile.html" %}
+      {% if user and user.lifetime_access and not demo and not restore_demo %}
+      {% include "editor_ai.html" %}
+      {% endif %}
       <dialog id="copy-drill-dialog" aria-labelledby="copy-drill-title">
         <form id="copy-drill-form" class="copy-drill-form" method="post">
           <h2 id="copy-drill-title">{{ gettext("Save a copy") }}</h2>

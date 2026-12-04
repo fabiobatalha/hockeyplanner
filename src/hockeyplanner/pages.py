@@ -11,6 +11,7 @@ from .accounts import Accounts
 from .api import session_token
 from .database import subscription_today
 from .demo import sample_drill
+from .drill_generation import configured_key
 from .i18n import LANGUAGES, LOCALE_COOKIE
 from .library import Library
 from .models import DrillLevel
@@ -181,7 +182,8 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
             g.account.role == "poweruser" and drill and drill.get("id")
             and library.is_platform_drill(g.account.id, drill["id"])
         )
-        return render("editor", gettext("Drill Editor"), drill=drill, published=published)
+        return render("editor", gettext("Drill Editor"), drill=drill, published=published,
+                      ai_drill_available=bool(configured_key()) if g.account.lifetime_access else False)
 
     @pages.get("/drills")
     def drills():

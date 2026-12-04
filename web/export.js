@@ -111,8 +111,6 @@ function drawPdfFooter(ctx, pageWidth, pageHeight, margin) {
   ctx.fillStyle = '#536783'
   ctx.font = '16px system-ui'
   ctx.fillText('© 2026 Hockey Planner', margin, y + 12)
-  ctx.textAlign = 'right'
-  ctx.fillText('info@hockeyplanner.net', pageWidth - margin, y + 12)
 }
 
 const legendRowHeight = 32

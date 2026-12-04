@@ -1,7 +1,7 @@
 {% macro tool(id, label, icon, letter=false) %}
 <button type="button" class="tool" data-tool="{{ id }}" aria-pressed="{{ 'true' if id == 'select' else 'false' }}"
   {% if id in ('player', 'order') %}aria-controls="{{ id }}-options" aria-expanded="false"{% endif %}>
-  {% if id in ('pivot', 'jumpBar', 'dive') %}
+  {% if id in ('pivot', 'jumpBar', 'stick', 'dive') %}
   <canvas class="tool-icon" width="32" height="32" aria-hidden="true"></canvas>
   {% else %}
   <span class="tool-icon{% if letter %} letter-icon{% endif %}{% if id == 'referee' %} referee-icon{% endif %}"{% if id != 'order' %} aria-hidden="true"{% endif %}>{{ icon }}</span>
@@ -28,6 +28,7 @@
   </div>
   {{ tool('cone', gettext('Cone'), '▲') }}
   {{ tool('jumpBar', gettext('Bar'), '▬') }}
+  {{ tool('stick', gettext('Stick'), '') }}
   {{ tool('coach', gettext('Coach'), 'C', true) }}
   {{ tool('goal', gettext('Goal'), '∩') }}
   {{ tool('goalie', gettext('Goalie'), 'G', true) }}

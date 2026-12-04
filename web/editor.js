@@ -10,6 +10,7 @@ import { setupDescriptionEditor } from './description-editor.js'
 import { exportActivity } from './export.js'
 import { itemBounds, movementEnds, resizeMovement, translateItem } from './editor-geometry.js'
 import { setupMobileEditor } from './editor-mobile.js'
+import { setupDrillGeneration } from './editor-ai.js'
 
 const get = id => document.getElementById(id)
 const rink = get('rink')
@@ -86,7 +87,11 @@ const teamButtons = playerOptions.querySelectorAll('button')
 const orderButton = document.querySelector('[data-tool=order]')
 const orderOptions = get('order-options')
 const orderButtons = orderOptions.querySelectorAll('button')
-const rotatableMarkers = new Set(['goal', 'jumpBar'])
+const rotationLabels = new Map([
+  ['goal', gettext('Rotate goal')],
+  ['jumpBar', gettext('Rotate bar')],
+  ['stick', gettext('Rotate stick')],
+])
 
 for (const button of toolButtons) {
   const id = button.dataset.tool
@@ -217,11 +222,11 @@ function render() {
     button.setAttribute('aria-pressed', String(active))
     button.disabled = !!gesture
   }
-  const canRotate = rotatableMarkers.has(item?.type)
+  const canRotate = rotationLabels.has(item?.type)
   const rotation = get('marker-rotation')
   rotation.hidden = !canRotate
   if (canRotate) {
-    get('mobile-rotation-label').textContent = item.type === 'goal' ? gettext('Rotate goal') : gettext('Rotate bar')
+    get('mobile-rotation-label').textContent = rotationLabels.get(item.type)
     rotation.style.setProperty('--marker-x', (item.x / visibleWidth * 100) + '%')
     rotation.style.setProperty('--marker-y', (item.y / visibleHeight * 100) + '%')
     rotation.classList.toggle('left-of-marker', item.x > visibleWidth * .65)
@@ -245,14 +250,14 @@ function render() {
 }
 
 function remember(previous = structuredClone(activity.items)) {
-  undo.push(previous)
+  undo.push({ items: previous, layout: activity.layout })
   redo.length = 0
 }
 
 function restore(from, to) {
   if (!from.length || gesture) return
-  to.push(activity.items)
-  activity.items = from.pop()
+  to.push({ items: activity.items, layout: activity.layout })
+  Object.assign(activity, from.pop())
   selected.clear()
   render()
 }
@@ -330,7 +335,7 @@ function createMarker(point) {
 function placeMarker(item) {
   remember()
   activity.items.push(item)
-  if (rotatableMarkers.has(item.type)) {
+  if (rotationLabels.has(item.type)) {
     tool = 'select'
     selected.clear()
     selected.add(activity.items.length - 1)
@@ -497,6 +502,7 @@ for (const input of document.querySelectorAll('[name=shape]')) {
   })
 }
 rinkLayout.addEventListener('change', () => {
+  remember()
   activity.layout = rinkLayout.value
   selected.clear()
   render()
@@ -573,7 +579,7 @@ get('remove').addEventListener('click', removeSelected)
 for (const button of document.querySelectorAll('[data-rotation]')) {
   button.addEventListener('click', () => {
     const item = singleSelectedItem()
-    if (gesture || !rotatableMarkers.has(item?.type)) return
+    if (gesture || !rotationLabels.has(item?.type)) return
     remember()
     item.rotation = ((item.rotation ?? 0) + Number(button.dataset.rotation) + 360) % 360
     render()
@@ -680,6 +686,31 @@ function hasUnsavedChanges() {
   activity.description = description.getValue()
   return JSON.stringify(activity) !== baseline
 }
+
+setupDrillGeneration((draft, parts) => {
+  if (gesture || savingDrill || publishingDrill) return false
+  if (parts.diagram) {
+    remember()
+    activity.layout = draft.layout
+    activity.items = draft.items
+    selected.clear()
+    tool = 'select'
+    playerOptionsOpen = false
+    orderOptionsOpen = false
+    if (!activity.min_level && draft.min_level) {
+      activity.min_level = draft.min_level
+      activity.max_level = draft.max_level
+      renderLevels()
+    }
+  }
+  if (parts.description) description.setValue(draft.description)
+  if (!title.value.trim()) {
+    title.value = draft.title
+    activity.title = draft.title
+  }
+  render()
+  return true
+})
 
 function confirmDiscard() {
   return confirmAction(gettext('Discard unsaved changes?'), gettext('Discard changes'), true)

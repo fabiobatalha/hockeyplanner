@@ -2793,3 +2793,145 @@ msgstr "Dernière exécution réussie"
 #: web/admin-workers.js:1
 msgid "Next scheduled run"
 msgstr "Prochaine exécution prévue"
+
+#: src/hockeyplanner/templates/editor.html:1
+msgid "Generate with AI"
+msgstr "Générer avec l’IA"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "What drill do you want to create?"
+msgstr "Quel exercice voulez-vous créer?"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "e.g. Half-ice U11 passing drill with one goalie and three cones"
+msgstr "Ex. Exercice de passes M11 sur une demi-patinoire avec un gardien et trois cônes"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Generate drill"
+msgstr "Générer l’exercice"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Choose what to replace in the editor"
+msgstr "Choisissez les éléments à remplacer dans l’éditeur"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Rink diagram"
+msgstr "Schéma de la patinoire"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Apply to editor"
+msgstr "Appliquer dans l’éditeur"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+#: web/editor-ai.js:1 web/admin-system.js:1
+msgid "AI drill generation is not configured."
+msgstr "La génération d’exercices par l’IA n’est pas configurée."
+
+#: src/hockeyplanner/api.py:1
+msgid "Could not generate the drill. Try again."
+msgstr "Impossible de générer l’exercice. Réessayez."
+
+#: web/editor-ai.js:1
+msgid "Describe the drill in at least eight characters."
+msgstr "Décrivez l’exercice en au moins huit caractères."
+
+#: web/editor-ai.js:1
+msgid "Generating drill…"
+msgstr "Génération de l’exercice…"
+
+#: src/hockeyplanner/api.py:1
+msgid "Administrator access is required."
+msgstr "L’accès est réservé à l’administrateur."
+
+#: src/hockeyplanner/templates/editor_tools.html:31 web/drawing.js:24
+msgid "Stick"
+msgstr "Bâton"
+
+#: web/editor.js:93
+msgid "Rotate stick"
+msgstr "Faire pivoter le bâton"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Include the age group, rink size, equipment and what players should do."
+msgstr "Indiquez le groupe d’âge, la taille de la patinoire, l’équipement et ce que les joueurs doivent faire."
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "You can edit the result before saving the drill."
+msgstr "Vous pouvez modifier le résultat avant d’enregistrer l’exercice."
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Back to preview"
+msgstr "Retour à l’aperçu"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Edit prompt"
+msgstr "Modifier la demande"
+
+#: web/editor-ai.js:1 web/admin-system.js:1 src/hockeyplanner/api.py:1
+msgid "AI generation is paused. Check your OpenAI credits or spending limit."
+msgstr "La génération par l’IA est suspendue. Vérifiez vos crédits ou votre plafond de dépenses dans OpenAI."
+
+#: src/hockeyplanner/api.py:1
+msgid "AI generation has reached a temporary rate limit."
+msgstr "La génération par l’IA a atteint une limite temporaire."
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "AI drill generation"
+msgstr "Génération d’exercices par l’IA"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Resume generation"
+msgstr "Réactiver la génération"
+
+#: web/editor-ai.js:1 web/admin-system.js:1
+#, python-format
+msgid "Try again in %(count)d second."
+msgid_plural "Try again in %(count)d seconds."
+msgstr[0] "Réessayez dans %(count)d seconde."
+msgstr[1] "Réessayez dans %(count)d secondes."
+
+#: web/admin-system.js:1
+#, python-format
+msgid "Generation resumes at %(time)s."
+msgstr "La génération reprend à %(time)s."
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Reference image"
+msgstr "Image de référence"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Upload a rink diagram to recreate it. PNG, JPEG or WebP, up to 8 MB."
+msgstr "Importez un schéma de patinoire pour le recréer. Formats PNG, JPEG ou WebP, jusqu’à 8 Mo."
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "Remove image"
+msgstr "Retirer l’image"
+
+#: src/hockeyplanner/templates/editor_ai.html:1
+msgid "If you upload an image, these notes are optional."
+msgstr "Si vous importez une image, ces précisions sont facultatives."
+
+#: src/hockeyplanner/api.py:1 web/editor-ai.js:1
+msgid "The reference image must be 8 MB or smaller."
+msgstr "L’image de référence doit faire 8 Mo ou moins."
+
+#: src/hockeyplanner/api.py:1
+#: web/editor-ai.js:1
+msgid "Choose a PNG, JPEG or WebP reference image."
+msgstr "Choisissez une image de référence au format PNG, JPEG ou WebP."
+
+#: src/hockeyplanner/api.py:1 web/editor-ai.js:1
+msgid "Upload an image or describe the drill in at least eight characters."
+msgstr "Importez une image ou décrivez l’exercice en au moins huit caractères."
+
+#: src/hockeyplanner/templates/editor_ai.html:28
+msgid "You can also paste an image into this field. Notes are optional with an image."
+msgstr "Vous pouvez aussi coller une image dans ce champ. Les précisions sont facultatives avec une image."
+
+#: src/hockeyplanner/templates/editor_ai.html:23
+msgid "Attach an image"
+msgstr "Joindre une image"
+
+#: src/hockeyplanner/templates/editor_ai.html:26
+msgid "Paste or attach a PNG, JPEG or WebP image up to 8 MB. You can add notes or use the image alone."
+msgstr "Collez ou joignez une image PNG, JPEG ou WebP de 8 Mo ou moins. Vous pouvez ajouter des précisions ou utiliser l’image seule."

@@ -138,6 +138,8 @@ Open the app at [http://127.0.0.1:8000](http://127.0.0.1:8000). For a LAN-only d
 
 After editing `.env`, run `python3 deploy/configure-secrets.py` again and recreate the pod with `podman kube play --replace --network hockeyplanner deploy/hockeyplanner.yaml`. The configuration script preserves the database passwords on subsequent runs. Keep the PostgreSQL volume when replacing the pod.
 
+To enable **Generate with AI** for the built-in `admin` account, set `HOCKEYPLANNER_OPENAI_API_KEY` in the deployment environment. Optionally set `HOCKEYPLANNER_OPENAI_MODEL` to a model that supports Structured Outputs and image inputs. The app sends the generation prompt, any attached reference image, and up to three public drill examples to OpenAI. Review and apply the generated diagram or Markdown description in the editor, then save the drill normally.
+
 The subscription worker checks Full Access expiration dates at startup and hourly afterward. It sends one illustrated email reminder per account and expiration date when 30 days or fewer remain, including the expiration date. The database records the attempt before sending to prevent duplicates. A later scan retries only if the SMTP failure occurred before the message was submitted. Delivery failures are logged in `hockeyplanner-subscription-worker`.
 
 For local development, launching `hockeyplanner` without `HOCKEYPLANNER_DB_HOST` still uses SQLite. To connect directly to PostgreSQL, set `HOCKEYPLANNER_DB_HOST` and `HOCKEYPLANNER_DB_PASSWORD`. The optional `HOCKEYPLANNER_DB_NAME`, `HOCKEYPLANNER_DB_USER`, and `HOCKEYPLANNER_DB_PORT` default to `hockeyplanner`, `hockeyplanner`, and `5432`.

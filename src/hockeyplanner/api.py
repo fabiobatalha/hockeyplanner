@@ -11,6 +11,7 @@ from werkzeug.exceptions import HTTPException
 
 from .accounts import SESSION_AGE, AccountNotFound, Accounts, AdministrationDenied, EmailTaken, IncorrectPassword, UsernameTaken
 from .database import subscription_today
+from .drill_generation import MAX_IMAGE_BYTES, DrillGenerationError, DrillGenerator, GenerationPaused, image_media_type
 from .email_confirmation import ConfirmationError, EmailConfirmations
 from .email_tasks import EmailDeliveryError
 from .i18n import language_tag
@@ -21,7 +22,7 @@ from .models import FreePlanLimitUpdate, SubscriptionExpiration
 from .sharing import ShareNotFound, Sharing
 from .system_health import SystemHealth
 from .worker_health import WorkerHealth
-from .models import PromotionCreate, PromotionPreview, PromotionSettings
+from .models import DrillGenerationRequest, PromotionCreate, PromotionPreview, PromotionSettings
 from .promotions import Promotions, PromotionUnavailable
 
 
@@ -49,7 +50,7 @@ def session_token() -> str | None:
 
 def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations,
                resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth, promotions: Promotions,
-               system_health: SystemHealth) -> Blueprint:
+               system_health: SystemHealth, drill_generator: DrillGenerator) -> Blueprint:
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
 
@@ -276,7 +277,58 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
 
     @api.get("/admin/system/health")
     def platform_system_health():
-        return jsonify(system_health.read())
+        health = system_health.read()
+        if g.user.lifetime_access:
+            health["drill_generation"] = (drill_generator.status() if health["database"]["status"] == "healthy"
+                                          else {"state": "unknown"})
+        return jsonify(health)
+
+    @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])
+    def drill_generation_status():
+        if not g.user.lifetime_access:
+            abort(403, gettext("Administrator access is required."))
+        if request.method == "DELETE":
+            drill_generator.reset_quota()
+        return jsonify(drill_generator.status())
+
+    @api.post("/admin/drills/generate")
+    def generate_drill_draft():
+        if not g.user.lifetime_access:
+            abort(403, gettext("Administrator access is required."))
+        image = None
+        if request.mimetype == "multipart/form-data":
+            request.max_content_length = MAX_IMAGE_BYTES + 32 * 1024
+            details = DrillGenerationRequest.model_validate(request.form.to_dict())
+            upload = request.files.get("image")
+            if upload:
+                data = upload.read(MAX_IMAGE_BYTES + 1)
+                if len(data) > MAX_IMAGE_BYTES:
+                    abort(413, gettext("The reference image must be 8 MB or smaller."))
+                media_type = image_media_type(data)
+                if media_type is None:
+                    abort(400, gettext("Choose a PNG, JPEG or WebP reference image."))
+                image = (media_type, data)
+        else:
+            request.max_content_length = 16 * 1024
+            details = DrillGenerationRequest.model_validate(request.get_json())
+        if image is None and len(details.prompt) < 8:
+            abort(400, gettext("Upload an image or describe the drill in at least eight characters."))
+        try:
+            draft = drill_generator.generate(details.prompt, language_tag(), sharing.public_platform_drills, image)
+        except GenerationPaused as error:
+            if error.reason == "rate_limit":
+                seconds = drill_generator.status().get("retry_after", 1)
+                return (jsonify(error=gettext("AI generation has reached a temporary rate limit."),
+                                code="rate_limit", retry_after=seconds), 429, {"Retry-After": str(seconds)})
+            if error.reason == "quota":
+                return jsonify(error=gettext("AI generation is paused. Check your OpenAI credits or spending limit."),
+                               code="quota"), 503
+            if error.reason == "busy":
+                abort(503, gettext("A drill is already being generated. Try again shortly."))
+            abort(503, gettext("AI drill generation is not configured."))
+        except DrillGenerationError:
+            abort(502, gettext("Could not generate the drill. Try again."))
+        return jsonify(drill=draft)
 
     @api.route("/admin/promotions", methods=["GET", "POST"])
     def promotion_codes():

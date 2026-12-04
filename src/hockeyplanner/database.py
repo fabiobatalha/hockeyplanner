@@ -153,6 +153,14 @@ class WorkerSchedule(Base):
     next_check: Mapped[int]
 
 
+class DrillGenerationPause(Base):
+    __tablename__ = "drill_generation_pause"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reason: Mapped[str]
+    retry_at: Mapped[int | None]
+
+
 class EmailDeliveryEvent(Base):
     __tablename__ = "email_delivery_events"
 

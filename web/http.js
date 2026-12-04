@@ -3,7 +3,9 @@ import { gettext } from './i18n.js'
 
 export async function request(path, method = 'GET', body) {
   const options = { method, cache: 'no-store' }
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    options.body = body
+  } else if (body !== undefined) {
     options.headers = { 'Content-Type': 'application/json' }
     options.body = JSON.stringify(body)
   }
@@ -13,6 +15,7 @@ export async function request(path, method = 'GET', body) {
     const error = new Error(details?.error || gettext('Request failed (%(status)d).', { status: response.status }))
     error.status = response.status
     error.code = details?.code
+    error.retryAfter = details?.retry_after
     error.capacity = details?.capacity
     throw error
   }
