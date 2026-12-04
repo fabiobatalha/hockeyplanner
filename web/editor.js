@@ -221,7 +221,7 @@ function render() {
   const rotation = get('marker-rotation')
   rotation.hidden = !canRotate
   if (canRotate) {
-    get('mobile-rotation-label').textContent = item.type === 'goal' ? gettext('Rotate goal') : gettext('Rotate jump bar')
+    get('mobile-rotation-label').textContent = item.type === 'goal' ? gettext('Rotate goal') : gettext('Rotate bar')
     rotation.style.setProperty('--marker-x', (item.x / visibleWidth * 100) + '%')
     rotation.style.setProperty('--marker-y', (item.y / visibleHeight * 100) + '%')
     rotation.classList.toggle('left-of-marker', item.x > visibleWidth * .65)

@@ -12,6 +12,7 @@ from flask_babel import gettext
 from .accounts import Accounts, password_hash, token_hash
 from .database import PasswordResetRequest, User, UserAccess, UserEmail, UserLocale
 from .email_confirmation import public_email_link, send_email
+from .email_layout import illustrated_email
 from .email_tasks import EmailDeliveryError, EmailTasks
 from .i18n import LANGUAGES, email_text
 from .models import ResetPassword
@@ -28,11 +29,14 @@ class InvalidPasswordReset(Exception):
 
 def smtp_password_reset(address: str, token: str, *, language: str = "en") -> None:
     link = public_email_link(f"reset-password/{token}")
+    subject = email_text(language, "Reset your Hockey Planner password")
+    instructions = email_text(language, "Open %(link)s to choose a new password.", link=link)
+    notice = email_text(language, "This link can only be used once and expires in 30 minutes. If you did not request a password reset, you can ignore this message.")
     send_email(
-        address,
-        email_text(language, "Reset your Hockey Planner password"),
-        email_text(language, "Open %(link)s to choose a new password.", link=link) + "\n\n"
-        + email_text(language, "This link can only be used once and expires in 30 minutes. If you did not request a password reset, you can ignore this message.") + "\n",
+        address, subject, f"{instructions}\n\n{notice}\n",
+        **illustrated_email(language, subject, (notice,), link, email_text(language, "Reset your password"),
+                            artwork="password-recovery",
+                            alt=email_text(language, "A hockey coach opens a locker with a giant key")),
     )
 
 
@@ -89,16 +93,17 @@ class PasswordResets:
         with self.sessions.begin() as session:
             session.execute(delete(PasswordResetRequest).where(PasswordResetRequest.token_hash == digest))
 
-    def _deliver(self, user_id: int, digest: bytes, address: str, token: str, language: str) -> None:
+    def _deliver(self, user_id: int, digest: bytes, address: str, token: str, language: str) -> bool:
         try:
             with self.sessions() as session:
                 pending = session.get(PasswordResetRequest, user_id)
                 if pending is None or pending.token_hash != digest or pending.expires <= int(time.time()):
-                    return
+                    return False
             if self.send is smtp_password_reset:
                 smtp_password_reset(address, token, language=language)
             else:
                 self.send(address, token)
+            return True
         except Exception:
             self._discard(digest)
             raise

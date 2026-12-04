@@ -20,7 +20,7 @@ export const playerTeamColors = { A: '#174fc9', B: '#bb3345' }
 export const markers = {
   player: [gettext('Player'), 'P', playerTeamColors.A],
   cone: [gettext('Cone'), '▲', '#db561b'],
-  jumpBar: [gettext('Jump bar'), '▬', '#111111'],
+  jumpBar: [gettext('Bar'), '▬', '#111111'],
   coach: [gettext('Coach'), 'C', '#7947ad'],
   goal: [gettext('Goal'), '∩', '#bb3345'],
   goalie: [gettext('Goalie'), 'G', '#157869'],

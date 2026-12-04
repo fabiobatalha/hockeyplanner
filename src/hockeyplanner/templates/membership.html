@@ -39,7 +39,17 @@
             <li>{{ gettext("Share, receive, and copy practice plans") }}</li>
             <li>{{ gettext("Export drills and plans") }}</li>
           </ul>
-          <button id="choose-full-plan" type="button" disabled {% if user.tier == "full" %}hidden{% endif %}>{{ gettext("Coming soon") }}</button>
+          {% if user.tier != "full" %}
+          <form id="promotion-form" class="promotion-form" method="post">
+            <label for="promotion-code">{{ gettext("Promotion code") }}</label>
+            <div class="actions">
+              <input id="promotion-code" maxlength="32" autocapitalize="characters" spellcheck="false" required>
+              <button type="submit">{{ gettext("Check code") }}</button>
+            </div>
+            <p id="promotion-status" class="status" role="status"></p>
+          </form>
+          <button id="choose-full-plan" class="primary" type="button" disabled>{{ gettext("Choose Full Access") }}</button>
+          {% endif %}
           <p id="current-full-plan" class="membership-current" {% if user.tier != "full" %}hidden{% endif %}>{{ gettext("Current plan") }}</p>
         </article>
       </div>

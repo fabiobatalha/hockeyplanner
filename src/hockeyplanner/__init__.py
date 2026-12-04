@@ -19,7 +19,9 @@ from .pages import create_pages
 from .password_reset import PasswordResets, smtp_password_reset
 from .public_urls import public_base_url
 from .sharing import Sharing
+from .system_health import SystemHealth
 from .worker_health import WorkerHealth
+from .promotions import Promotions
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -58,7 +60,8 @@ def create_app(
 
     app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
     sessions = open_database(data_file or configured_database() or PROJECT_DIR / "data" / "hockeyplanner.sqlite3")
-    email_tasks = EmailTasks()
+    system_health = SystemHealth(sessions)
+    email_tasks = EmailTasks(record_delivery=system_health.record_email)
     confirmations = EmailConfirmations(sessions, send_confirmation, email_tasks)
     confirmations.cleanup()
     library, accounts, sharing = Library(sessions), Accounts(sessions), Sharing(sessions)
@@ -66,7 +69,8 @@ def create_app(
     babel.domain_instance = PlannerDomain()
     app.register_blueprint(create_api(
         library, accounts, sharing, confirmations,
-        PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies, WorkerHealth(sessions),
+        PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies, WorkerHealth(sessions), Promotions(sessions),
+        system_health,
     ))
 
     app.register_blueprint(create_pages(accounts, library, sharing, public_root))

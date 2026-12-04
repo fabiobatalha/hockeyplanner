@@ -92,11 +92,14 @@ spec:
         runAsGroup: 10001
         allowPrivilegeEscalation: false
       livenessProbe:
-        httpGet:
-          path: /api/account
-          port: 8000
+        exec:
+          command:
+            - /app/.venv/bin/python
+            - -c
+            - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/account', timeout=3).close()"
         initialDelaySeconds: 25
         periodSeconds: 30
+        timeoutSeconds: 5
     - name: subscription-worker
       image: localhost/hockeyplanner:latest
       imagePullPolicy: Never

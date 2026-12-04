@@ -17,9 +17,12 @@ from .i18n import language_tag
 from .library import MODELS, CapacityExceeded, Library, PlatformDrillNotFound, valid_id
 from .models import PASSWORD_REQUIREMENTS, AccountDeletion, AccountUpdate, ConfirmEmail, EmailUpdate, ForgotPassword, LibraryImport, Login, PasswordChange, Registration, ResetPassword, PlanCopyRequest, PlanLinkClaim, PlanLinkPreview, PlanShareRequest, TierSelection
 from .password_reset import InvalidPasswordReset, PasswordResets
-from .models import SubscriptionExpiration
+from .models import FreePlanLimitUpdate, SubscriptionExpiration
 from .sharing import ShareNotFound, Sharing
+from .system_health import SystemHealth
 from .worker_health import WorkerHealth
+from .models import PromotionCreate, PromotionPreview, PromotionSettings
+from .promotions import Promotions, PromotionUnavailable
 
 
 SESSION_COOKIE = "hockeyplanner_session"
@@ -45,13 +48,18 @@ def session_token() -> str | None:
 
 
 def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations,
-               resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth) -> Blueprint:
+               resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth, promotions: Promotions,
+               system_health: SystemHealth) -> Blueprint:
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
 
     @api.errorhandler(HTTPException)
     def http_error(error):
         return jsonify(error=error.description), error.code
+
+    @api.errorhandler(PromotionUnavailable)
+    def unavailable_promotion(error):
+        return jsonify(error=str(error)), 409
 
     @api.errorhandler(ValidationError)
     @api.errorhandler(ValueError)
@@ -135,7 +143,7 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
                 abort(401, gettext("Sign in to continue."))
             if request.endpoint not in {"planner_api.account", "planner_api.update_email", "planner_api.delete_account"} and not g.user.email:
                 abort(403, gettext("Add an email address to your account to continue."))
-            if request.endpoint not in {"planner_api.account", "planner_api.update_email", "planner_api.select_tier", "planner_api.delete_account"} and g.user.tier == "pending":
+            if request.endpoint not in {"planner_api.account", "planner_api.update_email", "planner_api.select_tier", "planner_api.preview_promotion", "planner_api.delete_account"} and g.user.tier == "pending":
                 abort(403, gettext("Choose an account plan to continue."))
             if request.path.startswith("/api/admin/") and g.user.role != "poweruser":
                 abort(403, gettext("Poweruser access is required."))
@@ -185,13 +193,25 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     def select_tier():
         request.max_content_length = 4096
         choice = TierSelection.model_validate(request.get_json())
+        if choice.tier == "full":
+            if choice.promo_code is None:
+                abort(400, gettext("Enter a promotion code to select Full Access."))
+            promotions.redeem(g.user.id, choice.promo_code)
+            return "", 204
         if g.user.role == "poweruser":
             abort(403, gettext("Manage poweruser subscriptions in Administration."))
-        if choice.tier == "full":
-            abort(400, gettext("Full Access is not available yet."))
         if not accounts.select_free_tier(g.user.id, allow_downgrade=choice.confirm_downgrade):
             abort(409, gettext("Confirm that you want to switch from Full Access to Free."))
         return "", 204
+
+    @api.post("/account/promotion/preview")
+    def preview_promotion():
+        request.max_content_length = 4096
+        try:
+            code = PromotionPreview.model_validate(request.get_json()).code
+        except ValidationError:
+            raise PromotionUnavailable(gettext("This promotion code is invalid or no longer available for your account.")) from None
+        return jsonify(duration_days=promotions.preview(g.user.id, code))
 
     @api.post("/register")
     def register():
@@ -253,6 +273,32 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     @api.get("/admin/workers/health")
     def platform_workers_health():
         return jsonify(worker_health.read())
+
+    @api.get("/admin/system/health")
+    def platform_system_health():
+        return jsonify(system_health.read())
+
+    @api.route("/admin/promotions", methods=["GET", "POST"])
+    def promotion_codes():
+        if request.method == "GET":
+            return jsonify(promotions=promotions.list())
+        request.max_content_length = 4096
+        return jsonify(code=promotions.create(PromotionCreate.model_validate(request.get_json()))), 201
+
+    @api.route("/admin/promotions/<code>", methods=["PUT", "DELETE"])
+    def update_promotion(code):
+        if request.method == "DELETE":
+            promotions.delete(code)
+            return "", 204
+        request.max_content_length = 4096
+        promotions.update(code, PromotionSettings.model_validate(request.get_json()))
+        return "", 204
+
+    @api.put("/admin/plan-limits")
+    def update_plan_limits():
+        request.max_content_length = 4096
+        library.set_free_limits(FreePlanLimitUpdate.model_validate(request.get_json()))
+        return "", 204
 
     @api.put("/admin/subscription-expiration")
     def update_own_subscription_expiration():

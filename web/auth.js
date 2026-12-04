@@ -45,7 +45,10 @@ function setupCredentials(registering) {
     })
     password.value = ''
     hidePassword()
-    showActionMessage(gettext('Check your email for the confirmation link and six-digit code. You have 30 minutes to confirm your account.'))
+    showActionMessage(
+      gettext('Check your email for the confirmation link and six-digit code. You have 30 minutes to confirm your account.'),
+      () => location.replace(get('registration-sign-in').href),
+    )
   })
 }
 

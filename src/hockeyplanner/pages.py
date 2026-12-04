@@ -12,7 +12,7 @@ from .api import session_token
 from .database import subscription_today
 from .demo import sample_drill
 from .i18n import LANGUAGES, LOCALE_COOKIE
-from .library import FREE_LIMITS, Library
+from .library import Library
 from .models import DrillLevel
 from .sharing import ShareNotFound, Sharing
 
@@ -20,7 +20,7 @@ from .sharing import ShareNotFound, Sharing
 TOKEN = r"[A-Za-z0-9_-]{43}"
 UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
-    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|admin(?:/(?:users|workers))?|account|membership"
+    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|admin(?:/(?:users|workers|limits|promotions))?|account|membership"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
@@ -205,7 +205,7 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
                 if days > 0 else gettext("Expires today")
             )
             expiration_date = format_date(g.account.expires_on, format="long")
-        return render("account", "Account Profile", free_limits=FREE_LIMITS, expiration_message=expiration_message,
+        return render("account", "Account Profile", free_limits=library.free_limits(), expiration_message=expiration_message,
                       expiration_date=expiration_date)
 
     @pages.get("/membership")
@@ -214,7 +214,7 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
         if denied is not None:
             return denied
         return render("membership", gettext("Choose your plan") if g.account.tier == "pending" else gettext("Compare plans"),
-                      next_path=next_path(), free_limits=FREE_LIMITS)
+                      next_path=next_path(), free_limits=library.free_limits())
 
     def require_poweruser():
         denied = require_user()
@@ -232,6 +232,18 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
     @pages.get("/admin/workers")
     def admin_workers():
         return require_poweruser() or render("admin_workers", gettext("Platform workers"))
+
+    @pages.get("/admin/system")
+    def admin_system():
+        return require_poweruser() or render("admin_system", gettext("System health"))
+
+    @pages.get("/admin/limits")
+    def admin_limits():
+        return require_poweruser() or render("admin_limits", gettext("Free plan limits"), limits=library.free_limits())
+
+    @pages.get("/admin/promotions")
+    def admin_promotions():
+        return require_poweruser() or render("admin_promotions", gettext("Promotion codes"))
 
     @pages.get("/share/<token>")
     @pages.get("/share/<token>/drill/<uuid:drill_id>")

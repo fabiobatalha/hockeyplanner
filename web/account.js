@@ -1,4 +1,4 @@
-import { gettext } from './i18n.js'
+import { gettext, ngettext } from './i18n.js'
 import { navigateWithMessage, showActionMessage } from './action-message.js'
 import { request } from './http.js'
 import { appUrl } from './urls.js'
@@ -109,6 +109,53 @@ function setupMembership() {
     } catch (error) {
       free.disabled = false
       showActionMessage(error.message)
+    }
+  })
+  const promoForm = get('promotion-form')
+  if (!promoForm) return
+  const code = get('promotion-code')
+  const status = get('promotion-status')
+  const check = promoForm.querySelector('button')
+  const full = get('choose-full-plan')
+  let validatedCode = null
+
+  function clearPromo() {
+    validatedCode = null
+    full.disabled = true
+    status.textContent = ''
+  }
+
+  code.addEventListener('input', () => {
+    if (code.value.trim().toUpperCase() !== validatedCode) clearPromo()
+  })
+  promoForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    clearPromo()
+    const submitted = code.value.trim().toUpperCase()
+    check.disabled = true
+    try {
+      const { duration_days: days } = await request('account/promotion/preview', 'POST', { code: submitted })
+      if (code.value.trim().toUpperCase() !== submitted) return
+      validatedCode = submitted
+      status.textContent = ngettext('Full Access for %(count)d day.', 'Full Access for %(count)d days.', days)
+      full.disabled = false
+    } catch (error) {
+      if (code.value.trim().toUpperCase() === submitted) status.textContent = error.message
+    } finally {
+      check.disabled = false
+    }
+  })
+  full.addEventListener('click', async () => {
+    const submitted = validatedCode
+    if (!submitted) return
+    full.disabled = code.disabled = check.disabled = free.disabled = true
+    try {
+      await request('account/tier', 'PUT', { tier: 'full', promo_code: submitted })
+      navigateWithMessage(appUrl(free.dataset.next || 'editor'), gettext('Full Access activated.'))
+    } catch (error) {
+      clearPromo()
+      status.textContent = error.message
+      code.disabled = check.disabled = free.disabled = false
     }
   })
 }

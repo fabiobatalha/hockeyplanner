@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hockey Planner VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-03 12:47-0500\n"
+"POT-Creation-Date: 2026-12-03 14:00-0500\n"
 "PO-Revision-Date: 2026-11-25 09:24-0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: fr_CA\n"
@@ -20,49 +20,49 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: src/hockeyplanner/__init__.py:81
+#: src/hockeyplanner/__init__.py:82
 msgid "The server could not complete the request."
 msgstr "Le serveur n’a pas pu traiter la demande."
 
-#: src/hockeyplanner/__init__.py:86
+#: src/hockeyplanner/__init__.py:87
 msgid "Sign in required"
 msgstr "Connexion requise"
 
-#: src/hockeyplanner/__init__.py:87
+#: src/hockeyplanner/__init__.py:88
 msgid "Sign in to open this page."
 msgstr "Connectez-vous pour ouvrir cette page."
 
-#: src/hockeyplanner/__init__.py:88 src/hockeyplanner/pages.py:138
+#: src/hockeyplanner/__init__.py:89 src/hockeyplanner/pages.py:138
 #: src/hockeyplanner/templates/login.html:5
 #: src/hockeyplanner/templates/login.html:15
 #: src/hockeyplanner/templates/welcome_header.html:11
 msgid "Sign in"
 msgstr "Se connecter"
 
-#: src/hockeyplanner/__init__.py:90
+#: src/hockeyplanner/__init__.py:91
 msgid "Page not found"
 msgstr "Page introuvable"
 
-#: src/hockeyplanner/__init__.py:91
+#: src/hockeyplanner/__init__.py:92
 msgid "This page or shared link may have moved or expired."
 msgstr "Cette page a peut-être été déplacée, ou le lien de partage a expiré."
 
-#: src/hockeyplanner/__init__.py:92 src/hockeyplanner/__init__.py:96
+#: src/hockeyplanner/__init__.py:93 src/hockeyplanner/__init__.py:97
 #: src/hockeyplanner/templates/confirm_email.html:16
 #: src/hockeyplanner/templates/error.html:23
 #: src/hockeyplanner/templates/reset_password.html:16
 msgid "Back to Hockey Planner"
 msgstr "Retour à Hockey Planner"
 
-#: src/hockeyplanner/__init__.py:94
+#: src/hockeyplanner/__init__.py:95
 msgid "Something went wrong"
 msgstr "Un problème est survenu"
 
-#: src/hockeyplanner/__init__.py:95
+#: src/hockeyplanner/__init__.py:96
 msgid "Hockey Planner couldn’t load this page. Try again in a moment."
 msgstr "Hockey Planner n’a pas pu charger cette page. Réessayez dans un instant."
 
-#: src/hockeyplanner/__init__.py:96
+#: src/hockeyplanner/__init__.py:97
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -74,8 +74,8 @@ msgstr "Seul le compte admin peut changer son propre mot de passe en ligne."
 msgid "You cannot change your own account here."
 msgstr "Vous ne pouvez pas modifier votre propre compte ici."
 
-#: src/hockeyplanner/accounts.py:257 src/hockeyplanner/api.py:141
-#: src/hockeyplanner/library.py:184 src/hockeyplanner/pages.py:224
+#: src/hockeyplanner/accounts.py:257 src/hockeyplanner/api.py:147
+#: src/hockeyplanner/library.py:200 src/hockeyplanner/pages.py:224
 msgid "Poweruser access is required."
 msgstr "L’accès administrateur est requis."
 
@@ -97,67 +97,73 @@ msgstr ""
 msgid "The admin account cannot be deleted."
 msgstr "Le compte admin ne peut pas être supprimé."
 
-#: src/hockeyplanner/api.py:62
+#: src/hockeyplanner/api.py:68
 msgid "Invalid data. Check your input and try again."
 msgstr "Données invalides. Vérifiez les renseignements saisis et réessayez."
 
-#: src/hockeyplanner/api.py:66
+#: src/hockeyplanner/api.py:72
 msgid "This username is already taken."
 msgstr "Ce nom d’utilisateur est déjà utilisé."
 
-#: src/hockeyplanner/api.py:74
+#: src/hockeyplanner/api.py:80
 msgid "User account not found."
 msgstr "Compte introuvable."
 
-#: src/hockeyplanner/api.py:78
+#: src/hockeyplanner/api.py:84
 msgid "That email address is already in use."
 msgstr "Cette adresse courriel est déjà utilisée."
 
-#: src/hockeyplanner/api.py:82
+#: src/hockeyplanner/api.py:88
 msgid "Incorrect current password."
 msgstr "Le mot de passe actuel est incorrect."
 
-#: src/hockeyplanner/api.py:115
+#: src/hockeyplanner/api.py:121
 msgid "This platform drill is no longer available."
 msgstr "Cet exercice de la plateforme n’est plus disponible."
 
-#: src/hockeyplanner/api.py:119
+#: src/hockeyplanner/api.py:125
 msgid "The application database is unavailable."
 msgstr "La base de données de l’application est indisponible."
 
-#: src/hockeyplanner/api.py:127
+#: src/hockeyplanner/api.py:133
 msgid "This request must come from the planner."
 msgstr "Cette demande doit provenir du planificateur."
 
-#: src/hockeyplanner/api.py:135
+#: src/hockeyplanner/api.py:141
 msgid "Sign in to continue."
 msgstr "Connectez-vous pour continuer."
 
-#: src/hockeyplanner/api.py:137
+#: src/hockeyplanner/api.py:143
 msgid "Add an email address to your account to continue."
 msgstr "Ajoutez une adresse courriel à votre compte pour continuer."
 
-#: src/hockeyplanner/api.py:139
+#: src/hockeyplanner/api.py:145
 msgid "Choose an account plan to continue."
 msgstr "Choisissez un forfait pour continuer."
 
-#: src/hockeyplanner/api.py:159
+#: src/hockeyplanner/api.py:165
 msgid "Too many attempts. Try again in a minute."
 msgstr "Trop de tentatives. Réessayez dans une minute."
 
-#: src/hockeyplanner/api.py:189
+#: src/hockeyplanner/api.py:196
+msgid "Enter a promotion code to select Full Access."
+msgstr "Saisissez un code promotionnel pour choisir l’accès complet."
+
+#: src/hockeyplanner/api.py:200
 msgid "Manage poweruser subscriptions in Administration."
 msgstr "Gérez les abonnements des superutilisateurs dans Administration."
 
-#: src/hockeyplanner/api.py:191
-msgid "Full Access is not available yet."
-msgstr "Le forfait Accès complet n’est pas encore disponible."
-
-#: src/hockeyplanner/api.py:193
+#: src/hockeyplanner/api.py:202
 msgid "Confirm that you want to switch from Full Access to Free."
 msgstr "Confirmez que vous souhaitez passer de l’Accès complet au forfait gratuit."
 
-#: src/hockeyplanner/api.py:203
+#: src/hockeyplanner/api.py:211 src/hockeyplanner/promotions.py:73
+msgid "This promotion code is invalid or no longer available for your account."
+msgstr ""
+"Ce code promotionnel est invalide ou n’est plus disponible pour votre "
+"compte."
+
+#: src/hockeyplanner/api.py:221
 msgid ""
 "Use a username of 3–32 letters, numbers, dots, underscores or hyphens and"
 " a valid email address. "
@@ -166,11 +172,11 @@ msgstr ""
 "points, traits de soulignement ou traits d’union) et une adresse courriel"
 " valide. "
 
-#: src/hockeyplanner/api.py:237
+#: src/hockeyplanner/api.py:255
 msgid "Incorrect username, email, or password."
 msgstr "Nom d’utilisateur, courriel ou mot de passe incorrect."
 
-#: src/hockeyplanner/api.py:378
+#: src/hockeyplanner/api.py:415
 msgid "Unknown record."
 msgstr "Enregistrement inconnu."
 
@@ -184,29 +190,29 @@ msgstr ""
 "Patinez avec la rondelle, faites une passe à votre coéquipier, puis "
 "dirigez-vous vers le filet."
 
-#: src/hockeyplanner/email_confirmation.py:35
-#: src/hockeyplanner/email_confirmation.py:56
-#: src/hockeyplanner/email_confirmation.py:58
+#: src/hockeyplanner/email_confirmation.py:36
+#: src/hockeyplanner/email_confirmation.py:60
+#: src/hockeyplanner/email_confirmation.py:62
 msgid "Email delivery is not configured. Contact the site administrator."
 msgstr ""
 "L’envoi de courriels n’est pas configuré. Contactez l’administration du "
 "site."
 
-#: src/hockeyplanner/email_confirmation.py:42
+#: src/hockeyplanner/email_confirmation.py:41
 msgid "Confirm your Hockey Planner email"
 msgstr "Confirmez votre adresse courriel Hockey Planner"
 
-#: src/hockeyplanner/email_confirmation.py:43
+#: src/hockeyplanner/email_confirmation.py:42
 #, python-format
 msgid "Your Hockey Planner confirmation code is %(code)s."
 msgstr "Votre code de confirmation Hockey Planner est le %(code)s."
 
-#: src/hockeyplanner/email_confirmation.py:44
+#: src/hockeyplanner/email_confirmation.py:43
 #, python-format
 msgid "Open %(link)s and enter the six-digit code."
 msgstr "Ouvrez %(link)s et entrez le code à six chiffres."
 
-#: src/hockeyplanner/email_confirmation.py:45
+#: src/hockeyplanner/email_confirmation.py:44
 msgid ""
 "The request expires in 30 minutes. If you did not request this, you can "
 "ignore this message."
@@ -214,11 +220,20 @@ msgstr ""
 "La demande expire dans 30 minutes. Si vous ne l’avez pas faite, vous "
 "pouvez ignorer ce message."
 
-#: src/hockeyplanner/email_confirmation.py:101
+#: src/hockeyplanner/email_confirmation.py:47 src/hockeyplanner/pages.py:152
+#: src/hockeyplanner/templates/confirm_email.html:6
+msgid "Confirm your email"
+msgstr "Confirmez votre adresse courriel"
+
+#: src/hockeyplanner/email_confirmation.py:49
+msgid "A hockey player passes a sealed envelope to a goalie"
+msgstr "Un joueur de hockey passe une enveloppe scellée à un gardien."
+
+#: src/hockeyplanner/email_confirmation.py:105
 msgid "Could not send the email. Try again later."
 msgstr "Impossible d’envoyer le courriel. Réessayez plus tard."
 
-#: src/hockeyplanner/email_confirmation.py:197
+#: src/hockeyplanner/email_confirmation.py:201
 msgid ""
 "This confirmation request is expired or no longer available. Start a new "
 "request."
@@ -226,7 +241,7 @@ msgstr ""
 "Cette demande de confirmation a expiré ou n’est plus disponible. Faites "
 "une nouvelle demande."
 
-#: src/hockeyplanner/email_confirmation.py:205
+#: src/hockeyplanner/email_confirmation.py:209
 msgid "Incorrect code. Check the six digits in your email."
 msgstr "Code incorrect. Vérifiez les six chiffres dans votre courriel."
 
@@ -238,19 +253,19 @@ msgstr "Le service de courriel est occupé. Réessayez plus tard."
 msgid "Email delivery is unavailable. Try again later."
 msgstr "Le service de courriel est indisponible. Réessayez plus tard."
 
-#: src/hockeyplanner/library.py:92
+#: src/hockeyplanner/library.py:98
 #, python-format
 msgid "Free accounts can save up to %(limit)d drills."
 msgstr "Un compte gratuit permet d’enregistrer jusqu’à %(limit)d exercices."
 
-#: src/hockeyplanner/library.py:94
+#: src/hockeyplanner/library.py:100
 #, python-format
 msgid "Free accounts can save up to %(limit)d practice plans."
 msgstr ""
 "Un compte gratuit permet d’enregistrer jusqu’à %(limit)d plans "
 "d’entraînement."
 
-#: src/hockeyplanner/library.py:247
+#: src/hockeyplanner/library.py:263
 msgid "Copy the platform drill before editing it."
 msgstr "Copiez l’exercice de la plateforme pour pouvoir le modifier."
 
@@ -283,12 +298,7 @@ msgstr "Créer un compte"
 msgid "Forgot your password?"
 msgstr "Vous avez oublié votre mot de passe?"
 
-#: src/hockeyplanner/pages.py:152
-#: src/hockeyplanner/templates/confirm_email.html:6
-msgid "Confirm your email"
-msgstr "Confirmez votre adresse courriel"
-
-#: src/hockeyplanner/pages.py:158
+#: src/hockeyplanner/pages.py:158 src/hockeyplanner/password_reset.py:37
 #: src/hockeyplanner/templates/reset_password.html:6
 msgid "Reset your password"
 msgstr "Réinitialisez votre mot de passe"
@@ -336,24 +346,34 @@ msgstr "Utilisateurs"
 msgid "Platform workers"
 msgstr "Workers de la plateforme"
 
-#: src/hockeyplanner/pages.py:241
+#: src/hockeyplanner/pages.py:238
+#: src/hockeyplanner/templates/admin_base.html:10
+msgid "Free plan limits"
+msgstr "Limites du forfait gratuit"
+
+#: src/hockeyplanner/pages.py:242
+#: src/hockeyplanner/templates/admin_base.html:11
+msgid "Promotion codes"
+msgstr "Codes promotionnels"
+
+#: src/hockeyplanner/pages.py:249
 msgid "Shared Practice Plan"
 msgstr "Plan d’entraînement partagé"
 
-#: src/hockeyplanner/pages.py:247
+#: src/hockeyplanner/pages.py:255
 msgid "Shared Drill"
 msgstr "Exercice partagé"
 
-#: src/hockeyplanner/password_reset.py:33
+#: src/hockeyplanner/password_reset.py:32
 msgid "Reset your Hockey Planner password"
 msgstr "Réinitialisez votre mot de passe Hockey Planner"
 
-#: src/hockeyplanner/password_reset.py:34
+#: src/hockeyplanner/password_reset.py:33
 #, python-format
 msgid "Open %(link)s to choose a new password."
 msgstr "Ouvrez %(link)s pour choisir un nouveau mot de passe."
 
-#: src/hockeyplanner/password_reset.py:35
+#: src/hockeyplanner/password_reset.py:34
 msgid ""
 "This link can only be used once and expires in 30 minutes. If you did not"
 " request a password reset, you can ignore this message."
@@ -362,11 +382,27 @@ msgstr ""
 "vous n’avez pas demandé de réinitialisation, vous pouvez ignorer ce "
 "message."
 
-#: src/hockeyplanner/password_reset.py:127
+#: src/hockeyplanner/password_reset.py:39
+msgid "A hockey coach opens a locker with a giant key"
+msgstr "Un entraîneur de hockey ouvre un casier avec une clé géante."
+
+#: src/hockeyplanner/password_reset.py:131
 msgid "This password reset link is invalid or expired. Request a new link."
 msgstr ""
 "Ce lien de réinitialisation est invalide ou expiré. Demandez un nouveau "
 "lien."
+
+#: src/hockeyplanner/promotions.py:46
+msgid "This promotion code already exists."
+msgstr "Ce code promotionnel existe déjà."
+
+#: src/hockeyplanner/promotions.py:52
+msgid "Promotion code not found."
+msgstr "Code promotionnel introuvable."
+
+#: src/hockeyplanner/promotions.py:65
+msgid "Your account already has Full Access."
+msgstr "Votre compte bénéficie déjà de l’accès complet."
 
 #: src/hockeyplanner/sharing.py:26
 msgid "Plan not found."
@@ -392,16 +428,16 @@ msgstr "Plan partagé introuvable."
 msgid "This drill is no longer in the shared plan."
 msgstr "Cet exercice ne fait plus partie du plan partagé."
 
-#: src/hockeyplanner/subscription_worker.py:56
+#: src/hockeyplanner/subscription_worker.py:50
 msgid "Your Hockey Planner Full Access subscription expires soon"
 msgstr "Votre abonnement Accès complet à Hockey Planner expire bientôt"
 
-#: src/hockeyplanner/subscription_worker.py:58
+#: src/hockeyplanner/subscription_worker.py:52
 #, python-format
 msgid "Your Full Access subscription is active through %(date)s (UTC)."
 msgstr "Votre abonnement Accès complet est valide jusqu’au %(date)s (UTC)."
 
-#: src/hockeyplanner/subscription_worker.py:62
+#: src/hockeyplanner/subscription_worker.py:56
 msgid ""
 "After that date, Free plan limits apply. Your saved drills and practice "
 "plans will remain in your account."
@@ -409,16 +445,16 @@ msgstr ""
 "Après cette date, les limites du forfait gratuit s’appliqueront. Vos "
 "exercices et vos plans d’entraînement resteront dans votre compte."
 
-#: src/hockeyplanner/subscription_worker.py:64
+#: src/hockeyplanner/subscription_worker.py:58
 #, python-format
 msgid "View your account: %(link)s"
 msgstr "Consultez votre compte : %(link)s"
 
-#: src/hockeyplanner/subscription_worker.py:66
+#: src/hockeyplanner/subscription_worker.py:60
 msgid "A hockey coach surprised by an alarm clock on the ice"
 msgstr "Un entraîneur surpris par un réveil qui sonne sur la glace"
 
-#: src/hockeyplanner/subscription_worker.py:67
+#: src/hockeyplanner/subscription_worker.py:61
 msgid "View your account"
 msgstr "Consulter mon compte"
 
@@ -467,7 +503,7 @@ msgstr "Exercices"
 msgid "Practice plans"
 msgstr "Plans d’entraînement"
 
-#: src/hockeyplanner/templates/account.html:33
+#: src/hockeyplanner/templates/account.html:33 web/admin-promotions.js:62
 #, python-format
 msgid "%(used)d of %(limit)d used"
 msgstr "%(used)d sur %(limit)d utilisés"
@@ -563,11 +599,14 @@ msgstr "Accès"
 msgid "All"
 msgstr "Tous"
 
-#: src/hockeyplanner/templates/admin.html:23 web/admin.js:117 web/admin.js:161
+#: src/hockeyplanner/templates/admin.html:23
+#: src/hockeyplanner/templates/admin_promotions.html:24
+#: web/admin-promotions.js:64 web/admin.js:117 web/admin.js:161
 msgid "Active"
 msgstr "Actif"
 
-#: src/hockeyplanner/templates/admin.html:24 web/admin.js:117 web/admin.js:161
+#: src/hockeyplanner/templates/admin.html:24 web/admin-promotions.js:64
+#: web/admin.js:117 web/admin.js:161
 msgid "Disabled"
 msgstr "Désactivé"
 
@@ -594,6 +633,62 @@ msgstr "Annuler"
 #: src/hockeyplanner/templates/admin_delete.html:8
 msgid "Permanently delete"
 msgstr "Supprimer définitivement"
+
+#: src/hockeyplanner/templates/admin_limits.html:4
+msgid ""
+"These limits apply to Free accounts. Existing drills and practice plans "
+"are kept when a limit is lowered."
+msgstr ""
+"Ces limites s’appliquent aux comptes gratuits. Les exercices et les plans"
+" d’entraînement existants sont conservés si une limite est réduite."
+
+#: src/hockeyplanner/templates/admin_limits.html:7
+msgid "Maximum drills"
+msgstr "Nombre maximal d’exercices"
+
+#: src/hockeyplanner/templates/admin_limits.html:11
+msgid "Maximum practice plans"
+msgstr "Nombre maximal de plans d’entraînement"
+
+#: src/hockeyplanner/templates/admin_limits.html:14 web/admin-promotions.js:13
+#: web/admin.js:138 web/admin.js:184
+msgid "Save changes"
+msgstr "Enregistrer les changements"
+
+#: src/hockeyplanner/templates/admin_promotions.html:4
+msgid "Create a promotion code"
+msgstr "Créer un code promotionnel"
+
+#: src/hockeyplanner/templates/admin_promotions.html:10
+msgid "Custom code (optional)"
+msgstr "Code personnalisé (facultatif)"
+
+#: src/hockeyplanner/templates/admin_promotions.html:13
+msgid ""
+"Use 6–32 letters, numbers, hyphens or underscores, starting with a letter"
+" or number. Leave blank to generate a code."
+msgstr ""
+"Utilisez de 6 à 32 lettres, chiffres, traits d’union ou soulignements, en"
+" commençant par une lettre ou un chiffre. Laissez le champ vide pour "
+"générer un code."
+
+#: src/hockeyplanner/templates/admin_promotions.html:15
+msgid "Redeem through (UTC)"
+msgstr "Utilisable jusqu’au (UTC)"
+
+#: src/hockeyplanner/templates/admin_promotions.html:18
+msgid "Full Access duration in days"
+msgstr "Durée de l’accès complet en jours"
+
+#: src/hockeyplanner/templates/admin_promotions.html:21
+msgid "Maximum unique users"
+msgstr "Nombre maximal d’utilisateurs uniques"
+
+#: src/hockeyplanner/templates/admin_promotions.html:22
+#: src/hockeyplanner/templates/membership.html:33
+#: src/hockeyplanner/templates/membership.html:34
+msgid "Unlimited"
+msgstr "Illimité"
 
 #: src/hockeyplanner/templates/admin_workers.html:5
 msgid "Loading worker status…"
@@ -993,8 +1088,8 @@ msgid "Cone"
 msgstr "Cône"
 
 #: src/hockeyplanner/templates/editor_tools.html:30 web/drawing.js:23
-msgid "Jump bar"
-msgstr "Barre à sauter"
+msgid "Bar"
+msgstr "Barre"
 
 #: src/hockeyplanner/templates/editor_tools.html:31 web/drawing.js:24
 msgid "Coach"
@@ -1219,18 +1314,21 @@ msgid "Continue with Free"
 msgstr "Continuer avec le forfait gratuit"
 
 #: src/hockeyplanner/templates/membership.html:28
-#: src/hockeyplanner/templates/membership.html:43
+#: src/hockeyplanner/templates/membership.html:53
 msgid "Current plan"
 msgstr "Forfait actuel"
 
-#: src/hockeyplanner/templates/membership.html:33
-#: src/hockeyplanner/templates/membership.html:34
-msgid "Unlimited"
-msgstr "Illimité"
+#: src/hockeyplanner/templates/membership.html:44
+msgid "Promotion code"
+msgstr "Code promotionnel"
 
-#: src/hockeyplanner/templates/membership.html:42
-msgid "Coming soon"
-msgstr "Bientôt disponible"
+#: src/hockeyplanner/templates/membership.html:47
+msgid "Check code"
+msgstr "Vérifier le code"
+
+#: src/hockeyplanner/templates/membership.html:51
+msgid "Choose Full Access"
+msgstr "Choisir l’accès complet"
 
 #: src/hockeyplanner/templates/plan_limit.html:6
 msgid "Free plan usage"
@@ -1762,6 +1860,44 @@ msgstr ""
 msgid "Free plan selected."
 msgstr "Forfait gratuit sélectionné."
 
+#: web/account.js:138
+#, python-format
+msgid "Full Access for %(count)d day."
+msgid_plural "Full Access for %(count)d days."
+msgstr[0] "Accès complet pendant %(count)d jour."
+msgstr[1] "Accès complet pendant %(count)d jours."
+msgstr[2] "Accès complet pendant %(count)d jours."
+
+#: web/account.js:152
+msgid "Full Access activated."
+msgstr "Accès complet activé."
+
+#: web/admin-limits.js:15
+msgid "Free plan limits saved."
+msgstr "Limites du forfait gratuit enregistrées."
+
+#: web/admin-promotions.js:13
+msgid "Create code"
+msgstr "Créer le code"
+
+#: web/admin-promotions.js:34
+msgid "Promotion code updated."
+msgstr "Code promotionnel mis à jour."
+
+#: web/admin-promotions.js:38
+#, python-format
+msgid "Promotion code created: %(code)s"
+msgstr "Code promotionnel créé : %(code)s"
+
+#: web/admin-promotions.js:61
+#, python-format
+msgid "%(used)d used"
+msgstr "%(used)d utilisés"
+
+#: web/admin-promotions.js:75
+msgid "No promotion codes yet."
+msgstr "Aucun code promotionnel pour le moment."
+
 #: web/admin-workers.js:8
 msgid "Starting"
 msgstr "Démarrage"
@@ -1827,10 +1963,6 @@ msgstr "Administrateur · Votre compte · %(plan)s"
 #: web/admin.js:134 web/admin.js:180
 msgid "Full Access expiration date (UTC)"
 msgstr "Date d’expiration de l’accès complet (UTC)"
-
-#: web/admin.js:138 web/admin.js:184
-msgid "Save changes"
-msgstr "Enregistrer les changements"
 
 #: web/admin.js:145 web/admin.js:222
 #, python-format
@@ -2023,7 +2155,7 @@ msgid "Rotate goal"
 msgstr "Pivoter le filet"
 
 #: web/editor.js:224
-msgid "Rotate jump bar"
+msgid "Rotate bar"
 msgstr "Pivoter la barre"
 
 #: web/editor.js:230
@@ -2606,3 +2738,58 @@ msgstr "Impossible de charger les plans d’entraînement."
 msgid "Could not sign out. Try again."
 msgstr "Impossible de se déconnecter. Réessayez."
 
+
+#, python-format
+msgid "Delete the promotion code “%(code)s”? Existing subscriptions will remain active."
+msgstr "Supprimer le code promotionnel « %(code)s »? Les abonnements déjà activés resteront en vigueur."
+
+#: web/admin-promotions.js:87
+msgid "Inactive: Usage limit reached"
+msgstr "Inactif : limite d’utilisation atteinte"
+
+msgid "System health"
+msgstr "État du système"
+
+#: src/hockeyplanner/templates/admin_base.html:1
+msgid "Database and email"
+msgstr "Base de données et courriels"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Loading system health…"
+msgstr "Chargement de l’état du système…"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Database"
+msgstr "Base de données"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Query response time"
+msgstr "Temps de réponse de la requête"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Email delivery"
+msgstr "Envoi des courriels"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Last SMTP acceptance"
+msgstr "Dernier courriel accepté par le serveur SMTP"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Last failure"
+msgstr "Dernier échec"
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Failures in the last 24 hours"
+msgstr "Échecs au cours des 24 dernières heures"
+
+#: web/admin-system.js:1
+msgid "Could not load system health."
+msgstr "Impossible de charger l’état du système."
+
+#: web/admin-workers.js:1
+msgid "Last successful run"
+msgstr "Dernière exécution réussie"
+
+#: web/admin-workers.js:1
+msgid "Next scheduled run"
+msgstr "Prochaine exécution prévue"

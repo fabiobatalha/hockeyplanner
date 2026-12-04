@@ -970,6 +970,12 @@ body:has(.editor-fullscreen) { overflow: hidden; }
 }
 .admin-nav a:hover { background: #ffffff12; }
 .admin-nav a[aria-current="page"] { background: #ffffff20; border-inline-start-color: #83bcff; color: white; }
+.admin-nav-heading { margin: 1rem .65rem .25rem; padding-top: .85rem; border-top: 1px solid #ffffff26; color: #c2d6f4; font-size: .8rem; font-weight: 750; }
+.admin-health-link { display: flex; align-items: center; gap: .55rem; }
+.admin-health-indicator { flex: 0 0 .65rem; height: .65rem; border-radius: 50%; background: #a3adc0; }
+.admin-health-indicator[data-status="healthy"] { background: #4ade80; }
+.admin-health-indicator:is([data-status="degraded"], [data-status="starting"]) { background: #fb923c; }
+.admin-health-indicator[data-status="offline"] { background: #f87171; }
 .admin-content {
   min-width: 0;
   min-height: 28rem;
@@ -1006,6 +1012,7 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 .admin-account-tags span { padding: .25rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #e6efff; color: #133f9e; }
 .admin-account-tags .admin-expiration-tag { background: #eef2f8; color: #354968; }
 .admin-account-tags :is(.is-disabled, .is-expired) { background: #fae5e8; color: #842634; }
+.admin-account-tags .is-limit-reached { background: #ffedd5; color: #9a3412; }
 #worker-health-list { margin: 0; padding: 0; list-style: none; }
 #worker-health-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding-block: 1rem; }
 #worker-health-list dl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0; }
@@ -1040,7 +1047,7 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 }
 .admin-field { display: grid; gap: .25rem; min-width: 0; }
 .admin-account label { font-size: .875rem; font-weight: 650; }
-.admin-account :is(input, select) {
+:is(.admin-account, .admin-limits-form) :is(input, select) {
   min-width: 0;
   max-width: 100%;
   color: inherit;
@@ -1048,6 +1055,16 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
   border-radius: 8px;
   padding: .48rem;
 }
+.admin-limits-note { color: var(--muted); margin-block: 1rem .7rem; }
+.admin-limits-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding: .85rem; border-radius: 10px; background: #f4f8ff; }
+.admin-limits-form label { flex: 1 1 11rem; font-size: .875rem; font-weight: 650; }
+.admin-promo-heading { margin-block: 1rem .55rem; }
+.admin-limits-form .promotion-enabled { flex: 0 0 auto; display: flex; align-items: center; gap: .35rem; min-height: 2.375rem; }
+.promotion-code-help { flex: 0 0 100%; color: var(--muted); }
+.promotion-code-help strong { display: block; color: #19395f; }
+.promotion-settings :is(.admin-field input, button) { height: 2.75rem; }
+#promotion-list-status:empty, #promotion-status:empty { display: none; }
+#promotion-list { margin-top: .75rem; }
 
 #plan-columns:not([hidden]) {
   display: grid;
@@ -1332,6 +1349,9 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 .membership-features li::before { content: '✓'; color: #175445; font-weight: 750; }
 .membership-option button, .membership-current { margin-top: auto; }
 #choose-full-plan:disabled { opacity: 1; color: #435779; background: #e7edf8; border-color: #c6d4ea; }
+.promotion-form { display: grid; gap: .35rem; margin-top: .5rem; }
+.promotion-form label { font-size: .875rem; font-weight: 700; }
+.promotion-form .actions input { flex: 1 1 9rem; min-width: 0; padding: .55rem .7rem; border: 1px solid #a5b8d0; border-radius: 8px; }
 .membership-current { padding: .55rem .75rem; border-radius: 8px; background: #e3f5ec; color: #145645; font-weight: 650; text-align: center; }
 #profile-subscription {
   margin-bottom: 1rem;
@@ -1433,3 +1453,11 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
   #plans-list .plan-entry .actions > :first-child,
   .sign-in-card .actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+.system-health-grid:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin-block: 1.25rem; }
+.system-health-card { border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
+.system-health-card header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.system-health-card h2 { font-size: 1.125rem; }
+.system-health-card dl { display: grid; gap: .75rem; margin: .9rem 0 0; }
+.system-health-card dt { font-size: .8rem; color: var(--muted); }
+.system-health-card dd { margin: .15rem 0 0; font-weight: 650; }

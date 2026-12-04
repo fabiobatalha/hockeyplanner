@@ -33,7 +33,7 @@
         <a href="{{ url_for('pages.drills') }}" {% if page == 'drills' %}aria-current="page"{% endif %}>{{ gettext("Drill Library") }} <span class="nav-count" id="activity-count">{{ counts.get('drills', 0) }}</span></a>
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
         {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
+        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_limits', 'admin_promotions') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}
@@ -54,7 +54,7 @@
   </main>
   <footer class="site-footer">
     <span>© 2026 Hockey Planner</span>
-    <a href="mailto:info@hockeyplanner.ca">info@hockeyplanner.ca</a>
+    <a href="mailto:info@hockeyplanner.net">info@hockeyplanner.net</a>
     <form class="language-picker" method="post" action="{{ url_for('pages.choose_language') }}">
       <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
       <label for="interface-language">{{ gettext('Language') }}</label>

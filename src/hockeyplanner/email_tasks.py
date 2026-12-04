@@ -18,9 +18,10 @@ class EmailNotSubmitted(EmailDeliveryError):
 
 
 class EmailTasks:
-    def __init__(self, workers: int = 2, capacity: int = 16) -> None:
+    def __init__(self, workers: int = 2, capacity: int = 16, record_delivery: Callable[[bool], None] | None = None) -> None:
         self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="hockeyplanner-email")
         self.slots = BoundedSemaphore(capacity)
+        self.record_delivery = record_delivery
 
     def submit(self, task: Callable, *args) -> None:
         if not self.slots.acquire(blocking=False):
@@ -33,9 +34,14 @@ class EmailTasks:
 
     def _run(self, task: Callable, args: tuple) -> None:
         try:
-            task(*args)
+            delivered = task(*args)
         except Exception as error:
+            if self.record_delivery:
+                self.record_delivery(False)
             cause = error.__cause__ or error
             logger.error("Email task %s failed (%s).", task.__qualname__, type(cause).__name__)
+        else:
+            if self.record_delivery and delivered is True:
+                self.record_delivery(True)
         finally:
             self.slots.release()

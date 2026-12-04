@@ -11,11 +11,17 @@ from flask_babel import gettext
 
 from .accounts import AccountNotFound, AdministrationDenied
 from .database import DrillShareLink, LibraryRecord, MembershipExpiration, PlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin
-from .models import Drill, LibraryImport, PracticePlan
+from .database import FreePlanLimits
+from .models import Drill, FreePlanLimitUpdate, LibraryImport, PracticePlan
 
 
 MODELS = {"drills": Drill, "plans": PracticePlan}
 FREE_LIMITS = {"drills": 20, "plans": 3}
+
+
+def free_plan_limits(session: Session) -> dict[str, int]:
+    limits = session.get(FreePlanLimits, 1)
+    return {"drills": limits.drills, "plans": limits.plans} if limits else FREE_LIMITS.copy()
 
 
 class PlatformDrillNotFound(Exception):
@@ -118,7 +124,7 @@ def check_capacity(session: Session, owner_id: int, collection: str, additions: 
         LibraryRecord.collection == collection,
         LibraryRecord.body.is_not(None),
     ))
-    limit = FREE_LIMITS[collection]
+    limit = free_plan_limits(session)[collection]
     if total + additions > limit:
         raise CapacityExceeded(collection, limit, total, additions)
 
@@ -133,6 +139,16 @@ def valid_id(value: str) -> bool:
 class Library:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self.sessions = sessions
+
+    def free_limits(self) -> dict[str, int]:
+        with self.sessions() as session:
+            return free_plan_limits(session)
+
+    def set_free_limits(self, limits: FreePlanLimitUpdate) -> None:
+        values = limits.model_dump()
+        with self.sessions.begin() as session:
+            session.execute(conflict_insert(session, FreePlanLimits).values(id=1, **values)
+                            .on_conflict_do_update(index_elements=["id"], set_=values))
 
     def counts(self, owner_id: int) -> dict[str, int]:
         with self.sessions() as session:

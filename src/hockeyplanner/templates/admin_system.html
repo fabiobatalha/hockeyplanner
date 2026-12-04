@@ -1,0 +1,27 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<p id="system-health-message" class="status" role="status">{{ gettext("Loading system health…") }}</p>
+<div class="system-health-grid" hidden>
+  <section class="system-health-card" aria-labelledby="database-title">
+    <header>
+      <h2 id="database-title">{{ gettext("Database") }}</h2>
+      <span id="database-status" class="worker-health-badge"></span>
+    </header>
+    <dl>
+      <div><dt>{{ gettext("Query response time") }}</dt><dd id="database-latency"></dd></div>
+    </dl>
+  </section>
+  <section class="system-health-card" aria-labelledby="email-title">
+    <header>
+      <h2 id="email-title">{{ gettext("Email delivery") }}</h2>
+      <span id="email-status" class="worker-health-badge"></span>
+    </header>
+    <dl>
+      <div><dt>{{ gettext("Last SMTP acceptance") }}</dt><dd id="email-success"></dd></div>
+      <div><dt>{{ gettext("Last failure") }}</dt><dd id="email-failure"></dd></div>
+      <div><dt>{{ gettext("Failures in the last 24 hours") }}</dt><dd id="email-failure-count"></dd></div>
+    </dl>
+  </section>
+</div>
+{% endblock %}

@@ -69,9 +69,32 @@ class ConfirmEmail(BaseModel):
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 
 
+PromoCodeValue = Annotated[str, StringConstraints(
+    strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{5,31}$",
+)]
+
+
 class TierSelection(BaseModel):
     tier: Literal["free", "full"]
     confirm_downgrade: bool = False
+    promo_code: PromoCodeValue | None = None
+
+
+class PromotionPreview(BaseModel):
+    code: PromoCodeValue
+
+
+class PromotionSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    redeem_until: date
+    duration_days: Annotated[int, Field(strict=True, ge=1, le=36500)]
+    max_uses: Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)] | None = None
+    enabled: bool = True
+
+
+class PromotionCreate(PromotionSettings):
+    code: PromoCodeValue | None = None
 
 
 email_type = TypeAdapter(EmailStr)
@@ -135,6 +158,13 @@ class AccountUpdate(BaseModel):
 
 class SubscriptionExpiration(BaseModel):
     expires_on: date
+
+
+class FreePlanLimitUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    drills: Annotated[int, Field(ge=1, le=2_147_483_647)]
+    plans: Annotated[int, Field(ge=1, le=2_147_483_647)]
 
 
 class AccountProfile(UserProfile):

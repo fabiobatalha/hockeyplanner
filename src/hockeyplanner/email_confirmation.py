@@ -16,6 +16,7 @@ from flask_babel import gettext
 from .accounts import Accounts, EmailTaken, IncorrectPassword, UsernameTaken, password_hash, token_hash
 from .database import EmailConfirmation, PasswordResetRequest, User, UserAccess, UserEmail
 from .email_tasks import EmailDeliveryError, EmailNotSubmitted, EmailTasks
+from .email_layout import illustrated_email
 from .i18n import email_text
 from .models import ConfirmEmail, EmailUpdate, Registration
 from .public_urls import public_base_url
@@ -37,12 +38,15 @@ def public_email_link(path: str) -> str:
 
 def smtp_confirmation(address: str, code: str, token: str, *, language: str = "en") -> None:
     link = public_email_link(f"confirm-email/{token}")
+    subject = email_text(language, "Confirm your Hockey Planner email")
+    code_line = email_text(language, "Your Hockey Planner confirmation code is %(code)s.", code=code)
+    instructions = email_text(language, "Open %(link)s and enter the six-digit code.", link=link)
+    notice = email_text(language, "The request expires in 30 minutes. If you did not request this, you can ignore this message.")
     send_email(
-        address,
-        email_text(language, "Confirm your Hockey Planner email"),
-        email_text(language, "Your Hockey Planner confirmation code is %(code)s.", code=code) + "\n\n"
-        + email_text(language, "Open %(link)s and enter the six-digit code.", link=link) + "\n"
-        + email_text(language, "The request expires in 30 minutes. If you did not request this, you can ignore this message.") + "\n",
+        address, subject, f"{code_line}\n\n{instructions}\n{notice}\n",
+        **illustrated_email(language, subject, (code_line, notice), link, email_text(language, "Confirm your email"),
+                            artwork="email-verification",
+                            alt=email_text(language, "A hockey player passes a sealed envelope to a goalie")),
     )
 
 
@@ -135,16 +139,17 @@ class EmailConfirmations:
         with self.sessions.begin() as session:
             session.execute(delete(EmailConfirmation).where(EmailConfirmation.token_hash == digest))
 
-    def _deliver(self, digest: bytes, address: str, token: str, code: str, language: str) -> None:
+    def _deliver(self, digest: bytes, address: str, token: str, code: str, language: str) -> bool:
         try:
             with self.sessions() as session:
                 pending = session.get(EmailConfirmation, digest)
                 if pending is None or pending.expires <= int(time.time()):
-                    return
+                    return False
             if self.send is smtp_confirmation:
                 smtp_confirmation(address, code, token, language=language)
             else:
                 self.send(address, code, token)
+            return True
         except Exception:
             self._discard(digest)
             raise

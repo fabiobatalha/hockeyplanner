@@ -1,0 +1,20 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<p class="admin-limits-note">{{ gettext("These limits apply to Free accounts. Existing drills and practice plans are kept when a limit is lowered.") }}</p>
+<form id="admin-limits-form" class="admin-limits-form" method="post">
+  <label class="admin-field" for="max-drills">
+    {{ gettext("Maximum drills") }}
+    <input id="max-drills" type="number" inputmode="numeric" min="1" max="2147483647" step="1" value="{{ limits.drills }}" required>
+  </label>
+  <label class="admin-field" for="max-plans">
+    {{ gettext("Maximum practice plans") }}
+    <input id="max-plans" type="number" inputmode="numeric" min="1" max="2147483647" step="1" value="{{ limits.plans }}" required>
+  </label>
+  <button class="primary" type="submit">{{ gettext("Save changes") }}</button>
+</form>
+{% endblock %}
+
+{% block admin_scripts %}
+<script type="module" src="{{ url_for('web_asset', filename='admin-limits.js') }}"></script>
+{% endblock %}

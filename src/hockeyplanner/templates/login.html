@@ -16,7 +16,7 @@
   </form>
   <a class="button-link auth-recovery" id="forgot-password" href="{{ url_for('pages.forgot_password', next=next_path or None) }}">{{ gettext("Forgot password?") }}</a>
   <div class="auth-card-footer">
-    <a class="button-link" href="{{ url_for('pages.register', next=next_path or None) }}">{{ gettext("Create an account") }}</a>
+    <a class="button-link auth-create-account" href="{{ url_for('pages.register', next=next_path or None) }}">{{ gettext("Create an account") }}</a>
     {% if next_path.startswith('/share/') %}
     <a href="{{ url_for('pages.index') ~ next_path[1:] }}">{{ gettext("Back to shared plan") }}</a>
     {% endif %}

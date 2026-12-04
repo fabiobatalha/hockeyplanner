@@ -52,6 +52,73 @@ class ApplicationTestCase(unittest.TestCase):
 
 
 class PageAndAccountTests(ApplicationTestCase):
+    def test_promotion_codes_enforce_expiration_capacity_and_unique_use(self):
+        from datetime import timedelta
+        from hockeyplanner.database import subscription_today
+
+        app = self.create_app()
+        self.account("admin")
+        Accounts(self.sessions).create(Credentials(username="coach", password=PASSWORD),
+                                       email="coach@example.com", tier="pending")
+        self.account("other")
+        admin, coach, other = (app.test_client() for _ in range(3))
+        for client, username in ((admin, "admin"), (coach, "coach"), (other, "other")):
+            self.sign_in(client, username)
+        today = subscription_today()
+        path = "/api/admin/promotions"
+        settings = {"redeem_until": today.isoformat(), "duration_days": 60, "max_uses": 1}
+        self.assert_status(other.post(path, json=settings), 403)
+        self.assert_status(admin.get("/admin/promotions"), 200)
+        self.assert_status(other.get("/admin/promotions"), 403)
+        created = admin.post(path, json=settings)
+        self.assert_status(created, 201)
+        code = created.json["code"]
+        self.assertRegex(code, r"^HP-[A-F0-9]{16}$")
+        preview_path = "/api/account/promotion/preview"
+        activation = {"tier": "full", "promo_code": code.lower()}
+        self.assertIn(b'id="promotion-code"', coach.get("/membership").data)
+        self.assertEqual(coach.post(preview_path, json={"code": code.lower()}).json, {"duration_days": 60})
+        self.assertEqual(admin.get(path).json["promotions"][0]["uses"], 0)
+        self.assert_status(coach.put("/api/account/tier", json=activation), 204)
+        profile = coach.get("/api/account").json["user"]
+        self.assertEqual(profile["tier"], "full")
+        self.assertEqual(profile["expires_on"], (today + timedelta(days=59)).isoformat())
+        self.assertNotIn(b'id="promotion-code"', coach.get("/membership").data)
+        self.assertFalse(admin.get(path).json["promotions"][0]["active"])
+        self.assert_status(other.put("/api/account/tier", json=activation), 409)
+
+        custom = admin.post(path, json=settings | {"max_uses": None, "code": " rink-2026 "})
+        self.assert_status(custom, 201)
+        another = custom.json["code"]
+        self.assertEqual(another, "RINK-2026")
+        self.assert_status(admin.post(path, json=settings | {"code": "rink-2026"}), 409)
+        self.assert_status(admin.post(path, json=settings | {"code": "bad!"}), 400)
+        self.assertEqual(other.post(preview_path, json={"code": "rink-2026"}).json, {"duration_days": 60})
+        self.assert_status(coach.put("/api/account/tier", json=activation | {"promo_code": another}), 409)
+        self.assert_status(admin.put(path + "/" + code.lower(), json=settings | {"max_uses": None}), 204)
+        self.assert_status(coach.put("/api/account/tier", json={"tier": "free", "confirm_downgrade": True}), 204)
+        self.assert_status(coach.put("/api/account/tier", json=activation), 409)
+        for change in ({"enabled": False}, {"enabled": True, "redeem_until": (today - timedelta(days=1)).isoformat()}):
+            self.assert_status(admin.put(path + "/" + another, json=settings | change), 204)
+            self.assert_status(other.put("/api/account/tier", json=activation | {"promo_code": another}), 409)
+        tally = {promo["code"]: promo["uses"] for promo in admin.get(path).json["promotions"]}
+        self.assertEqual(tally, {code: 1})
+        self.assert_status(other.delete(path + "/" + code), 403)
+        self.assert_status(admin.delete(path + "/" + code.lower()), 204)
+        self.assertEqual(admin.get(path).json["promotions"], [])
+        self.assert_status(other.post(preview_path, json={"code": code}), 409)
+        self.assert_status(other.put("/api/account/tier", json=activation), 409)
+        self.assert_status(admin.put(path + "/" + code, json=settings), 409)
+        self.assert_status(admin.post(path, json=settings | {"code": code}), 409)
+
+        live_code = admin.post(path, json=settings).json["code"]
+        self.assert_status(other.put("/api/account/tier", json=activation | {"promo_code": live_code}), 204)
+        before = other.get("/api/account").json["user"]
+        self.assert_status(admin.delete(path + "/" + live_code), 204)
+        after = other.get("/api/account").json["user"]
+        self.assertEqual(after["tier"], "full")
+        self.assertEqual(after["expires_on"], before["expires_on"])
+
     def test_platform_worker_health_reports_heartbeat_and_requires_poweruser(self):
         from hockeyplanner.worker_health import STALE_SECONDS, SUBSCRIPTION_WORKER, WorkerHealth
 
@@ -79,12 +146,47 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assertEqual(admin.get(path).json["workers"][0]["status"], "starting")
             health.heartbeat(SUBSCRIPTION_WORKER, check_ok=False)
             self.assertEqual(admin.get(path).json["workers"][0]["status"], "degraded")
-            health.heartbeat(SUBSCRIPTION_WORKER, check_ok=True)
+            health.heartbeat(SUBSCRIPTION_WORKER, check_ok=True, next_check=4_600)
             worker = admin.get(path).json["workers"][0]
             self.assertEqual(worker["status"], "healthy")
             self.assertEqual(worker["last_seen"], worker["last_check"])
+            self.assertEqual(worker["last_success"], worker["last_check"])
+            self.assertIsNotNone(worker["next_check"])
         with patch("hockeyplanner.worker_health.time", return_value=1_000 + STALE_SECONDS):
             self.assertEqual(admin.get(path).json["workers"][0]["status"], "offline")
+            self.assertIsNone(admin.get(path).json["workers"][0]["next_check"])
+
+    def test_system_health_reports_database_and_recent_smtp_outcomes(self):
+        from hockeyplanner.system_health import DAY_SECONDS, SystemHealth
+
+        app = self.create_app()
+        self.account("admin")
+        self.account("coach")
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        path = "/api/admin/system/health"
+        self.assert_status(guest.get(path), 401)
+        self.assert_status(coach.get(path), 403)
+        self.assert_status(coach.get("/admin/system"), 403)
+        self.assertIn(b'id="database-status"', admin.get("/admin/system").data)
+        health = SystemHealth(self.sessions)
+        now = 2 * DAY_SECONDS
+        with patch("hockeyplanner.system_health.time", return_value=now - DAY_SECONDS - 1):
+            health.record_email(False)
+        with patch("hockeyplanner.system_health.time", return_value=now), patch("hockeyplanner.system_health.smtp_settings"):
+            health.record_email(False)
+            result = admin.get(path).json
+            self.assertEqual(result["database"]["status"], "healthy")
+            self.assertGreaterEqual(result["database"]["latency_ms"], 0)
+            self.assertEqual(result["email"]["status"], "degraded")
+            self.assertEqual(result["email"]["failures_24h"], 1)
+            self.assertIsNone(result["email"]["last_success"])
+        with patch("hockeyplanner.system_health.time", return_value=now + 1), patch("hockeyplanner.system_health.smtp_settings"):
+            health.record_email(True)
+            result = admin.get(path).json
+            self.assertEqual(result["email"]["status"], "healthy")
+            self.assertIsNotNone(result["email"]["last_success"])
 
     def test_subscription_worker_sends_once_per_expiration(self):
         from datetime import timedelta
@@ -286,7 +388,7 @@ class PageAndAccountTests(ApplicationTestCase):
         client = self.create_app().test_client()
         with (
             patch("hockeyplanner.email_confirmation.smtp_settings"),
-            patch("hockeyplanner.email_confirmation.send_email", side_effect=lambda *parts: deliveries.put(parts)),
+            patch("hockeyplanner.email_confirmation.send_email", side_effect=lambda *parts, **options: deliveries.put(parts)),
         ):
             response = client.post("/api/register", headers={"Accept-Language": "fr-CA"}, json={
                 "username": "coach", "email": "coach@example.com", "password": PASSWORD,
@@ -382,6 +484,30 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertEqual(client.get("/api/account").json["user"]["email"], address)
         self.assert_status(client.post("/api/confirm-email", json={"token": token, "code": code}), 400)
 
+    def test_account_emails_embed_illustrations_and_keep_plain_text(self):
+        from hockeyplanner.email_confirmation import smtp_confirmation
+        from hockeyplanner.password_reset import smtp_password_reset
+
+        address, token, code = "coach@example.com", "a" * 43, "123456"
+        with (
+            patch("hockeyplanner.email_confirmation.smtp_settings", return_value=("smtp.example.com", "info@example.com", "ssl", 465)),
+            patch("hockeyplanner.email_confirmation.smtplib.SMTP_SSL") as smtp,
+        ):
+            smtp_confirmation(address, code, token)
+            smtp_password_reset(address, token)
+        messages = [call.args[0] for call in smtp.return_value.send_message.call_args_list]
+        for message, route, image_id in zip(messages, ("confirm-email", "reset-password"),
+                                            ("email-verification", "password-recovery"), strict=True):
+            link = f"https://hockeyplanner.ca/{route}/{token}"
+            self.assertIn(link, message.get_body(("plain",)).get_content())
+            html = message.get_body(("html",)).get_content()
+            self.assertIn(link, html)
+            self.assertIn(f"cid:{image_id}@hockeyplanner", html)
+            image = next(part for part in message.walk() if part.get_content_type() == "image/jpeg")
+            self.assertEqual(image["Content-ID"], f"<{image_id}@hockeyplanner>")
+            self.assertTrue(image.get_payload(decode=True).startswith(b"\xff\xd8"))
+        self.assertIn(code, messages[0].get_body(("html",)).get_content())
+
     def test_password_reset_is_single_use_and_unknown_addresses_get_same_response(self):
         deliveries = Queue()
         client = self.create_app(send_password_reset=lambda *parts: deliveries.put(parts)).test_client()
@@ -423,6 +549,24 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(response, 409)
         self.assertEqual(response.json["capacity"]["limit"], 20)
         self.assert_status(coach.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Updated"}), 204)
+
+        admin = app.test_client()
+        self.sign_in(admin, "admin")
+        path = "/api/admin/plan-limits"
+        limits = {"drills": 1, "plans": 1}
+        self.assert_status(coach.put(path, json=limits), 403)
+        self.assert_status(admin.put(path, json=limits | {"drills": 0}), 400)
+        self.assert_status(admin.put(path, json=limits), 204)
+        self.assertIn(b'id="max-drills"', admin.get("/admin/limits").data)
+        self.assertEqual(Library(self.sessions).free_limits(), limits)
+        self.assertEqual(coach.put(f"/api/drills/{extra['id']}", json=extra).json["capacity"]["limit"], 1)
+        self.assert_status(coach.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Still editable"}), 204)
+        plan = {"id": str(uuid4()), "name": "Practice", "activities": [drill]}
+        self.assert_status(coach.put(f"/api/plans/{plan['id']}", json=plan), 200)
+        extra_plan = plan | {"id": str(uuid4())}
+        response = coach.put(f"/api/plans/{extra_plan['id']}", json=extra_plan)
+        self.assert_status(response, 409)
+        self.assertEqual(response.json["capacity"]["limit"], 1)
 
     def test_platform_drills_are_read_only_and_copies_are_independent(self):
         app = self.create_app()

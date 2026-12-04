@@ -19,8 +19,9 @@ dialog.addEventListener('close', () => {
   if (!dialog.open) stopCountdown()
 })
 
-export function showActionMessage(message) {
+export function showActionMessage(message, onClose) {
   if (!message) return
+  if (onClose) dialog.addEventListener('close', onClose, { once: true })
   body.textContent = message
   openTimedDialog(dialog)
   stopCountdown()

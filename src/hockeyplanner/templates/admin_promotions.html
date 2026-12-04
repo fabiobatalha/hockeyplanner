@@ -1,0 +1,35 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<h2 class="admin-promo-heading">{{ gettext("Create a promotion code") }}</h2>
+<div id="create-promotion"></div>
+<p id="promotion-list-status" class="status" role="status"></p>
+<div id="promotion-list"></div>
+<template id="promotion-fields">
+  <form class="admin-limits-form promotion-settings" method="post">
+    <label class="admin-field" data-promotion-code-field>{{ gettext("Custom code (optional)") }}
+      <input name="code" type="text" minlength="6" maxlength="32" autocapitalize="characters" spellcheck="false"
+             pattern="[A-Za-z0-9][A-Za-z0-9_\-]{5,31}" aria-describedby="custom-code-help">
+    </label>
+    <label class="admin-field">{{ gettext("Redeem through (UTC)") }}
+      <input name="redeem_until" type="date" required>
+    </label>
+    <label class="admin-field">{{ gettext("Full Access duration in days") }}
+      <input name="duration_days" type="number" min="1" max="36500" required>
+    </label>
+    <label class="admin-field">{{ gettext("Maximum unique users") }}
+      <input name="max_uses" type="number" min="1" max="2147483647" placeholder="{{ gettext('Unlimited') }}">
+    </label>
+    <label class="promotion-enabled"><input type="checkbox" name="enabled" checked> {{ gettext("Active") }}</label>
+    <button type="submit" class="primary"></button>
+    <small class="promotion-code-help">
+      <strong>{{ gettext("Custom code (optional)") }}</strong>
+      <span id="custom-code-help">{{ gettext("Use 6–32 letters, numbers, hyphens or underscores, starting with a letter or number. Leave blank to generate a code.") }}</span>
+    </small>
+  </form>
+</template>
+{% endblock %}
+
+{% block admin_scripts %}
+<script type="module" src="{{ url_for('web_asset', filename='admin-promotions.js') }}"></script>
+{% endblock %}

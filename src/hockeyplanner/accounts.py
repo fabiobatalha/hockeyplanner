@@ -271,7 +271,7 @@ class Accounts:
     def update_user(self, actor_id: int, user_id: int, changes: AccountUpdate) -> AccountProfile:
         with self.sessions.begin() as session:
             self.require_account_administrator(session, actor_id, user_id)
-            user = session.get(User, user_id)
+            user = session.get(User, user_id, with_for_update=True)
             if user is None:
                 raise AccountNotFound
             access = session.get(UserAccess, user_id)

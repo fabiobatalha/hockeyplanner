@@ -90,11 +90,43 @@ class UserMembership(Base):
     tier: Mapped[str]
 
 
+class FreePlanLimits(Base):
+    __tablename__ = "free_plan_limits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    drills: Mapped[int]
+    plans: Mapped[int]
+
+
 class MembershipExpiration(Base):
     __tablename__ = "membership_expirations"
 
     user_id: Mapped[int] = mapped_column(ForeignKey("user_memberships.user_id"), primary_key=True)
     expires_on: Mapped[date]
+
+
+class PromotionCode(Base):
+    __tablename__ = "promotion_codes"
+
+    code: Mapped[str] = mapped_column(primary_key=True)
+    redeem_until: Mapped[date]
+    duration_days: Mapped[int]
+    max_uses: Mapped[int | None]
+    enabled: Mapped[bool]
+
+
+class DeletedPromotionCode(Base):
+    __tablename__ = "deleted_promotion_codes"
+
+    code: Mapped[str] = mapped_column(ForeignKey("promotion_codes.code"), primary_key=True)
+
+
+class PromotionRedemption(Base):
+    __tablename__ = "promotion_redemptions"
+
+    code: Mapped[str] = mapped_column(ForeignKey("promotion_codes.code"), primary_key=True)
+    # Account IDs are never reused, and deleting an account does not restore its use.
+    user_id: Mapped[int] = mapped_column(primary_key=True)
 
 
 class SubscriptionReminder(Base):
@@ -111,6 +143,22 @@ class WorkerHeartbeat(Base):
     last_seen: Mapped[int]
     last_check: Mapped[int | None]
     check_ok: Mapped[bool | None]
+
+
+class WorkerSchedule(Base):
+    __tablename__ = "worker_schedules"
+
+    name: Mapped[str] = mapped_column(ForeignKey("worker_heartbeats.name"), primary_key=True)
+    last_success: Mapped[int | None]
+    next_check: Mapped[int]
+
+
+class EmailDeliveryEvent(Base):
+    __tablename__ = "email_delivery_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    occurred_at: Mapped[int] = mapped_column(index=True)
+    succeeded: Mapped[bool]
 
 
 def subscription_today() -> date:
