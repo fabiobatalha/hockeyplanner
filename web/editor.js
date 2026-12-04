@@ -8,7 +8,7 @@ import { newRecordId } from './record-id.js'
 import { width, height, rinkWidth, rinkHeight, markers, movements, drawRink, drawItem, hitsItem, itemPoints, playerTeamColors } from './drawing.js'
 import { setupDescriptionEditor } from './description-editor.js'
 import { exportActivity } from './export.js'
-import { itemBounds, movementEnds, resizeMovement, translateItem } from './editor-geometry.js'
+import { addCurveWaypoint, curveWithWaypoints, itemBounds, movementEnds, resizeMovement, smoothFreehandMovement, translateItem } from './editor-geometry.js'
 import { setupMobileEditor } from './editor-mobile.js'
 import { setupDrillGeneration } from './editor-ai.js'
 
@@ -70,6 +70,8 @@ let orderOptionsOpen = false
 let orderNumber = 1
 let selected = new Set()
 let gesture = null
+let curvePointMode = null
+const curvePointButtons = { add: get('add-curve-point'), remove: get('remove-curve-point') }
 let clipboard = []
 let pasteCount = 0
 const clipboardKey = 'hockeyplanner.rink-objects.' + editorPage.dataset.accountId
@@ -98,7 +100,10 @@ for (const button of toolButtons) {
   const icon = button.querySelector('.tool-icon')
   const color = (markers[id] ?? movements[id])?.[2]
   if (color) icon.style.setProperty('--icon', color)
-  if (icon instanceof HTMLCanvasElement) drawItem(icon.getContext('2d'), { type: id, x: 16, y: 16 })
+  if (icon instanceof HTMLCanvasElement) {
+    const item = movements[id] ? { type: id, x: 4, y: 16, endX: 28, endY: 16 } : { type: id, x: 16, y: 16 }
+    drawItem(icon.getContext('2d'), item)
+  }
   button.addEventListener('click', () => {
     if (gesture) return
     orderOptionsOpen = id === 'order' && !orderOptionsOpen
@@ -156,6 +161,27 @@ function hitEndpoint(item, point, pixels = 13) {
   return fromStart < fromEnd ? 0 : 1
 }
 
+function hitCurvePoint(item, point, pixels = 13) {
+  let radius = endpointRadius(pixels)
+  let closest = -1
+  item.waypoints?.forEach((waypoint, index) => {
+    const gap = distance(waypoint, point)
+    if (gap < radius) {
+      closest = index
+      radius = gap
+    }
+  })
+  return closest
+}
+
+for (const [mode, button] of Object.entries(curvePointButtons)) {
+  button.addEventListener('click', () => {
+    if (gesture) return
+    curvePointMode = curvePointMode === mode ? null : mode
+    render()
+  })
+}
+
 function render() {
   const visibleWidth = rinkWidth(activity.layout)
   const visibleHeight = rinkHeight(activity.layout)
@@ -170,6 +196,15 @@ function render() {
   drawRink(ctx)
   activity.items.forEach((item, index) => drawItem(ctx, item, selected.has(index)))
   const resizable = selectedMovement()
+  const editableCurve = resizable && (resizable.bendX !== undefined || Array.isArray(resizable.waypoints))
+  const hasCurvePoints = Boolean(resizable?.waypoints?.length)
+  if (!editableCurve || (curvePointMode === 'remove' && !hasCurvePoints)) curvePointMode = null
+  curvePointButtons.add.hidden = !editableCurve
+  curvePointButtons.remove.hidden = !hasCurvePoints
+  for (const [mode, button] of Object.entries(curvePointButtons)) {
+    button.disabled = !!gesture
+    button.setAttribute('aria-pressed', String(curvePointMode === mode))
+  }
   if (resizable) {
     ctx.save()
     ctx.fillStyle = 'white'
@@ -180,6 +215,13 @@ function render() {
       ctx.arc(end.x, end.y, endpointRadius(editorPage.classList.contains('mobile-layout') ? 9 : 6), 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
+    }
+    ctx.fillStyle = '#174fc9'
+    ctx.strokeStyle = '#fff'
+    const size = endpointRadius(editorPage.classList.contains('mobile-layout') ? 12 : 9)
+    for (const point of resizable.waypoints ?? []) {
+      ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size)
+      ctx.strokeRect(point.x - size / 2, point.y - size / 2, size, size)
     }
     ctx.restore()
   }
@@ -198,6 +240,7 @@ function render() {
   rink.classList.toggle('select', tool === 'select')
   rink.classList.toggle('dragging', gesture?.kind === 'move')
   if (!resizable) rink.classList.remove('resize-endpoint')
+  rink.classList.toggle('edit-curve-point', Boolean(curvePointMode))
   for (const button of toolButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool))
   }
@@ -240,11 +283,14 @@ function render() {
   if (tool === 'select') hint = gettext('Click to select, Shift-click to add or remove items, or drag from an empty spot to select an area.')
   if (selected.size > 1) hint = gettext('%(count)d items selected. Drag any selected item to move the group.', { count: selected.size })
   if (resizable) hint = gettext('Drag a circular handle to change the movement length, or drag the line to move it.')
+  if (resizable?.waypoints?.length) hint = gettext('Drag the square points to reshape the curve, or add a control point.')
+  if (curvePointMode === 'add') hint = gettext('Choose where to place the new control point.')
+  if (curvePointMode === 'remove') hint = gettext('Select the square control point you want to remove.')
   if (players.length) hint += ' ' + gettext('Choose blue or red in the Player tool to change the selected players.')
   if (canRotate) hint = gettext('Drag to move the marker. Use the rotation buttons to change its angle.')
   if (tool === 'pivot') hint = gettext('Click the rink where the player should pivot.')
   if (tool === 'dive') hint = gettext('Click the rink where the player should dive and get up.')
-  if (selected.size) hint += ' ' + gettext('Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac).')
+  if (selected.size) hint += ' ' + gettext('Use the arrow keys to move the selection. Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac).')
   get('hint').textContent = hint
   syncMobile()
 }
@@ -281,6 +327,21 @@ function coordinates(event) {
 }
 
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
+const arrowOffsets = new Map([
+  ['ArrowLeft', [-2, 0]], ['ArrowRight', [2, 0]], ['ArrowUp', [0, -2]], ['ArrowDown', [0, 2]],
+])
+
+function selectionOffset({ left, right, top, bottom }, dx, dy) {
+  const visibleWidth = rinkWidth(activity.layout)
+  const visibleHeight = rinkHeight(activity.layout)
+  // Keep existing trajectories editable when a rink layout crops them.
+  const maxX = right > visibleWidth ? Math.max(right, width) : visibleWidth
+  const maxY = bottom > visibleHeight ? Math.max(bottom, height) : visibleHeight
+  return {
+    x: Math.max(-Math.max(0, left), Math.min(maxX - right, dx)),
+    y: Math.max(-Math.max(0, top), Math.min(maxY - bottom, dy)),
+  }
+}
 
 function smoothPath(points) {
   if (points.length < 3) return points
@@ -362,9 +423,33 @@ rink.addEventListener('pointerdown', event => {
   if (tool === 'select') {
     const tolerance = Math.max(8, 7 * rinkWidth(activity.layout) / rink.getBoundingClientRect().width)
     const resizable = selectedMovement()
-    const endpoint = resizable && !event.shiftKey ? hitEndpoint(resizable, start, event.pointerType === 'touch' ? 21 : 13) : -1
+    const handleSize = event.pointerType === 'touch' ? 21 : 13
+    const curvePoint = resizable && !event.shiftKey ? hitCurvePoint(resizable, start, handleSize) : -1
+    const endpoint = resizable && !event.shiftKey ? hitEndpoint(resizable, start, handleSize) : -1
     const hit = endpoint < 0 ? activity.items.findLastIndex(item => hitsItem(ctx, item, start, tolerance)) : -1
-    if (endpoint >= 0) {
+    if (curvePointMode === 'remove' && resizable && !event.shiftKey) {
+      if (curvePoint < 0) return
+      remember()
+      const selectedIndex = selected.values().next().value
+      const remaining = resizable.waypoints.filter((_, index) => index !== curvePoint)
+      activity.items[selectedIndex] = curveWithWaypoints(resizable, remaining)
+      curvePointMode = null
+      render()
+      return
+    }
+    if (curvePointMode === 'add' && resizable && !event.shiftKey) {
+      if (endpoint >= 0 || curvePoint >= 0) return
+      const before = structuredClone(activity.items)
+      const selectedIndex = selected.values().next().value
+      const { item, index } = addCurveWaypoint(resizable, start)
+      activity.items[selectedIndex] = item
+      curvePointMode = null
+      gesture = { kind: 'curve-point', start, before, original: item, waypoint: index,
+        index: selectedIndex, inserted: true, pointer: event.pointerId }
+    } else if (curvePoint >= 0) {
+      gesture = { kind: 'curve-point', start, before: structuredClone(activity.items), original: resizable,
+        waypoint: curvePoint, index: selected.values().next().value, pointer: event.pointerId }
+    } else if (endpoint >= 0) {
       gesture = {
         kind: 'resize', start, endpoint, before: structuredClone(activity.items),
         index: selected.values().next().value, pointer: event.pointerId,
@@ -430,14 +515,19 @@ function updateGesture(event) {
     activity.items[index] = gesture.moved ? resizeMovement(original, endpoint, position) : original
     return
   }
-  const { left, right, top, bottom } = gesture.bounds
-  const visibleWidth = rinkWidth(activity.layout)
-  const visibleHeight = rinkHeight(activity.layout)
-  // Existing trajectories can extend outside a cropped view. Avoid snapping them on pointer-down.
-  const maxX = right > visibleWidth ? Math.max(right, width) : visibleWidth
-  const maxY = bottom > visibleHeight ? Math.max(bottom, height) : visibleHeight
-  const x = Math.max(-Math.max(0, left), Math.min(maxX - right, p.x - start.x))
-  const y = Math.max(-Math.max(0, top), Math.min(maxY - bottom, p.y - start.y))
+  if (gesture.kind === 'curve-point') {
+    const { original, waypoint, index, inserted } = gesture
+    const from = original.waypoints[waypoint]
+    const position = {
+      x: Math.max(0, Math.min(rink.width, from.x + p.x - start.x)),
+      y: Math.max(0, Math.min(rink.height, from.y + p.y - start.y)),
+    }
+    const waypoints = original.waypoints.map((point, slot) => slot === waypoint ? position : point)
+    gesture.moved = inserted || distance(from, position) > .5
+    activity.items[index] = gesture.moved ? curveWithWaypoints(original, waypoints) : original
+    return
+  }
+  const { x, y } = selectionOffset(gesture.bounds, p.x - start.x, p.y - start.y)
   gesture.moved = x !== 0 || y !== 0
   for (const index of selected) {
     activity.items[index] = translateItem(gesture.before[index], x, y)
@@ -447,7 +537,9 @@ function updateGesture(event) {
 rink.addEventListener('pointermove', event => {
   if (!gesture) {
     const resizable = selectedMovement()
-    rink.classList.toggle('resize-endpoint', Boolean(resizable && hitEndpoint(resizable, coordinates(event)) >= 0))
+    const point = resizable && !curvePointMode ? coordinates(event) : null
+    rink.classList.toggle('resize-endpoint', Boolean(point
+      && (hitEndpoint(resizable, point) >= 0 || hitCurvePoint(resizable, point) >= 0)))
     return
   }
   if (gesture.pointer !== event.pointerId) return
@@ -472,7 +564,7 @@ rink.addEventListener('pointerup', event => {
     : preview && Math.hypot(preview.endX - preview.x, preview.endY - preview.y)
   if (length >= 8) {
     remember()
-    activity.items.push(preview)
+    activity.items.push(shape === 'freehand' ? smoothFreehandMovement(preview, gesture.samples) : preview)
   }
   if (gesture.moved) remember(before)
   if (gesture.shift && !gesture.area && gesture.hit >= 0) {
@@ -545,6 +637,11 @@ fullscreen.addEventListener('click', async () => {
 })
 document.addEventListener('fullscreenchange', updateFullscreen)
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && curvePointMode) {
+    curvePointMode = null
+    render()
+    return
+  }
   if (event.key === 'Escape' && expandedEditor && !editorPage.querySelector('dialog[open]')) {
     expandedEditor = false
     updateFullscreen()
@@ -629,6 +726,18 @@ function pasteSelection() {
 
 document.addEventListener('keydown', event => {
   if (event.target.closest('input, textarea, select, [contenteditable], #description-editor, dialog[open]')) return
+  const direction = arrowOffsets.get(event.key)
+  if (direction && !event.altKey && !event.ctrlKey && !event.metaKey && !gesture && tool === 'select' && selected.size) {
+    event.preventDefault()
+    const bounds = itemBounds([...selected].map(index => activity.items[index]))
+    const { x, y } = selectionOffset(bounds, ...direction)
+    if (x || y) {
+      remember()
+      for (const index of selected) activity.items[index] = translateItem(activity.items[index], x, y)
+      render()
+    }
+    return
+  }
   if (event.key === 'Delete') removeSelected()
   if (!(event.ctrlKey || event.metaKey)) return
   const key = event.key.toLowerCase()
@@ -687,12 +796,19 @@ function hasUnsavedChanges() {
   return JSON.stringify(activity) !== baseline
 }
 
-setupDrillGeneration((draft, parts) => {
+function drillSnapshot() {
+  return structuredClone({
+    title: title.value, description: description.getValue(), layout: activity.layout, items: activity.items,
+    min_level: activity.min_level, max_level: activity.max_level,
+  })
+}
+
+const resetDrillGeneration = setupDrillGeneration(drillSnapshot, (draft, parts) => {
   if (gesture || savingDrill || publishingDrill) return false
   if (parts.diagram) {
     remember()
     activity.layout = draft.layout
-    activity.items = draft.items
+    activity.items = structuredClone(draft.items)
     selected.clear()
     tool = 'select'
     playerOptionsOpen = false
@@ -704,7 +820,7 @@ setupDrillGeneration((draft, parts) => {
     }
   }
   if (parts.description) description.setValue(draft.description)
-  if (!title.value.trim()) {
+  if (parts.diagram && !title.value.trim()) {
     title.value = draft.title
     activity.title = draft.title
   }
@@ -741,6 +857,7 @@ get('new').addEventListener('click', async () => {
     return
   }
   if (restoreDemo) clearDemoDraft()
+  resetDrillGeneration?.()
   load(fresh())
   history.replaceState(history.state, '', appUrl('editor'))
   title.focus()

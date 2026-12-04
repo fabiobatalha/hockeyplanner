@@ -2747,9 +2747,49 @@ msgid "You can also paste an image into this field. Notes are optional with an i
 msgstr ""
 
 #: src/hockeyplanner/templates/editor_ai.html:23
-msgid "Attach an image"
+msgid "Attach a reference image"
 msgstr ""
 
 #: src/hockeyplanner/templates/editor_ai.html:26
 msgid "Paste or attach a PNG, JPEG or WebP image up to 8 MB. You can add notes or use the image alone."
+msgstr ""
+
+#: src/hockeyplanner/templates/editor_ai.html:29
+msgid "Improve the description only"
+msgstr ""
+
+#: web/editor-ai.js:1
+msgid "Improve drill"
+msgstr ""
+
+#: web/editor-ai.js:1
+msgid "Describe what you want to change."
+msgstr ""
+
+#: src/hockeyplanner/templates/editor_tools.html:63 web/drawing.js:48
+msgid "Puck direction"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html:1
+msgid "Add control point"
+msgstr ""
+
+#: web/editor.js:1
+msgid "Drag the square points to reshape the curve, or add a control point."
+msgstr ""
+
+#: web/editor.js:1
+msgid "Choose where to place the new control point."
+msgstr ""
+
+#: web/editor.js:1
+msgid "Use the arrow keys to move the selection. Copy and paste with Ctrl+C / Ctrl+V (⌘ on Mac)."
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html:62
+msgid "Remove control point"
+msgstr ""
+
+#: web/editor.js:1
+msgid "Select the square control point you want to remove."
 msgstr ""

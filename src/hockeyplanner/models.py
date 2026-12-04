@@ -201,17 +201,20 @@ class Marker(Point):
 
 
 class Movement(Point):
-    type: Literal["forward", "carry", "stop", "carryStop", "backward", "backwardPuck", "backwardStop", "backwardPuckStop", "pass"]
+    type: Literal["forward", "carry", "stop", "carryStop", "backward", "backwardPuck", "backwardStop", "backwardPuckStop", "pass", "puckDirection"]
     endX: FiniteFloat
     endY: FiniteFloat
     bendX: FiniteFloat | None = None
     bendY: FiniteFloat | None = None
     path: Annotated[list[Point], Field(min_length=2)] | None = None
+    waypoints: list[Point] | None = None
 
     @model_validator(mode="after")
     def require_bend_pair(self) -> Self:
         if (self.bendX is None) != (self.bendY is None):
             raise ValueError("A curved movement requires both bend coordinates.")
+        if self.waypoints is not None and self.path is None:
+            raise ValueError("Control points require a sampled path.")
         return self
 
 
@@ -219,16 +222,9 @@ RinkItem = Annotated[Marker | Movement, Field(discriminator="type")]
 DrillLevel = Literal[7, 9, 11, 13, 15, 18]
 
 
-class DrillGenerationRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2500)] = ""
-
-
-class Drill(BaseModel):
+class DrillDraft(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    id: UUID
     title: str
     description: str
     layout: Literal["full", "half", "quarter"] = "full"
@@ -241,6 +237,24 @@ class Drill(BaseModel):
         low, high = self.min_level, self.max_level
         if (low is None) != (high is None) or (low is not None and high is not None and low > high):
             raise ValueError("Select both levels, with the minimum at or below the maximum.")
+        return self
+
+
+class Drill(DrillDraft):
+    id: UUID
+
+
+class DrillGenerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2500)] = ""
+    draft: DrillDraft | None = None
+    scope: Literal["all", "description"] = "all"
+
+    @model_validator(mode="after")
+    def require_draft_for_description(self) -> Self:
+        if self.scope == "description" and self.draft is None:
+            raise ValueError("Description-only revisions require a draft.")
         return self
 
 

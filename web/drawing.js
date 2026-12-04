@@ -46,6 +46,7 @@ export const movements = {
   backwardStop: [gettext('Backward and stop'), '◠◡', '#7947ad'],
   backwardPuckStop: [gettext('Backward with puck and stop'), '◠◡', '#7947ad'],
   pass: [gettext('Pass'), '⇢', '#157869'],
+  puckDirection: [gettext('Puck direction'), '', '#111'],
 }
 
 export function movementLegend(items) {
@@ -372,14 +373,35 @@ function tracePatternedMovement(ctx, item, separated, puckPositions) {
   }
 }
 
+function tracePuckDirection(ctx, item) {
+  const points = item.path ?? (item.bendX === undefined
+    ? [item, { x: item.endX, y: item.endY }]
+    : Array.from({ length: 33 }, (_, index) => pointAt(item, index / 32)))
+  ctx.beginPath()
+  for (const offset of [-2.5, 2.5]) {
+    points.forEach((point, index) => {
+      const before = points[Math.max(0, index - 1)]
+      const after = points[Math.min(points.length - 1, index + 1)]
+      const angle = Math.atan2(after.y - before.y, after.x - before.x)
+      const trim = index === points.length - 1 ? Math.min(5, Math.hypot(point.x - before.x, point.y - before.y)) : 0
+      const x = point.x - Math.sin(angle) * offset - Math.cos(angle) * trim
+      const y = point.y + Math.cos(angle) * offset - Math.sin(angle) * trim
+      if (index === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    })
+  }
+}
+
 function drawMovement(ctx, item) {
   const [, , color] = movements[item.type]
   ctx.strokeStyle = ctx.fillStyle = color
-  ctx.lineWidth = 3.5
+  const puckDirection = item.type === 'puckDirection'
+  ctx.lineWidth = puckDirection ? 1.5 : 2
   ctx.lineCap = ctx.lineJoin = 'round'
   if (item.type === 'pass') ctx.setLineDash([6, 6])
   const puckPositions = []
-  traceMovement(ctx, item, puckPositions)
+  if (puckDirection) tracePuckDirection(ctx, item)
+  else traceMovement(ctx, item, puckPositions)
   ctx.stroke()
   ctx.setLineDash([])
   for (const { x, y } of puckPositions) {
@@ -399,9 +421,11 @@ function drawMovement(ctx, item) {
   ctx.translate(tip.x, tip.y)
   ctx.rotate(angle)
   ctx.beginPath()
-  ctx.moveTo(-13, -7)
+  const arrowLength = puckDirection ? 11 : 13
+  const arrowHalfWidth = puckDirection ? 5.5 : 7
+  ctx.moveTo(-arrowLength, -arrowHalfWidth)
   ctx.lineTo(0, 0)
-  ctx.lineTo(-13, 7)
+  ctx.lineTo(-arrowLength, arrowHalfWidth)
   ctx.stroke()
   ctx.restore()
 

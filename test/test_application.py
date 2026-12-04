@@ -132,6 +132,31 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assert_status(admin.post(path, data={"image": (BytesIO(b"wrong"), "diagram.png")}), 400)
             self.assert_status(admin.post(path, json={"prompt": "short"}), 400)
             self.assertEqual(provider.call_count, 3)
+            edited = {**generated, "description": "My revised setup", "items": [
+                {**generated["items"][0], "rotation": -75}, generated["items"][1],
+            ]}
+            result = admin.post(path, json={"draft": edited, "prompt": "Add a coaching cue."})
+            self.assert_status(result, 200)
+            sent = json.loads(json.loads(provider.call_args.args[0].data)["input"])
+            self.assertEqual(sent["current_draft"], edited)
+
+            updated_description = "My revised setup\n\n## Key points\n\nKeep your head up."
+            provider.side_effect = None
+            provider.return_value = BytesIO(json.dumps({"status": "completed", "output": [{
+                "type": "message", "content": [{"type": "output_text", "text": json.dumps({
+                    "description": updated_description,
+                })}],
+            }]}).encode())
+            result = admin.post(path, data={
+                "image": (BytesIO(b64decode(png)), "diagram.png"), "prompt": "Add a coaching cue.",
+                "draft": json.dumps(edited), "scope": "description",
+            })
+            self.assert_status(result, 200)
+            self.assertEqual(result.json["drill"], {**edited, "description": updated_description})
+            request_data = json.loads(provider.call_args.args[0].data)
+            self.assertEqual(request_data["text"]["format"]["schema"]["required"], ["description"])
+            self.assertEqual(json.loads(request_data["input"][0]["content"][0]["text"])["current_draft"], edited)
+            provider.side_effect = lambda *args, **kwargs: provider_result()
             draft["items"][0]["x"] = 999
             self.assert_status(admin.post(path, json=prompt), 502)
 

@@ -3,7 +3,7 @@ import { request } from './http.js'
 import { gettext, ngettext } from './i18n.js'
 import { renderMarkdown } from './markdown.js'
 
-export function setupDrillGeneration(apply) {
+export function setupDrillGeneration(readEditor, apply) {
   const get = id => document.getElementById(id)
   const open = get('open-ai-drill')
   if (!open) return
@@ -28,8 +28,11 @@ export function setupDrillGeneration(apply) {
   const generate = get('ai-drill-generate')
   const applyButton = get('ai-drill-apply')
   const showPreview = get('ai-drill-show-preview')
+  const descriptionOnly = get('ai-drill-description-only')
   const { diagram, description } = review.elements
   let draft
+  let editorBaseline
+  let contextVersion = 0
   let image
   let imageUrl
   let reviewedImageUrl
@@ -38,6 +41,18 @@ export function setupDrillGeneration(apply) {
   let generationState = 'available'
   let retryAt = 0
   let countdown
+  const groups = [['title'], ['description'], ['layout', 'items'], ['min_level', 'max_level']]
+
+  function currentDraft(editor = readEditor()) {
+    if (!draft) return editor.title.trim() || editor.description.trim() || editor.items.length ? editor : null
+    const latest = { ...draft }
+    for (const group of groups) {
+      if (group.some(field => JSON.stringify(editor[field]) !== JSON.stringify(editorBaseline[field]))) {
+        for (const field of group) latest[field] = editor[field]
+      }
+    }
+    return latest
+  }
 
   function setStatus(message = '', state = '') {
     status.dataset.state = state
@@ -112,6 +127,10 @@ export function setupDrillGeneration(apply) {
     form.hidden = get('ai-drill-prompt-actions').hidden = visible
     review.hidden = get('ai-drill-review-actions').hidden = !visible
     showPreview.hidden = !draft
+    const revising = !!currentDraft()
+    get('ai-drill-revision-options').hidden = !revising
+    get('ai-drill-generate-label').textContent = revising ? gettext('Improve drill') : gettext('Generate drill')
+    if (!revising) descriptionOnly.checked = false
     setStatus()
     if (!visible) updateAvailability()
     if (!dialog.open) return
@@ -122,8 +141,8 @@ export function setupDrillGeneration(apply) {
 
   open.addEventListener('click', async () => {
     dialog.showModal()
-    const focusTarget = review.hidden ? prompt : previewTitle
-    if (!focusTarget.disabled) focusTarget.focus({ preventScroll: true })
+    const changed = draft && JSON.stringify(readEditor()) !== JSON.stringify(editorBaseline)
+    showReview(!review.hidden && !changed)
     if (generating || checking) return
     checking = true
     updateAvailability()
@@ -146,22 +165,33 @@ export function setupDrillGeneration(apply) {
     event.preventDefault()
     if (generate.disabled) return
     const text = prompt.value.trim()
-    if (!image && text.length < 8) {
-      setStatus(gettext('Upload an image or describe the drill in at least eight characters.'), 'error')
+    const editor = readEditor()
+    const latest = currentDraft(editor)
+    const scope = latest && descriptionOnly.checked ? 'description' : 'all'
+    const version = contextVersion
+    if ((!image || scope === 'description') && text.length < (latest ? 1 : 8)) {
+      setStatus(latest ? gettext('Describe what you want to change.') :
+        gettext('Upload an image or describe the drill in at least eight characters.'), 'error')
       prompt.focus()
       return
     }
     let body = { prompt: text }
+    if (latest) Object.assign(body, { draft: latest, scope })
     if (image) {
       body = new FormData()
       body.append('prompt', text)
       body.append('image', image)
+      if (latest) {
+        body.append('draft', JSON.stringify(latest))
+        body.append('scope', scope)
+      }
     }
-    generating = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = true
+    generating = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = descriptionOnly.disabled = true
     updateAvailability()
     setStatus(gettext('Generating drill…'), 'loading')
     try {
       const { drill } = await request('admin/drills/generate', 'POST', body)
+      if (version !== contextVersion) return
       get('ai-drill-diagram').replaceChildren(activityThumbnail(drill, rinkWidth(drill.layout), rinkHeight(drill.layout)))
       renderMarkdown(drill.description, get('ai-drill-description'))
       if (reviewedImageUrl && reviewedImageUrl !== imageUrl) URL.revokeObjectURL(reviewedImageUrl)
@@ -171,18 +201,22 @@ export function setupDrillGeneration(apply) {
       if (reviewedImageUrl) reviewImage.src = reviewedImageUrl
       else reviewImage.removeAttribute('src')
       draft = drill
+      editorBaseline = editor
       previewTitle.textContent = drill.title
-      diagram.checked = description.checked = true
+      diagram.disabled = scope === 'description'
+      diagram.checked = !diagram.disabled
+      description.checked = true
       applyButton.disabled = false
       showReview(true)
     } catch (error) {
+      if (version !== contextVersion && error.code !== 'rate_limit' && error.code !== 'quota') return
       if (error.code === 'rate_limit' || error.code === 'quota') {
         setAvailability(error.code, error.retryAfter)
       } else {
         setStatus(error.message, 'error')
       }
     } finally {
-      generating = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = false
+      generating = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = descriptionOnly.disabled = false
       updateAvailability()
     }
   })
@@ -190,6 +224,20 @@ export function setupDrillGeneration(apply) {
     event.preventDefault()
     if (!draft || applyButton.disabled) return
     if (!apply(draft, { diagram: diagram.checked, description: description.checked })) return
+    draft = editorBaseline = undefined
+    showReview(false)
     dialog.close()
   })
+
+  return () => {
+    contextVersion++
+    draft = editorBaseline = undefined
+    prompt.value = ''
+    updateImage()
+    if (reviewedImageUrl) URL.revokeObjectURL(reviewedImageUrl)
+    reviewedImageUrl = undefined
+    reviewImage.removeAttribute('src')
+    reference.hidden = true
+    showReview(false)
+  }
 }

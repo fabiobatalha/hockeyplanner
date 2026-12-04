@@ -1,3 +1,4 @@
+import json
 import re
 import time
 from threading import Lock
@@ -297,8 +298,11 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
             abort(403, gettext("Administrator access is required."))
         image = None
         if request.mimetype == "multipart/form-data":
-            request.max_content_length = MAX_IMAGE_BYTES + 32 * 1024
-            details = DrillGenerationRequest.model_validate(request.form.to_dict())
+            request.max_content_length = MAX_IMAGE_BYTES + 256 * 1024
+            fields = request.form.to_dict()
+            if "draft" in fields:
+                fields["draft"] = json.loads(fields["draft"])
+            details = DrillGenerationRequest.model_validate(fields)
             upload = request.files.get("image")
             if upload:
                 data = upload.read(MAX_IMAGE_BYTES + 1)
@@ -309,12 +313,14 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
                     abort(400, gettext("Choose a PNG, JPEG or WebP reference image."))
                 image = (media_type, data)
         else:
-            request.max_content_length = 16 * 1024
+            request.max_content_length = 256 * 1024
             details = DrillGenerationRequest.model_validate(request.get_json())
-        if image is None and len(details.prompt) < 8:
+        if details.draft is not None and not details.prompt and (image is None or details.scope == "description"):
+            abort(400, gettext("Describe what you want to change."))
+        if image is None and details.draft is None and len(details.prompt) < 8:
             abort(400, gettext("Upload an image or describe the drill in at least eight characters."))
         try:
-            draft = drill_generator.generate(details.prompt, language_tag(), sharing.public_platform_drills, image)
+            draft = drill_generator.generate(details, language_tag(), sharing.public_platform_drills, image)
         except GenerationPaused as error:
             if error.reason == "rate_limit":
                 seconds = drill_generator.status().get("retry_after", 1)

@@ -19,10 +19,15 @@
           <textarea id="ai-drill-prompt" name="prompt" rows="4" maxlength="2500"
                     aria-describedby="ai-drill-help"
                     placeholder="{{ gettext('e.g. Half-ice U11 passing drill with one goalie and three cones') }}"></textarea>
-          <button id="ai-drill-attach-image" type="button" aria-label="{{ gettext('Attach an image') }}" title="{{ gettext('Attach an image') }}">+</button>
+          <button id="ai-drill-attach-image" type="button">
+            <span aria-hidden="true">+</span> {{ gettext("Attach a reference image") }}
+          </button>
           <input id="ai-drill-image" name="image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         </div>
         <p id="ai-drill-help">{{ gettext("Paste or attach a PNG, JPEG or WebP image up to 8 MB. You can add notes or use the image alone.") }}</p>
+        <label id="ai-drill-revision-options" hidden>
+          <input id="ai-drill-description-only" type="checkbox"> {{ gettext("Improve the description only") }}
+        </label>
       </form>
       <p id="ai-drill-status" class="ai-drill-status" role="status"></p>
       <form id="ai-drill-review" class="ai-drill-form" method="post" hidden>
@@ -57,7 +62,7 @@
       <div id="ai-drill-prompt-actions">
         <button id="ai-drill-show-preview" type="button" hidden>{{ gettext("Back to preview") }}</button>
         <button id="ai-drill-generate" class="editor-ai-button" type="submit" form="ai-drill-form">
-          <span aria-hidden="true">✦</span> {{ gettext("Generate drill") }}
+          <span aria-hidden="true">✦</span> <span id="ai-drill-generate-label">{{ gettext("Generate drill") }}</span>
         </button>
       </div>
       <div id="ai-drill-review-actions" hidden>
