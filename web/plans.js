@@ -12,6 +12,7 @@ import { choosePlanPdfFormat } from './plan-pdf-format.js'
 import { activityThumbnail } from './drawing.js'
 import { drillSearch } from './markdown.js'
 import { hasGoalie } from './goalie-filter.js'
+import { request } from './http.js'
 
 function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
   const form = document.getElementById('plan-form')
@@ -34,6 +35,8 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
   let sharedVersion = 0
   let plans = []
   let editingId = null
+  let editingRevision
+  let groupEditor = null
   let saving = false
   let selection = new Map()
 
@@ -113,7 +116,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
       thumbnail.removeAttribute('aria-label')
       thumbnail.setAttribute('aria-hidden', 'true')
       const title = document.createElement('span')
-      title.textContent = saved.platformSource ? gettext('%(title)s · Platform Drill', { title: activity.title }) : activity.title
+      title.textContent = activity.title
       open.replaceChildren(thumbnail, title)
       row.append(open)
       exercises.append(row)
@@ -173,8 +176,14 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
         }
       })
       remove.className = 'danger-outline'
+      const groupShare = document.createElement('a')
+      groupShare.className = 'button-link'
+      groupShare.textContent = gettext('Share with group')
+      const groupUrl = appUrl('groups')
+      groupUrl.searchParams.set('plan', plan.id)
+      groupShare.href = groupUrl
       actions.append(view, button(gettext('Edit Plan'), () => edit(plan)), printButton(plan),
-        button(gettext('Share'), () => openSharing(plan)), remove)
+        button(gettext('Share'), () => openSharing(plan)), groupShare, remove)
       entry.append(exercises, actions)
       list.append(entry)
     }
@@ -229,6 +238,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
     choices.replaceChildren()
     for (const [index, [key, drill]] of [...selection].entries()) {
       const row = document.createElement('li')
+      row.className = 'selected-drill'
       row.draggable = !saving
       row.addEventListener('dragstart', event => {
         reorderingKey = key
@@ -270,10 +280,13 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
       })
 
       const label = document.createElement('span')
-      label.textContent = drill.platformSource ? gettext('%(title)s · Platform Drill', { title: drill.title })
-        : drill.sharedSource && !currentActivity(drill) ? gettext('%(title)s · Shared by %(owner)s', { title: drill.title, owner: drill.sharedSource.owner }) : drill.title
+      label.className = 'selected-drill-title'
+      label.textContent = drill.sharedSource && !currentActivity(drill)
+        ? gettext('%(title)s · Shared by %(owner)s', { title: drill.title, owner: drill.sharedSource.owner }) : drill.title
       const controls = document.createElement('div')
-      controls.className = 'actions'
+      controls.className = 'selected-drill-controls'
+      const ordering = document.createElement('div')
+      ordering.className = 'actions selected-drill-order'
       const duration = document.createElement('label')
       duration.className = 'plan-drill-duration'
       const minutes = document.createElement('input')
@@ -289,7 +302,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
         const value = minutes.valueAsNumber
         selection.set(key, { ...selection.get(key), duration_minutes: Number.isSafeInteger(value) ? value : undefined })
       })
-      duration.append(minutes, gettext('min'))
+      duration.append(gettext('Duration'), minutes, gettext('min'))
       const up = button('↑', () => reorderDrill(key, index - 1))
       up.disabled = saving || index === 0
       up.setAttribute('aria-label', gettext('Move %(title)s up', { title: drill.title }))
@@ -301,11 +314,12 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
         selection.delete(key)
         renderBuilder()
       })
-      controls.append(duration, up, down, remove)
-      const content = document.createElement('div')
-      content.className = 'selected-drill'
-      content.append(label, controls)
-      row.append(content)
+      remove.classList.add('danger-outline')
+      remove.disabled = saving
+      ordering.append(up, down, remove)
+      controls.append(duration, ordering)
+      label.title = label.textContent
+      row.append(activityThumbnail(currentActivity(drill) ?? drill), label, controls)
       choices.append(row)
     }
 
@@ -369,14 +383,17 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
     addDrill(key)
   })
 
-  function edit(plan) {
+  function edit(plan, group = null) {
     if (saving) return
     editingId = plan?.id ?? null
+    editingRevision = plan?.revision
+    groupEditor = group
+    document.getElementById('group-edit-title').hidden = !groupEditor
     name.value = plan?.name ?? ''
     catalogSearch.value = ''
     name.setCustomValidity('')
     selection = new Map((plan?.activities ?? []).map(entry => {
-      const current = currentActivity(entry)
+      const current = !group || group.owner === accountId ? currentActivity(entry) : null
       const key = entry.platformSource ? platformKey(entry.platformSource)
         : !current && entry.sharedSource ? sharedKey(entry.sharedSource) : entry.id
       return [key, current ?? entry]
@@ -408,10 +425,16 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
       name: trimmed,
       activities: [...selection.values()],
     }
+    if (editingRevision != null) plan.revision = editingRevision
     saving = true
     const controls = form.querySelectorAll('input, button')
     for (const control of controls) control.disabled = true
     try {
+      if (groupEditor) {
+        await request(groupEditor.path, 'PUT', { revision: editingRevision, plan })
+        location.replace(groupEditor.back)
+        return
+      }
       const saved = await saveRecord('plans', plan)
       plans = [saved, ...plans.filter(item => item.id !== plan.id)]
       newPlanId = null
@@ -431,7 +454,10 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
     newPlanId = null
     edit()
   })
-  document.getElementById('cancel-plan').addEventListener('click', () => showList())
+  document.getElementById('cancel-plan').addEventListener('click', () => {
+    if (groupEditor) location.replace(groupEditor.back)
+    else showList()
+  })
 
   async function refreshShared() {
     const version = ++sharedVersion
@@ -504,12 +530,29 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
     else renderBuilder()
   }
 
-  return { refresh, refreshShared }
+  async function openGroupEditor() {
+    const query = new URLSearchParams(location.search)
+    const group = query.get('group')
+    const owner = query.get('owner')
+    const plan = query.get('plan')
+    if (![group, owner, plan].every(value => typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value))) return
+    const path = 'groups/' + group + '/plans/' + owner + '/' + plan
+    const back = appUrl('groups')
+    back.searchParams.set('group', group)
+    try {
+      edit(await request(path), { path, back, owner })
+    } catch (error) {
+      showActionMessage(error.message)
+    }
+  }
+
+  return { refresh, refreshShared, openGroupEditor }
 }
 
 let activities = []
 let platforms = []
-const { refresh, refreshShared } = setupPlans({ getActivities: () => activities, getPlatforms: () => platforms, refreshLibrary })
+const { refresh, refreshShared, openGroupEditor } =
+  setupPlans({ getActivities: () => activities, getPlatforms: () => platforms, refreshLibrary })
 
 async function refreshLibrary() {
   try {
@@ -526,3 +569,4 @@ async function refreshLibrary() {
 
 await prepareLibrary()
 await Promise.allSettled([refreshLibrary(), refreshShared()])
+await openGroupEditor()

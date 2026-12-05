@@ -227,6 +227,36 @@ class PlanShare(Base):
     recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
 
 
+class PracticeGroup(Base):
+    __tablename__ = "practice_groups"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class GroupInvitation(Base):
+    __tablename__ = "group_invitations"
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class GroupPlanShare(Base):
+    __tablename__ = "group_plan_shares"
+
+    group_id: Mapped[str] = mapped_column(ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    plan_id: Mapped[str] = mapped_column(primary_key=True)
+
+
 class PlanShareLink(Base):
     __tablename__ = "plan_share_links"
 

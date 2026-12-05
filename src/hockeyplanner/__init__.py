@@ -14,6 +14,7 @@ from .database import configured_database, open_database
 from .drill_generation import DrillGenerator
 from .email_confirmation import EmailConfirmations, smtp_confirmation
 from .email_tasks import EmailTasks
+from .groups import Groups
 from .library import Library
 from .i18n import LANGUAGES, PlannerDomain, browser_catalog, language_tag, request_language
 from .pages import create_pages
@@ -66,15 +67,16 @@ def create_app(
     confirmations = EmailConfirmations(sessions, send_confirmation, email_tasks)
     confirmations.cleanup()
     library, accounts, sharing = Library(sessions), Accounts(sessions), Sharing(sessions)
+    groups = Groups(sessions, library)
     babel = Babel(app, locale_selector=lambda: request_language(accounts.session_locale(session_token())).replace("-", "_"))
     babel.domain_instance = PlannerDomain()
     app.register_blueprint(create_api(
         library, accounts, sharing, confirmations,
         PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies, WorkerHealth(sessions), Promotions(sessions),
-        system_health, DrillGenerator(sessions),
+        system_health, DrillGenerator(sessions), groups,
     ))
 
-    app.register_blueprint(create_pages(accounts, library, sharing, public_root))
+    app.register_blueprint(create_pages(accounts, library, sharing, groups, public_root))
 
     @app.errorhandler(HTTPException)
     def http_error(error):

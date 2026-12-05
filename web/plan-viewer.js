@@ -1,6 +1,7 @@
 import { gettext, locale } from './i18n.js'
-import { drawItem, drawRink, drawMovementSample, movementLegend, rinkHeight, rinkWidth } from './drawing.js'
+import { drawItems, drawRink, drawMovementSample, movementLegend, rinkHeight, rinkWidth } from './drawing.js'
 import { renderMarkdown } from './markdown.js'
+import { setupDrillMotion } from './drill-motion.js'
 
 const viewer = document.getElementById('plan-viewer')
 const presentation = document.getElementById('plan-presentation')
@@ -14,6 +15,7 @@ const canEnterFullscreen = Boolean(document.fullscreenEnabled && presentation.re
 let displayedActivities = []
 let activityIndex = 0
 let presentationWasFullscreen = false
+let motion = null
 
 export function currentPresentedDrill() {
   return displayedActivities[activityIndex]
@@ -29,6 +31,8 @@ document.addEventListener('fullscreenchange', () => {
 })
 viewer.addEventListener('close', () => {
   if (viewer.open) return
+  motion?.stop()
+  motion = null
   if (document.fullscreenElement === presentation) document.exitFullscreen().catch(() => {})
   viewerActivities.replaceChildren()
   displayedActivities = []
@@ -60,6 +64,7 @@ function renderMovementLegend(entries) {
 function showActivity(index) {
   const activity = displayedActivities[index]
   if (!activity) return
+  motion?.stop()
   activityIndex = index
   const section = document.createElement('article')
   section.className = 'plan-viewer-activity'
@@ -88,8 +93,10 @@ function showActivity(index) {
   diagram.setAttribute('aria-label', gettext('Rink diagram for %(title)s', { title: activity.title }))
   const context = diagram.getContext('2d')
   drawRink(context)
-  for (const item of activity.items) drawItem(context, item)
+  drawItems(context, activity.items)
   rinkColumn.append(diagram)
+  motion = setupDrillMotion(diagram, activity.items)
+  if (motion) rinkColumn.append(motion.controls)
   const entries = movementLegend(activity.items)
   if (entries.length) rinkColumn.append(renderMovementLegend(entries))
   body.append(rinkColumn)
@@ -122,7 +129,7 @@ function showActivity(index) {
 previous.addEventListener('click', () => showActivity(activityIndex - 1))
 next.addEventListener('click', () => showActivity(activityIndex + 1))
 presentation.addEventListener('keydown', event => {
-  if (event.target.closest('#plan-pdf-format')) return
+  if (event.target.closest('#plan-pdf-format, input[type="range"]')) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()
   showActivity(activityIndex + (event.key === 'ArrowRight' ? 1 : -1))

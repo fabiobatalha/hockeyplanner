@@ -1,0 +1,17 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<p id="integrations-health-message" class="status" role="status">{{ gettext("Loading system health…") }}</p>
+<div id="integrations-health-grid" class="system-health-grid" hidden>
+  <section class="system-health-card" aria-labelledby="ai-health-title">
+    <header>
+      <h2 id="ai-health-title">{{ gettext("AI drill generation") }}</h2>
+      <span id="ai-health-status" class="worker-health-badge"></span>
+    </header>
+    <p id="ai-health-detail" role="status"></p>
+    {% if user.lifetime_access %}
+    <button id="ai-health-resume" type="button" hidden>{{ gettext("Resume generation") }}</button>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

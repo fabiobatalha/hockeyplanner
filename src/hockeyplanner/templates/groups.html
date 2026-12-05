@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section id="groups-page" data-account-id="{{ user.public_id }}" aria-labelledby="groups-title">
+  <div class="page-heading">
+    <h1 id="groups-title" tabindex="-1">{{ gettext("Groups") }}</h1>
+    <button id="new-group" class="primary" type="button">{{ gettext("New group") }}</button>
+  </div>
+  <section id="group-editor" class="card" aria-labelledby="group-editor-title" hidden>
+    <h2 id="group-editor-title"></h2>
+    <form id="group-form">
+      <label for="group-name">{{ gettext("Group name") }}</label>
+      <input id="group-name" maxlength="120" required>
+      <div class="actions">
+        <button id="save-group" class="primary" type="submit"></button>
+        <button id="cancel-group" type="button">{{ gettext("Cancel") }}</button>
+      </div>
+    </form>
+  </section>
+  <div id="groups-workspace" class="groups-layout">
+    <section class="card groups-sidebar" aria-labelledby="my-groups-title">
+      <h2 id="my-groups-title">{{ gettext("My groups") }}</h2>
+      <nav id="group-list" aria-labelledby="my-groups-title"></nav>
+    </section>
+    <div class="group-content">
+      <section id="group-invitations-panel" class="group-section group-invitations" aria-labelledby="group-invitations-title" hidden>
+        <h2 id="group-invitations-title">{{ gettext("Group invitations") }}</h2>
+        <ul id="group-invitations"></ul>
+      </section>
+      <p id="group-status" role="status"></p>
+      <section id="group-detail" aria-labelledby="group-title" hidden>
+        <header class="group-detail-header">
+          <h2 id="group-title"></h2>
+          <div class="actions">
+            <button id="edit-group" type="button" hidden>{{ gettext("Edit group") }}</button>
+            <button id="leave-group" class="danger-outline" type="button" hidden>{{ gettext("Leave group") }}</button>
+            <button id="delete-group" class="danger-outline" type="button" hidden>{{ gettext("Delete group") }}</button>
+          </div>
+        </header>
+        <section class="card group-section" aria-labelledby="group-plans-title">
+          <header class="card-heading">
+            <h3 id="group-plans-title">{{ gettext("Shared practice plans") }}</h3>
+            <button id="open-share-group-plan" type="button" aria-controls="share-group-plan" aria-expanded="false" hidden>{{ gettext("Share with group") }}</button>
+          </header>
+          <p>{{ gettext("All group members can edit these plans. Changes are visible to everyone in the group.") }}</p>
+          <form id="share-group-plan" hidden>
+            <label for="group-plan-choice">{{ gettext("Share one of your plans") }}</label>
+            <select id="group-plan-choice" required></select>
+            <button type="submit">{{ gettext("Share with group") }}</button>
+          </form>
+          <ul id="group-plans"></ul>
+        </section>
+        <section class="card group-section" aria-labelledby="group-members-title">
+          <header class="card-heading">
+            <h3 id="group-members-title">{{ gettext("Members") }}</h3>
+            <button id="open-add-group-member" type="button" aria-controls="add-group-member" aria-expanded="false" hidden>{{ gettext("Invite member") }}</button>
+          </header>
+          <form id="add-group-member" hidden>
+            <label for="group-member-name">{{ gettext("Username") }}</label>
+            <input id="group-member-name" maxlength="32" required autocomplete="off">
+            <button class="primary" type="submit">{{ gettext("Send invitation") }}</button>
+          </form>
+          <ul id="group-members"></ul>
+          <div id="group-pending-panel" hidden>
+            <h4>{{ gettext("Pending invitations") }}</h4>
+            <ul id="group-pending"></ul>
+          </div>
+        </section>
+      </section>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block dialogs %}
+{% include "plan_viewer.html" %}
+{% include "plan_sharing.html" %}
+{% include "plan_pdf_format.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('web_asset', filename='groups.js') }}"></script>
+{% endblock %}

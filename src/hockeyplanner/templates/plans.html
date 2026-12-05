@@ -24,7 +24,7 @@
           <label for="plan-name">{{ gettext("Plan name") }}</label>
           <input id="plan-name" maxlength="120" required placeholder="{{ gettext('e.g. Tuesday practice') }}">
           <fieldset>
-            <legend>{{ gettext("Drills in this plan") }}</legend>
+            <legend><span id="group-edit-title" hidden>{{ gettext("Group plan") }} · </span>{{ gettext("Drills in this plan") }}</legend>
             <div id="plan-drop-zone">
               <p>{{ gettext("Drop drills here to add them. Drag within the list to reorder.") }}</p>
               <ol id="plan-activities" role="list"></ol>

@@ -16,14 +16,15 @@ from .drill_generation import MAX_IMAGE_BYTES, DrillGenerationError, DrillGenera
 from .email_confirmation import ConfirmationError, EmailConfirmations
 from .email_tasks import EmailDeliveryError
 from .i18n import language_tag
-from .library import MODELS, CapacityExceeded, Library, PlatformDrillNotFound, valid_id
+from .groups import Groups
+from .library import MODELS, CapacityExceeded, Library, PlanChanged, PlatformDrillNotFound, StationOverlap, valid_id
 from .models import PASSWORD_REQUIREMENTS, AccountDeletion, AccountUpdate, ConfirmEmail, EmailUpdate, ForgotPassword, LibraryImport, Login, PasswordChange, Registration, ResetPassword, PlanCopyRequest, PlanLinkClaim, PlanLinkPreview, PlanShareRequest, TierSelection
 from .password_reset import InvalidPasswordReset, PasswordResets
 from .models import FreePlanLimitUpdate, SubscriptionExpiration
 from .sharing import ShareNotFound, Sharing
 from .system_health import SystemHealth
 from .worker_health import WorkerHealth
-from .models import DrillGenerationRequest, PromotionCreate, PromotionPreview, PromotionSettings
+from .models import DrillGenerationRequest, GroupName, GroupPlanEdit, PromotionCreate, PromotionPreview, PromotionSettings
 from .promotions import Promotions, PromotionUnavailable
 
 
@@ -51,7 +52,7 @@ def session_token() -> str | None:
 
 def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations,
                resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth, promotions: Promotions,
-               system_health: SystemHealth, drill_generator: DrillGenerator) -> Blueprint:
+               system_health: SystemHealth, drill_generator: DrillGenerator, groups: Groups) -> Blueprint:
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
 
@@ -119,6 +120,67 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     @api.errorhandler(ShareNotFound)
     def share_not_found(error):
         return jsonify(error=str(error)), 404
+
+    @api.errorhandler(PlanChanged)
+    def plan_changed(error):
+        return jsonify(error=str(error)), 409
+
+    @api.errorhandler(StationOverlap)
+    def station_overlap(error):
+        return jsonify(error=str(error)), 400
+
+    @api.route("/groups", methods=["GET", "POST"])
+    def practice_groups():
+        if request.method == "GET":
+            return jsonify(groups=groups.list(g.user.id), invitations=groups.invitations(g.user.id))
+        details = GroupName.model_validate(request.get_json())
+        return jsonify(id=groups.create(g.user.id, details.name)), 201
+
+    @api.route("/groups/<uuid:group_id>", methods=["GET", "PUT", "DELETE"])
+    def practice_group(group_id):
+        group_id = str(group_id)
+        if request.method == "GET":
+            return jsonify(groups.read(g.user.id, group_id))
+        if request.method == "PUT":
+            details = GroupName.model_validate(request.get_json())
+            groups.rename(g.user.id, group_id, details.name)
+        else:
+            groups.delete(g.user.id, group_id)
+        return "", 204
+
+    @api.post("/groups/<uuid:group_id>/members")
+    def add_group_member(group_id):
+        details = PlanShareRequest.model_validate(request.get_json())
+        groups.invite(g.user.id, str(group_id), details.username)
+        return "", 204
+
+    @api.route("/groups/<uuid:group_id>/invitation", methods=["POST", "DELETE"])
+    def answer_group_invitation(group_id):
+        groups.answer_invitation(g.user.id, str(group_id), accept=request.method == "POST")
+        return "", 204
+
+    @api.delete("/groups/<uuid:group_id>/members/<uuid:member_id>")
+    def remove_group_member(group_id, member_id):
+        groups.remove_member(g.user.id, str(group_id), accounts.internal_id(member_id))
+        return "", 204
+
+    @api.put("/groups/<uuid:group_id>/plans/<uuid:plan_id>")
+    def share_group_plan(group_id, plan_id):
+        groups.share(g.user.id, str(group_id), str(plan_id))
+        return "", 204
+
+    @api.route("/groups/<uuid:group_id>/plans/<uuid:owner_id>/<uuid:plan_id>", methods=["GET", "PUT", "DELETE"])
+    def group_plan(group_id, owner_id, plan_id):
+        owner = accounts.internal_id(owner_id)
+        if request.method == "GET":
+            return jsonify(groups.plan(g.user.id, str(group_id), owner, str(plan_id)))
+        if request.method == "DELETE":
+            groups.unshare(g.user.id, str(group_id), owner, str(plan_id))
+            return "", 204
+        details = GroupPlanEdit.model_validate(request.get_json())
+        body = groups.update_plan(g.user.id, str(group_id), owner, str(plan_id),
+                                  details.plan.model_copy(update={"revision": details.revision}))
+        return Response(body, mimetype="application/json")
 
     @api.errorhandler(PlatformDrillNotFound)
     def platform_drill_not_found(_error):
@@ -279,9 +341,8 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     @api.get("/admin/system/health")
     def platform_system_health():
         health = system_health.read()
-        if g.user.lifetime_access:
-            health["drill_generation"] = (drill_generator.status() if health["database"]["status"] == "healthy"
-                                          else {"state": "unknown"})
+        health["drill_generation"] = (drill_generator.status() if health["database"]["status"] == "healthy"
+                                      else {"state": "unknown"})
         return jsonify(health)
 
     @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])

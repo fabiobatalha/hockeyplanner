@@ -31,6 +31,17 @@ an ordered path of waypoints including the exact start and end, with no bend coo
 Use distinct points and keep starts, bends, and endpoints inside the chosen rink.
 Use a shot marker at the shooting position if the drill includes shooting.
 Use null for fields that do not apply. Use both level limits or neither.
+Use station only for practice areas. A station uses x and y for its top-left corner, positive width and
+height, and an integer hue from 0 to 359. Keep rectangles on the rink, use distinct hues, and never
+overlap stations. Stations may share a border.
+
+When the diagram contains practice stations, describe each station separately unless the coach requests
+a different structure. Use a bold Markdown label on its own line for each station (**Station A**,
+**Station B**, **Station C**, etc.). Match the letter to the station's order among station items in the
+diagram, regardless of its position on the ice. After Z, continue with AA, AB, and so on.
+Under each station label, include the default bold sections for that station: Objective, Execution,
+optional Variations, and Key points, in the requested language. Use the markers and paths in that
+station to describe what happens there. Include movements between stations where relevant.
 
 [Image reference]
 When a reference image is attached, use it as the source for a new drill or as visual context for a revision.
@@ -48,3 +59,5 @@ with no written request, use it as the new reference.
 
 [Description-only revision]
 Revise only the Markdown description so it remains consistent with the current diagram.
+Use the existing station items and their order for station labels. Apply the default station-by-station
+format unless the coach requests a different structure.

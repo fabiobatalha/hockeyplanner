@@ -1,7 +1,7 @@
 import { gettext } from './i18n.js'
 import { publicUrl } from './urls.js'
 import { markdownText } from './markdown.js'
-import { width, rinkHeight, rinkWidth, drawRink, drawItem, drawMovementSample, movementLegend } from './drawing.js'
+import { width, rinkHeight, rinkWidth, drawRink, drawItems, drawMovementSample, movementLegend } from './drawing.js'
 import { drawQr, makeQr } from './qr.js'
 
 const portraitLetter = { width: 612, height: 792 }
@@ -139,7 +139,7 @@ function drawDrillRink(ctx, activity, center, top, scale) {
   ctx.rect(0, 0, visibleWidth, rinkHeight(activity.layout))
   ctx.clip()
   drawRink(ctx, false)
-  activity.items.forEach(item => drawItem(ctx, item))
+  drawItems(ctx, activity.items)
   ctx.restore()
 }
 

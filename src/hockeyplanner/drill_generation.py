@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete
 
 from .database import DrillGenerationPause, conflict_insert
-from .models import DrillDraft, DrillGenerationRequest, DrillLevel, Marker, Movement
+from .models import DrillDraft, DrillGenerationRequest, DrillLevel, Marker, Movement, Station, overlapping_stations
 
 
 logger = logging.getLogger(__name__)
@@ -129,13 +129,14 @@ def _schema():
     levels = {"type": ["integer", "null"], "enum": [*get_args(DrillLevel), None]}
     point = _object({"x": number, "y": number})
     item = _object({
-        "type": {"type": "string", "enum": [*MARKER_TYPES, *MOVEMENT_TYPES]},
+        "type": {"type": "string", "enum": [*MARKER_TYPES, *MOVEMENT_TYPES, "station"]},
         "x": number, "y": number,
         "team": {"type": ["string", "null"], "enum": ["A", "B", None]},
         "number": {"type": ["integer", "null"]}, "rotation": nullable_number,
         "endX": nullable_number, "endY": nullable_number,
         "bendX": nullable_number, "bendY": nullable_number,
         "path": {"type": ["array", "null"], "items": point, "maxItems": MAX_PATH_POINTS},
+        "width": nullable_number, "height": nullable_number, "hue": {"type": ["integer", "null"]},
     })
     return _object({
         "title": {"type": "string"}, "description": {"type": "string"},
@@ -203,9 +204,13 @@ def _validated_draft(payload):
         raise ValueError("Invalid title or description length.")
     if not 1 <= len(drill.items) <= MAX_ITEMS:
         raise ValueError("Invalid item count.")
+    if overlapping_stations(drill.items):
+        raise ValueError("Practice stations overlap.")
     width, height = RINK_SIZES[drill.layout]
     for item in drill.items:
         points = [(item.x, item.y)]
+        if isinstance(item, Station):
+            points.append((item.x + item.width, item.y + item.height))
         if isinstance(item, Movement):
             end = (item.endX, item.endY)
             points.append(end)

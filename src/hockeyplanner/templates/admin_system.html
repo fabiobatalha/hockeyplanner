@@ -2,7 +2,7 @@
 
 {% block admin_content %}
 <p id="system-health-message" class="status" role="status">{{ gettext("Loading system health…") }}</p>
-<div class="system-health-grid" hidden>
+<div id="system-health-grid" class="system-health-grid" hidden>
   <section class="system-health-card" aria-labelledby="database-title">
     <header>
       <h2 id="database-title">{{ gettext("Database") }}</h2>
@@ -23,15 +23,5 @@
       <div><dt>{{ gettext("Failures in the last 24 hours") }}</dt><dd id="email-failure-count"></dd></div>
     </dl>
   </section>
-  {% if user.lifetime_access %}
-  <section class="system-health-card" aria-labelledby="ai-health-title">
-    <header>
-      <h2 id="ai-health-title">{{ gettext("AI drill generation") }}</h2>
-      <span id="ai-health-status" class="worker-health-badge"></span>
-    </header>
-    <p id="ai-health-detail" role="status"></p>
-    <button id="ai-health-resume" type="button" hidden>{{ gettext("Resume generation") }}</button>
-  </section>
-  {% endif %}
 </div>
 {% endblock %}

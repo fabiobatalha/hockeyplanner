@@ -32,6 +32,25 @@ export function movementEnds(item) {
   return [{ x: item.x, y: item.y }, { x: item.endX, y: item.endY }]
 }
 
+export function stationCorners(item) {
+  const right = item.x + item.width
+  const bottom = item.y + item.height
+  return [item, { x: right, y: item.y }, { x: item.x, y: bottom }, { x: right, y: bottom }]
+}
+
+export function stationBetween(a, b, hue) {
+  return {
+    type: 'station', hue, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
+    width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y),
+  }
+}
+
+export function stationsOverlap(a, b) {
+  const tolerance = 1e-7
+  return Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > tolerance
+    && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > tolerance
+}
+
 const curveSamples = 12
 
 function distanceToSegment(point, start, end) {

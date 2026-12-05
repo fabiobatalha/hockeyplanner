@@ -269,6 +269,7 @@ function pointAt(item, t) {
 }
 
 export function itemPoints(item) {
+  if (item.type === 'station') return [item, { x: item.x + item.width, y: item.y + item.height }]
   if (item.path) return item.path
   if (item.bendX !== undefined) {
     const points = [pointAt(item, 0), pointAt(item, 1)]
@@ -303,11 +304,15 @@ function traceMovement(ctx, item, puckPositions) {
   else ctx.quadraticCurveTo(item.bendX, item.bendY, item.endX, item.endY)
 }
 
-function tracePatternedMovement(ctx, item, separated, puckPositions) {
-  const points = item.path ?? Array.from(
+export function movementPath(item) {
+  return item.path ?? Array.from(
     { length: item.bendX === undefined ? 2 : 33 },
     (_, index) => pointAt(item, index / (item.bendX === undefined ? 1 : 32)),
   )
+}
+
+function tracePatternedMovement(ctx, item, separated, puckPositions) {
+  const points = movementPath(item)
   const segments = []
   let totalLength = 0
   for (let index = 1; index < points.length; index++) {
@@ -374,9 +379,7 @@ function tracePatternedMovement(ctx, item, separated, puckPositions) {
 }
 
 function tracePuckDirection(ctx, item) {
-  const points = item.path ?? (item.bendX === undefined
-    ? [item, { x: item.endX, y: item.endY }]
-    : Array.from({ length: 33 }, (_, index) => pointAt(item, index / 32)))
+  const points = movementPath(item)
   ctx.beginPath()
   for (const offset of [-2.5, 2.5]) {
     points.forEach((point, index) => {
@@ -439,8 +442,56 @@ function drawMovement(ctx, item) {
   }
 }
 
-export function drawItem(ctx, item, selected = false) {
+function stationLetter(index) {
+  let letter = ''
+  for (let number = index + 1; number > 0; number = Math.floor((number - 1) / 26)) {
+    letter = String.fromCharCode(65 + (number - 1) % 26) + letter
+  }
+  return letter
+}
+
+function stationLabelPosition(item, textWidth) {
+  const labelHeight = 16
+  const margin = 6
+  const cornerCenter = 93
+  const radius = cornerCenter - margin
+  const top = Math.max(margin, Math.min(height - margin - labelHeight, item.y + 3))
+  function iceInset(y) {
+    const offset = Math.max(0, cornerCenter - y, y + labelHeight - (height - cornerCenter))
+    return cornerCenter - Math.sqrt(Math.max(0, radius ** 2 - offset ** 2))
+  }
+  const bottom = Math.min(height - margin - labelHeight, item.y + item.height - labelHeight - 3)
+  for (let y = top; y <= bottom; y++) {
+    const inset = iceInset(y)
+    const x = Math.max(item.x + 5, inset)
+    if (x + textWidth <= Math.min(item.x + item.width - 5, width - inset)) return { x, y }
+  }
+  // A station can be too small or too deeply clipped to hold the entire label.
+  const inset = iceInset(top)
+  return { x: Math.max(inset, Math.min(width - inset - textWidth, item.x + 5)), y: top }
+}
+
+export function drawItem(ctx, item, selected = false, stationIndex = 0) {
   ctx.save()
+  if (item.type === 'station') {
+    ctx.beginPath()
+    ctx.roundRect(3, 3, width - 6, height - 6, 90)
+    ctx.clip()
+    ctx.fillStyle = `hsl(${item.hue} 80% 50% / .17)`
+    ctx.strokeStyle = `hsl(${item.hue} 68% 36% / ${selected ? 1 : .65})`
+    ctx.lineWidth = selected ? 3 : 1.5
+    ctx.fillRect(item.x, item.y, item.width, item.height)
+    ctx.strokeRect(item.x, item.y, item.width, item.height)
+    ctx.font = '700 14px system-ui, sans-serif'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = '#173958'
+    const label = gettext('Station %(letter)s', { letter: stationLetter(stationIndex) })
+    const { x, y } = stationLabelPosition(item, ctx.measureText(label).width)
+    ctx.fillText(label, x, y)
+    ctx.restore()
+    return
+  }
   if (selected) {
     ctx.strokeStyle = '#4582ed'
     ctx.setLineDash([4, 4])
@@ -463,6 +514,12 @@ export function drawItem(ctx, item, selected = false) {
 }
 
 export function hitsItem(ctx, item, point, tolerance) {
+  if (item.type === 'station') {
+    const x = point.x - item.x
+    const y = point.y - item.y
+    return x >= -tolerance && x <= item.width + tolerance && y >= -tolerance && y <= item.height + tolerance
+      && Math.min(Math.abs(x), Math.abs(y), Math.abs(x - item.width), Math.abs(y - item.height)) <= tolerance
+  }
   if (markers[item.type]) return Math.hypot(item.x - point.x, item.y - point.y) <= 16 + tolerance / 2
   if (movesBackward(item) && Math.hypot(item.x - point.x, item.y - point.y) <= tolerance) return true
   ctx.save()
@@ -472,6 +529,17 @@ export function hitsItem(ctx, item, point, tolerance) {
   const hit = ctx.isPointInStroke(point.x, point.y)
   ctx.restore()
   return hit
+}
+
+export function drawItems(ctx, items, selected, stationPreview) {
+  let stationIndex = 0
+  items.forEach((item, index) => {
+    if (item.type === 'station') drawItem(ctx, item, selected?.has(index), stationIndex++)
+  })
+  if (stationPreview) drawItem(ctx, stationPreview, false, stationIndex)
+  items.forEach((item, index) => {
+    if (item.type !== 'station') drawItem(ctx, item, selected?.has(index))
+  })
 }
 
 export function activityThumbnail(entry, previewWidth = 360, previewHeight = 180) {
@@ -491,6 +559,6 @@ export function activityThumbnail(entry, previewWidth = 360, previewHeight = 180
   thumbnailContext.rect(0, 0, visibleWidth, visibleHeight)
   thumbnailContext.clip()
   drawRink(thumbnailContext, false)
-  for (const item of entry.items) drawItem(thumbnailContext, item)
+  drawItems(thumbnailContext, entry.items)
   return thumbnail
 }

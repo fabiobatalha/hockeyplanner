@@ -4,7 +4,7 @@
       <form method="dialog"><button type="submit">{{ gettext("Close") }}</button></form>
     </header>
     <div class="share-plan-body">
-      <p>{{ gettext("Recipients can view this plan and copy it with all its drills into their account.") }}</p>
+      <p id="share-plan-recipients-help">{{ gettext("Recipients can view this plan and copy it with all its drills into their account.") }}</p>
       <form id="share-plan-form">
         <label for="share-username">{{ gettext("Recipient username") }}</label>
         <div class="actions">
@@ -17,6 +17,7 @@
         <h3 id="plan-link-title">{{ gettext("Share by link") }}</h3>
         <p>{{ gettext("Anyone with the link can preview and print this plan. Signing in is required to accept it. Disabling the link stops new access.") }}</p>
         <button id="create-plan-link" type="button">{{ gettext("Create share link") }}</button>
+        <p id="share-plan-link-unavailable" hidden>{{ gettext("The plan owner can enable a public share link.") }}</p>
         <div id="plan-link-controls" hidden>
           <label for="plan-link-url">{{ gettext("Share link") }}</label>
           <input id="plan-link-url" type="url" readonly>

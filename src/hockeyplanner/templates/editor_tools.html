@@ -16,6 +16,7 @@
 <section id="marker-panel" aria-labelledby="marker-panel-title">
 <h3 id="marker-panel-title">{{ gettext("Markers") }}</h3>
 <div id="marker-tools" class="tool-list markers">
+  {{ tool('station', gettext('Practice stations'), '▧') }}
   <div class="player-tool">
     {{ tool('player', gettext('Player'), 'P', true) }}
     <div id="player-options" role="group" aria-label="{{ gettext('Player team') }}" hidden>

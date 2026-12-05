@@ -1319,6 +1319,7 @@ msgid "People with access"
 msgstr ""
 
 #: src/hockeyplanner/templates/plan_sharing.html:17
+#: web/groups.js:1
 msgid "Share by link"
 msgstr ""
 
@@ -2792,4 +2793,216 @@ msgstr ""
 
 #: web/editor.js:1
 msgid "Select the square control point you want to remove."
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Drill animation"
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Play animation"
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Pause animation"
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Replay animation"
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Playback speed"
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Decrease playback speed"
+msgstr ""
+
+#: web/drill-motion.js:1
+msgid "Increase playback speed"
+msgstr ""
+
+#: web/drill-motion.js:120
+msgid "Animation position"
+msgstr ""
+
+#: web/plans.js:295
+msgid "Duration"
+msgstr ""
+
+#: src/hockeyplanner/templates/base.html:1
+msgid "Groups"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "My groups"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Group name"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+#: web/groups.js:1
+msgid "Create group"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Leave group"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Delete group"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Shared practice plans"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "All group members can edit these plans. Changes are visible to everyone in the group."
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Share one of your plans"
+msgstr ""
+
+#: web/plans.js:1
+msgid "Share with group"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Members"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Add member"
+msgstr ""
+
+#: src/hockeyplanner/templates/plans.html:1
+msgid "Group plan"
+msgstr ""
+
+#: src/hockeyplanner/groups.py:1
+msgid "Group not found."
+msgstr ""
+
+#: src/hockeyplanner/library.py:1
+msgid "This plan changed while you were editing. Reopen it and try again."
+msgstr ""
+
+#: web/groups.js:1
+#, python-format
+msgid "%(username)s · Group owner"
+msgstr ""
+
+#: web/groups.js:1
+#, python-format
+msgid "Remove %(username)s from this group?"
+msgstr ""
+
+#: web/groups.js:1
+msgid "No plans have been shared with this group."
+msgstr ""
+
+#: web/groups.js:1
+msgid "Remove from group"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Remove this plan from the group? The owner will keep it."
+msgstr ""
+
+#: web/groups.js:1
+msgid "Create a group to share and edit practice plans together."
+msgstr ""
+
+#: web/groups.js:1
+msgid "Leave this group? You will lose access to its plans."
+msgstr ""
+
+#: web/groups.js:1
+msgid "Delete this group? Its shared plans will remain in their owners’ accounts."
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Group invitations"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Invite member"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Pending invitations"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Cancel invitation"
+msgstr ""
+
+#: web/groups.js:1
+#, python-format
+msgid "%(group)s · Invited by %(username)s"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Accept invitation"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Decline invitation"
+msgstr ""
+
+#: src/hockeyplanner/groups.py:1
+msgid "Invitation not found."
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1 web/groups.js:1
+msgid "New group"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1 web/groups.js:1
+msgid "Edit group"
+msgstr ""
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Send invitation"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Group owner"
+msgstr ""
+
+#: web/groups.js:1
+msgid "Group member"
+msgstr ""
+
+#: src/hockeyplanner/templates/plan_sharing.html:20
+msgid "The plan owner can enable a public share link."
+msgstr ""
+
+msgid "Integrations"
+msgstr ""
+
+#: src/hockeyplanner/templates/editor_tools.html:1
+msgid "Practice stations"
+msgstr ""
+
+#: web/editor.js:1
+msgid "Drag across the rink to draw a practice station."
+msgstr ""
+
+#: web/editor.js:1
+msgid "Drag a corner to resize the station, or drag its border to move it."
+msgstr ""
+
+#: web/drawing.js:1
+#, python-format
+msgid "Station %(letter)s"
+msgstr ""
+
+#: web/editor.js:1 src/hockeyplanner/library.py:1
+msgid "Practice stations cannot overlap."
 msgstr ""

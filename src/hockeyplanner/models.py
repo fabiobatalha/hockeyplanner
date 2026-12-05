@@ -218,7 +218,23 @@ class Movement(Point):
         return self
 
 
-RinkItem = Annotated[Marker | Movement, Field(discriminator="type")]
+class Station(Point):
+    type: Literal["station"]
+    width: Annotated[FiniteFloat, Field(gt=0)]
+    height: Annotated[FiniteFloat, Field(gt=0)]
+    hue: Annotated[int, Field(ge=0, lt=360)]
+
+
+def overlapping_stations(items) -> bool:
+    stations = [item for item in items if isinstance(item, Station)]
+    return any(
+        min(a.x + a.width, b.x + b.width) - max(a.x, b.x) > 1e-7
+        and min(a.y + a.height, b.y + b.height) - max(a.y, b.y) > 1e-7
+        for index, a in enumerate(stations) for b in stations[index + 1:]
+    )
+
+
+RinkItem = Annotated[Marker | Movement | Station, Field(discriminator="type")]
 DrillLevel = Literal[7, 9, 11, 13, 15, 18]
 
 
@@ -268,6 +284,16 @@ class PracticePlan(BaseModel):
     id: UUID
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     activities: Annotated[list[PlanDrill], Field(min_length=1)]
+    revision: Annotated[int, Field(strict=True, ge=1)] | None = None
+
+
+class GroupName(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class GroupPlanEdit(BaseModel):
+    revision: Annotated[int, Field(strict=True, ge=1)]
+    plan: PracticePlan
 
 
 class LibraryImport(BaseModel):

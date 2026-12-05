@@ -14,10 +14,13 @@ export function setupPlanSharing() {
   const linkUrl = document.getElementById('plan-link-url')
   const copy = document.getElementById('copy-plan-link')
   const disable = document.getElementById('disable-plan-link')
+  const unavailable = document.getElementById('share-plan-link-unavailable')
   let activePlan
 
-  function showLink(token) {
-    create.hidden = Boolean(token)
+  function showLink(token, loaded = true) {
+    create.hidden = Boolean(token) || activePlan.readOnly
+    disable.hidden = activePlan.readOnly
+    unavailable.hidden = !loaded || Boolean(token) || !activePlan.readOnly
     linkControls.hidden = !token
     linkUrl.value = token ? publicUrl('share/' + token).href : ''
   }
@@ -106,19 +109,23 @@ export function setupPlanSharing() {
 
   dialog.addEventListener('close', () => { activePlan = null })
 
-  return async function open(plan) {
-    activePlan = { id: plan.id }
+  return async function open(plan, readSharedLink) {
+    activePlan = { id: plan.id, readOnly: Boolean(readSharedLink) }
     const requested = activePlan
     heading.textContent = gettext('Share %(title)s', { title: plan.name })
+    form.hidden = list.hidden = document.getElementById('share-plan-recipients-help').hidden = requested.readOnly
     form.reset()
     form.querySelector('button').disabled = false
     list.replaceChildren()
-    showLink(null)
+    showLink(null, false)
     create.disabled = true
     disable.disabled = false
     dialog.showModal()
     try {
-      const [, link] = await Promise.all([refresh(requested), readPlanLink(plan.id)])
+      const [, link] = await Promise.all([
+        requested.readOnly ? undefined : refresh(requested),
+        requested.readOnly ? readSharedLink() : readPlanLink(plan.id),
+      ])
       if (activePlan === requested) showLink(link.token)
     } catch (error) {
       if (activePlan === requested) showActionMessage(error.message)

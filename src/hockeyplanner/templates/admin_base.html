@@ -19,6 +19,10 @@
         {{ gettext("Platform workers") }}
         <span id="worker-health-indicator" class="admin-health-indicator" role="img" aria-label="{{ gettext('Loading worker status…') }}"></span>
       </a>
+      <a class="admin-health-link" href="{{ url_for('pages.admin_integrations') }}"{% if page == "admin_integrations" %} aria-current="page"{% endif %}>
+        {{ gettext("Integrations") }}
+        <span id="integrations-health-indicator" class="admin-health-indicator" role="img" aria-label="{{ gettext('Loading system health…') }}"></span>
+      </a>
     </nav>
   </aside>
   <div class="admin-content">

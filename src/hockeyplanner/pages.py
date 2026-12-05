@@ -12,6 +12,7 @@ from .api import session_token
 from .database import subscription_today
 from .demo import sample_drill
 from .drill_generation import configured_key
+from .groups import Groups
 from .i18n import LANGUAGES, LOCALE_COOKIE
 from .library import Library
 from .models import DrillLevel
@@ -21,12 +22,12 @@ from .sharing import ShareNotFound, Sharing
 TOKEN = r"[A-Za-z0-9_-]{43}"
 UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
-    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|admin(?:/(?:users|workers|limits|promotions))?|account|membership"
+    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|groups|admin(?:/(?:users|workers|system|integrations|limits|promotions))?|account|membership"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
 
-def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_root: str) -> Blueprint:
+def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practice_groups: Groups, public_root: str) -> Blueprint:
     pages = Blueprint("pages", __name__)
     tag_manager_id = getenv("HOCKEYPLANNER_GTM_CONTAINER_ID", "").strip()
     if not re.fullmatch(r"GTM-[A-Z0-9]{4,20}", tag_manager_id):
@@ -52,6 +53,8 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
             context["drill_levels"] = get_args(DrillLevel)
         context.setdefault("free_pdf", bool(user and user.tier == "free"))
         counts = library.counts(user.id) if user and user.email and user.tier != "pending" else {}
+        if user and user.email and user.tier != "pending":
+            counts["groups"] = practice_groups.count(user.id)
         tracked = page in tracked_pages and not request.query_string and not request.view_args
         return render_template(
             f"{page}.html", page=page, title=title, user=user, counts=counts,
@@ -193,6 +196,10 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
     def plans():
         return require_user() or render("plans", gettext("Practice Plans"))
 
+    @pages.get("/groups")
+    def groups():
+        return require_user() or render("groups", gettext("Groups"))
+
     @pages.get("/account")
     def account():
         denied = require_user(email=False, selected_plan=False)
@@ -238,6 +245,10 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, public_
     @pages.get("/admin/system")
     def admin_system():
         return require_poweruser() or render("admin_system", gettext("System health"))
+
+    @pages.get("/admin/integrations")
+    def admin_integrations():
+        return require_poweruser() or render("admin_integrations", gettext("Integrations"))
 
     @pages.get("/admin/limits")
     def admin_limits():

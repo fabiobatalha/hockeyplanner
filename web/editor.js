@@ -5,10 +5,10 @@ import { drillShareLink, flagPlatformDrill, saveRecord } from './library.js'
 import { prepareLibrary } from './library-onboarding.js'
 import { appUrl } from './urls.js'
 import { newRecordId } from './record-id.js'
-import { width, height, rinkWidth, rinkHeight, markers, movements, drawRink, drawItem, hitsItem, itemPoints, playerTeamColors } from './drawing.js'
+import { width, height, rinkWidth, rinkHeight, markers, movements, drawRink, drawItem, drawItems, hitsItem, itemPoints, playerTeamColors } from './drawing.js'
 import { setupDescriptionEditor } from './description-editor.js'
 import { exportActivity } from './export.js'
-import { addCurveWaypoint, curveWithWaypoints, itemBounds, movementEnds, resizeMovement, smoothFreehandMovement, translateItem } from './editor-geometry.js'
+import { addCurveWaypoint, curveWithWaypoints, itemBounds, movementEnds, resizeMovement, smoothFreehandMovement, stationBetween, stationCorners, stationsOverlap, translateItem } from './editor-geometry.js'
 import { setupMobileEditor } from './editor-mobile.js'
 import { setupDrillGeneration } from './editor-ai.js'
 
@@ -82,6 +82,16 @@ function status(message) {
   get('status').textContent = message
 }
 
+function checkStations(items, exclude = new Set()) {
+  const stations = items.filter(item => item.type === 'station')
+  return !stations.some(station => activity.items.some((item, index) =>
+    item.type === 'station' && !exclude.has(index) && stationsOverlap(station, item)))
+}
+
+function reportStationOverlap() {
+  status(gettext('Practice stations cannot overlap.'))
+}
+
 const toolButtons = document.querySelectorAll('[data-tool]')
 const playerButton = document.querySelector('[data-tool=player]')
 const playerOptions = get('player-options')
@@ -149,6 +159,11 @@ function selectedMovement() {
   return tool === 'select' && item && movements[item.type] ? item : null
 }
 
+function selectedStation() {
+  const item = singleSelectedItem()
+  return (tool === 'select' || tool === 'station') && item?.type === 'station' ? item : null
+}
+
 function endpointRadius(pixels) {
   return pixels * rink.width / rink.getBoundingClientRect().width
 }
@@ -194,7 +209,20 @@ function render() {
   rinkLayout.value = visibleWidth === width ? 'full' : activity.layout
   rinkLayout.disabled = !!gesture
   drawRink(ctx)
-  activity.items.forEach((item, index) => drawItem(ctx, item, selected.has(index)))
+  drawItems(ctx, activity.items, selected, gesture?.kind === 'station' ? gesture.preview : undefined)
+  const station = selectedStation()
+  if (station) {
+    ctx.save()
+    ctx.fillStyle = '#fff'
+    ctx.strokeStyle = '#174fc9'
+    ctx.lineWidth = endpointRadius(2)
+    const size = endpointRadius(10)
+    for (const point of stationCorners(station)) {
+      ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size)
+      ctx.strokeRect(point.x - size / 2, point.y - size / 2, size, size)
+    }
+    ctx.restore()
+  }
   const resizable = selectedMovement()
   const editableCurve = resizable && (resizable.bendX !== undefined || Array.isArray(resizable.waypoints))
   const hasCurvePoints = Boolean(resizable?.waypoints?.length)
@@ -225,7 +253,7 @@ function render() {
     }
     ctx.restore()
   }
-  if (gesture?.preview) drawItem(ctx, gesture.preview)
+  if (gesture?.preview && gesture.kind !== 'station') drawItem(ctx, gesture.preview)
   if (gesture?.area) {
     const { left, top, right, bottom } = gesture.area
     ctx.save()
@@ -280,9 +308,11 @@ function render() {
   if (shape === 'freehand') hint = gettext('Drag across the rink to draw a freehand path.')
   if (markers[tool]) hint = gettext('Click the rink to place the marker.')
   if (tool === 'order') hint = gettext('Choose a number from 1 to 9, then click the rink to mark the step.')
+  if (tool === 'station') hint = gettext('Drag across the rink to draw a practice station.')
   if (tool === 'select') hint = gettext('Click to select, Shift-click to add or remove items, or drag from an empty spot to select an area.')
   if (selected.size > 1) hint = gettext('%(count)d items selected. Drag any selected item to move the group.', { count: selected.size })
   if (resizable) hint = gettext('Drag a circular handle to change the movement length, or drag the line to move it.')
+  if (station) hint = gettext('Drag a corner to resize the station, or drag its border to move it.')
   if (resizable?.waypoints?.length) hint = gettext('Drag the square points to reshape the curve, or add a control point.')
   if (curvePointMode === 'add') hint = gettext('Choose where to place the new control point.')
   if (curvePointMode === 'remove') hint = gettext('Select the square control point you want to remove.')
@@ -426,7 +456,11 @@ rink.addEventListener('pointerdown', event => {
     const handleSize = event.pointerType === 'touch' ? 21 : 13
     const curvePoint = resizable && !event.shiftKey ? hitCurvePoint(resizable, start, handleSize) : -1
     const endpoint = resizable && !event.shiftKey ? hitEndpoint(resizable, start, handleSize) : -1
-    const hit = endpoint < 0 ? activity.items.findLastIndex(item => hitsItem(ctx, item, start, tolerance)) : -1
+    let hit = endpoint < 0 ? activity.items.findLastIndex(item => item.type !== 'station' && hitsItem(ctx, item, start, tolerance)) : -1
+    if (hit < 0 && endpoint < 0) hit = activity.items.findLastIndex(item => item.type === 'station' && hitsItem(ctx, item, start, tolerance))
+    const station = selectedStation()
+    const corners = station && !event.shiftKey ? stationCorners(station) : []
+    const corner = corners.findIndex(point => distance(point, start) <= endpointRadius(handleSize))
     if (curvePointMode === 'remove' && resizable && !event.shiftKey) {
       if (curvePoint < 0) return
       remember()
@@ -437,7 +471,10 @@ rink.addEventListener('pointerdown', event => {
       render()
       return
     }
-    if (curvePointMode === 'add' && resizable && !event.shiftKey) {
+    if (corner >= 0) {
+      gesture = { kind: 'station-resize', start, corner: corners[corner], anchor: corners[3 - corner],
+        index: selected.values().next().value, before: structuredClone(activity.items), pointer: event.pointerId }
+    } else if (curvePointMode === 'add' && resizable && !event.shiftKey) {
       if (endpoint >= 0 || curvePoint >= 0) return
       const before = structuredClone(activity.items)
       const selectedIndex = selected.values().next().value
@@ -466,6 +503,26 @@ rink.addEventListener('pointerdown', event => {
       const bounds = itemBounds([...selected].map(index => before[index]))
       gesture = { kind: 'move', start, before, bounds, pointer: event.pointerId }
     }
+  } else if (tool === 'station') {
+    const station = selectedStation()
+    const corners = station ? stationCorners(station) : []
+    const tolerance = endpointRadius(event.pointerType === 'touch' ? 21 : 10)
+    const corner = corners.findIndex(point => distance(point, start) <= tolerance)
+    const hit = activity.items.findLastIndex(item => item.type === 'station' && hitsItem(ctx, item, start, tolerance))
+    if (corner >= 0) {
+      gesture = { kind: 'station-resize', start, corner: corners[corner], anchor: corners[3 - corner],
+        index: selected.values().next().value, before: structuredClone(activity.items), pointer: event.pointerId }
+    } else if (hit >= 0) {
+      selected = new Set([hit])
+      gesture = { kind: 'move', start, before: structuredClone(activity.items),
+        bounds: itemBounds([activity.items[hit]]), pointer: event.pointerId }
+    } else {
+      selected.clear()
+      const used = new Set(activity.items.filter(item => item.type === 'station').map(item => item.hue))
+      let hue = 195
+      for (let attempt = 0; attempt < 360 && used.has(hue); attempt++) hue = (hue + 137) % 360
+      gesture = { kind: 'station', start, hue, pointer: event.pointerId }
+    }
   } else {
     gesture = { kind: 'draw', start, samples: [start], pointer: event.pointerId }
   }
@@ -481,6 +538,25 @@ function updateGesture(event) {
     return
   }
   const { start } = gesture
+  if (gesture.kind === 'station') {
+    gesture.preview = stationBetween(start, p, gesture.hue)
+    gesture.overlap = !checkStations([gesture.preview])
+    return
+  }
+  if (gesture.kind === 'station-resize') {
+    const { before, index, corner, anchor } = gesture
+    const original = before[index]
+    const target = {
+      x: Math.max(0, Math.min(rink.width, corner.x + p.x - start.x)),
+      y: Math.max(0, Math.min(rink.height, corner.y + p.y - start.y)),
+    }
+    const resized = stationBetween(anchor, target, original.hue)
+    gesture.overlap = !checkStations([resized], new Set([index]))
+    if (gesture.overlap) return
+    gesture.moved = resized.width >= 8 && resized.height >= 8 && distance(corner, target) > .5
+    activity.items[index] = gesture.moved ? resized : original
+    return
+  }
   if (gesture.kind === 'draw') {
     if (shape !== 'freehand' || distance(gesture.samples.at(-1), p) >= 6) gesture.samples.push(p)
     gesture.preview = movement(start, p, gesture.samples)
@@ -528,10 +604,11 @@ function updateGesture(event) {
     return
   }
   const { x, y } = selectionOffset(gesture.bounds, p.x - start.x, p.y - start.y)
+  const translated = [...selected].map(index => [index, translateItem(gesture.before[index], x, y)])
+  gesture.overlap = !checkStations(translated.map(([, item]) => item), selected)
+  if (gesture.overlap) return
   gesture.moved = x !== 0 || y !== 0
-  for (const index of selected) {
-    activity.items[index] = translateItem(gesture.before[index], x, y)
-  }
+  for (const [index, item] of translated) activity.items[index] = item
 }
 
 rink.addEventListener('pointermove', event => {
@@ -559,7 +636,13 @@ rink.addEventListener('pointerup', event => {
     return
   }
   const { before, preview } = gesture
-  const length = preview?.path
+  if (gesture.overlap) reportStationOverlap()
+  if (gesture.kind === 'station' && !gesture.overlap && preview.width >= 8 && preview.height >= 8) {
+    remember()
+    activity.items.push(preview)
+    selected.add(activity.items.length - 1)
+  }
+  const length = gesture.kind !== 'draw' ? 0 : preview?.path
     ? preview.path.reduce((sum, point, i, path) => i ? sum + distance(path[i - 1], point) : sum, 0)
     : preview && Math.hypot(preview.endX - preview.x, preview.endY - preview.y)
   if (length >= 8) {
@@ -711,11 +794,18 @@ function pasteSelection() {
   const offset = (start, end, limit) => end + shift <= limit ? shift : -Math.min(shift, Math.max(0, start))
   const x = offset(left, right, rink.width)
   const y = offset(top, bottom, rink.height)
+  const pasted = clipboard.map(item => translateItem(item, x, y))
+  const pastedStations = pasted.filter(item => item.type === 'station')
+  if (!checkStations(pasted) || pastedStations.some((item, index) =>
+    pastedStations.slice(index + 1).some(other => stationsOverlap(item, other)))) {
+    reportStationOverlap()
+    return true
+  }
   remember()
   selected.clear()
-  for (const item of clipboard) {
+  for (const item of pasted) {
     selected.add(activity.items.length)
-    activity.items.push(translateItem(item, x, y))
+    activity.items.push(item)
   }
   tool = 'select'
   playerOptionsOpen = false
@@ -732,8 +822,13 @@ document.addEventListener('keydown', event => {
     const bounds = itemBounds([...selected].map(index => activity.items[index]))
     const { x, y } = selectionOffset(bounds, ...direction)
     if (x || y) {
+      const translated = [...selected].map(index => [index, translateItem(activity.items[index], x, y)])
+      if (!checkStations(translated.map(([, item]) => item), selected)) {
+        reportStationOverlap()
+        return
+      }
       remember()
-      for (const index of selected) activity.items[index] = translateItem(activity.items[index], x, y)
+      for (const [index, item] of translated) activity.items[index] = item
       render()
     }
     return
@@ -983,9 +1078,9 @@ save.addEventListener('click', () => {
   location.assign(editorPage.dataset.saveUrl)
 })
 
-const demoPreview = get('preview-demo')
-if (demoPreview) {
-  demoPreview.addEventListener('click', async () => {
+const drillPreview = get('preview-drill') ?? get('preview-demo')
+if (drillPreview) {
+  drillPreview.addEventListener('click', async () => {
     if (gesture) return
     if (document.fullscreenElement === editorPage) await document.exitFullscreen()
     if (expandedEditor) {
@@ -1054,7 +1149,7 @@ if (!demo) await prepareLibrary()
 if (get('status').textContent === gettext('Loading the editor…')) status('')
 libraryReady = true
 updateSaveControls()
-if (demoPreview) demoPreview.disabled = false
+if (drillPreview) drillPreview.disabled = false
 
 document.addEventListener('click', async event => {
   const link = event.target.closest('a[href]')

@@ -202,10 +202,100 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assertEqual(result.json["code"], "quota")
             now.return_value = 1100
             self.assertEqual(admin.get("/api/admin/system/health").json["drill_generation"]["state"], "quota")
+            coach_id = coach.get("/api/account").json["user"]["id"]
+            self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}), 200)
+            self.assertEqual(coach.get("/api/admin/system/health").json["drill_generation"]["state"], "quota")
+            page = coach.get("/admin/integrations")
+            self.assert_status(page, 200)
+            self.assertIn(b'id="ai-health-status"', page.data)
+            self.assertNotIn(b'id="ai-health-resume"', page.data)
+            self.assertNotIn(b'id="ai-health-status"', coach.get("/admin/system").data)
+            self.assertIn(b'id="ai-health-resume"', admin.get("/admin/integrations").data)
             self.assertEqual(admin.post(path, json=prompt).json["code"], "quota")
             self.assertEqual(provider.call_count, 2)
             self.assert_status(coach.delete(status), 403)
             self.assertEqual(admin.delete(status).json["state"], "available")
+
+    def test_practice_stations_can_touch_but_cannot_overlap(self):
+        self.account("coach")
+        client = self.create_app().test_client()
+        self.sign_in(client, "coach")
+        station = {"type": "station", "x": 50, "y": 60, "width": 100, "height": 100, "hue": 10}
+        drill = {"id": str(uuid4()), "title": "Stations", "description": "",
+                 "items": [station, station | {"x": 150, "hue": 140}]}
+        path = f"/api/drills/{drill['id']}"
+        self.assert_status(client.put(path, json=drill), 204)
+        overlap = drill | {"items": [station, station | {"x": 149, "hue": 140}]}
+        self.assert_status(client.put(path, json=overlap), 400)
+        self.assertEqual(client.get("/api/library").json["drills"][0]["items"], drill["items"])
+
+    def test_group_members_collaborate_on_the_same_plan_and_outsiders_cannot(self):
+        for username in ("owner", "member", "outsider"):
+            self.account(username)
+        app = self.create_app()
+        owner, member, outsider, guest = (app.test_client() for _ in range(4))
+        for client, username in ((owner, "owner"), (member, "member"), (outsider, "outsider")):
+            self.sign_in(client, username)
+        owner_id = owner.get("/api/account").json["user"]["id"]
+        member_id = member.get("/api/account").json["user"]["id"]
+        self.assert_status(guest.get("/api/groups"), 401)
+        self.assert_status(owner.get("/groups"), 200)
+        created = owner.post("/api/groups", json={"name": "Coaches"})
+        self.assert_status(created, 201)
+        group = f"/api/groups/{created.json['id']}"
+        self.assert_status(owner.post(group + "/members", json={"username": "MEMBER"}), 204)
+        self.assert_status(member.get(group), 404)
+        self.assertEqual(member.get("/api/groups").json["groups"], [])
+        self.assertIn(b'id="group-count">0</span>', member.get("/groups").data)
+        self.assertEqual(member.get("/api/groups").json["invitations"][0]["name"], "Coaches")
+        self.assertEqual(owner.get(group).json["pending"][0]["username"], "member")
+        self.assert_status(outsider.post(group + "/invitation"), 404)
+        self.assert_status(member.delete(group + "/invitation"), 204)
+        self.assertEqual(owner.get(group).json["pending"], [])
+        self.assert_status(owner.post(group + "/members", json={"username": "member"}), 204)
+        self.assert_status(member.post(group + "/invitation"), 204)
+        self.assertIn(b'id="group-count">1</span>', member.get("/groups").data)
+        self.assertIn(b'id="group-count">1</span>', owner.get("/plans").data)
+        self.assertEqual(member.get("/api/groups").json["invitations"], [])
+        self.assert_status(member.get(group), 200)
+        self.assert_status(outsider.get(group), 404)
+        self.assert_status(member.post(group + "/members", json={"username": "outsider"}), 404)
+        self.assert_status(member.delete(group), 404)
+
+        plan = {"id": str(uuid4()), "name": "Tuesday", "activities": [
+            {"id": str(uuid4()), "title": "Warmup", "description": "", "items": [], "duration_minutes": 4},
+        ]}
+        personal = f"/api/plans/{plan['id']}"
+        self.assert_status(owner.put(personal, json=plan), 200)
+        self.assert_status(member.put(group + "/plans/" + plan["id"]), 404)
+        self.assert_status(owner.put(group + "/plans/" + plan["id"]), 204)
+        shared = f"{group}/plans/{owner_id}/{plan['id']}"
+        self.assert_status(outsider.get(shared), 404)
+        opened = member.get(shared).json
+        self.assertIsNone(opened["share_token"])
+        self.assert_status(member.put(personal + "/link"), 404)
+        link = owner.put(personal + "/link")
+        self.assert_status(link, 200)
+        self.assertEqual(member.get(shared).json["share_token"], link.json["token"])
+        self.assert_status(outsider.get(shared), 404)
+        edits = {"revision": opened["revision"], "plan": {**plan, "name": "Thursday"}}
+        self.assert_status(outsider.put(shared, json=edits), 404)
+        self.assert_status(member.put(shared, json=edits), 200)
+        self.assertEqual(owner.get("/api/library").json["plans"][0]["name"], "Thursday")
+        self.assertEqual(member.get("/api/library").json["plans"], [])
+        self.assert_status(owner.put(personal, json=plan | {"revision": opened["revision"]}), 409)
+        self.assert_status(member.put(shared, json=edits), 409)
+
+        self.assert_status(member.delete(shared), 204)
+        self.assert_status(member.get(shared), 404)
+        self.assertEqual(owner.get("/api/library").json["plans"][0]["name"], "Thursday")
+        self.assert_status(owner.put(group + "/plans/" + plan["id"]), 204)
+        self.assert_status(owner.delete(group + "/members/" + member_id), 204)
+        self.assert_status(member.get(shared), 404)
+        self.assert_status(owner.delete(personal), 204)
+        self.assertEqual(owner.get(group).json["plans"], [])
+        self.assert_status(owner.delete(group), 204)
+        self.assertEqual(owner.get("/api/groups").json["groups"], [])
 
     def test_promotion_codes_enforce_expiration_capacity_and_unique_use(self):
         from datetime import timedelta

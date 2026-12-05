@@ -1375,6 +1375,7 @@ msgid "People with access"
 msgstr "Personnes autorisées"
 
 #: src/hockeyplanner/templates/plan_sharing.html:17
+#: web/groups.js:1
 msgid "Share by link"
 msgstr "Partager par lien"
 
@@ -2975,3 +2976,215 @@ msgstr "Supprimer un point de repère"
 #: web/editor.js:1
 msgid "Select the square control point you want to remove."
 msgstr "Sélectionnez le point de repère carré à supprimer."
+
+#: web/drill-motion.js:1
+msgid "Drill animation"
+msgstr "Animation de l’exercice"
+
+#: web/drill-motion.js:1
+msgid "Play animation"
+msgstr "Lire l’animation"
+
+#: web/drill-motion.js:1
+msgid "Pause animation"
+msgstr "Mettre en pause"
+
+#: web/drill-motion.js:1
+msgid "Replay animation"
+msgstr "Rejouer l’animation"
+
+#: web/drill-motion.js:1
+msgid "Playback speed"
+msgstr "Vitesse de lecture"
+
+#: web/drill-motion.js:1
+msgid "Decrease playback speed"
+msgstr "Ralentir la lecture"
+
+#: web/drill-motion.js:1
+msgid "Increase playback speed"
+msgstr "Accélérer la lecture"
+
+#: web/drill-motion.js:120
+msgid "Animation position"
+msgstr "Position dans l’animation"
+
+#: web/plans.js:295
+msgid "Duration"
+msgstr "Durée"
+
+#: src/hockeyplanner/templates/base.html:1
+msgid "Groups"
+msgstr "Groupes"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "My groups"
+msgstr "Mes groupes"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Group name"
+msgstr "Nom du groupe"
+
+#: src/hockeyplanner/templates/groups.html:1
+#: web/groups.js:1
+msgid "Create group"
+msgstr "Créer un groupe"
+
+#: web/groups.js:1
+msgid "Leave group"
+msgstr "Quitter le groupe"
+
+#: web/groups.js:1
+msgid "Delete group"
+msgstr "Supprimer le groupe"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Shared practice plans"
+msgstr "Plans d’entraînement partagés"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "All group members can edit these plans. Changes are visible to everyone in the group."
+msgstr "Tous les membres du groupe peuvent modifier ces plans. Les changements sont visibles par tous les membres."
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Share one of your plans"
+msgstr "Partager un de vos plans"
+
+#: web/plans.js:1
+msgid "Share with group"
+msgstr "Partager avec un groupe"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Members"
+msgstr "Membres"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Add member"
+msgstr "Ajouter un membre"
+
+#: src/hockeyplanner/templates/plans.html:1
+msgid "Group plan"
+msgstr "Plan de groupe"
+
+#: src/hockeyplanner/groups.py:1
+msgid "Group not found."
+msgstr "Groupe introuvable."
+
+#: src/hockeyplanner/library.py:1
+msgid "This plan changed while you were editing. Reopen it and try again."
+msgstr "Ce plan a changé pendant votre modification. Rouvrez-le et réessayez."
+
+#: web/groups.js:1
+#, python-format
+msgid "%(username)s · Group owner"
+msgstr "%(username)s · Responsable du groupe"
+
+#: web/groups.js:1
+#, python-format
+msgid "Remove %(username)s from this group?"
+msgstr "Retirer %(username)s de ce groupe?"
+
+#: web/groups.js:1
+msgid "No plans have been shared with this group."
+msgstr "Aucun plan n’a été partagé avec ce groupe."
+
+#: web/groups.js:1
+msgid "Remove from group"
+msgstr "Retirer du groupe"
+
+#: web/groups.js:1
+msgid "Remove this plan from the group? The owner will keep it."
+msgstr "Retirer ce plan du groupe? Son propriétaire le conservera."
+
+#: web/groups.js:1
+msgid "Create a group to share and edit practice plans together."
+msgstr "Créez un groupe pour partager et modifier des plans d’entraînement ensemble."
+
+#: web/groups.js:1
+msgid "Leave this group? You will lose access to its plans."
+msgstr "Quitter ce groupe? Vous perdrez l’accès à ses plans."
+
+#: web/groups.js:1
+msgid "Delete this group? Its shared plans will remain in their owners’ accounts."
+msgstr "Supprimer ce groupe? Les plans partagés resteront dans les comptes de leurs propriétaires."
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Group invitations"
+msgstr "Invitations aux groupes"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Invite member"
+msgstr "Inviter un membre"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Pending invitations"
+msgstr "Invitations en attente"
+
+#: web/groups.js:1
+msgid "Cancel invitation"
+msgstr "Annuler l’invitation"
+
+#: web/groups.js:1
+#, python-format
+msgid "%(group)s · Invited by %(username)s"
+msgstr "%(group)s · Invitation de %(username)s"
+
+#: web/groups.js:1
+msgid "Accept invitation"
+msgstr "Accepter l’invitation"
+
+#: web/groups.js:1
+msgid "Decline invitation"
+msgstr "Refuser l’invitation"
+
+#: src/hockeyplanner/groups.py:1
+msgid "Invitation not found."
+msgstr "Invitation introuvable."
+
+#: src/hockeyplanner/templates/groups.html:1 web/groups.js:1
+msgid "New group"
+msgstr "Nouveau groupe"
+
+#: src/hockeyplanner/templates/groups.html:1 web/groups.js:1
+msgid "Edit group"
+msgstr "Modifier le groupe"
+
+#: src/hockeyplanner/templates/groups.html:1
+msgid "Send invitation"
+msgstr "Envoyer l’invitation"
+
+#: web/groups.js:1
+msgid "Group owner"
+msgstr "Responsable du groupe"
+
+#: web/groups.js:1
+msgid "Group member"
+msgstr "Membre du groupe"
+
+#: src/hockeyplanner/templates/plan_sharing.html:20
+msgid "The plan owner can enable a public share link."
+msgstr "Le propriétaire du plan peut activer un lien de partage public."
+
+msgid "Integrations"
+msgstr "Intégrations"
+
+#: src/hockeyplanner/templates/editor_tools.html:1
+msgid "Practice stations"
+msgstr "Stations de pratique"
+
+#: web/editor.js:1
+msgid "Drag across the rink to draw a practice station."
+msgstr "Glissez sur la patinoire pour délimiter une station de pratique."
+
+#: web/editor.js:1
+msgid "Drag a corner to resize the station, or drag its border to move it."
+msgstr "Glissez un coin pour redimensionner la station ou sa bordure pour la déplacer."
+
+#: web/drawing.js:1
+#, python-format
+msgid "Station %(letter)s"
+msgstr "Station %(letter)s"
+
+#: web/editor.js:1 src/hockeyplanner/library.py:1
+msgid "Practice stations cannot overlap."
+msgstr "Les stations de pratique ne peuvent pas se chevaucher."

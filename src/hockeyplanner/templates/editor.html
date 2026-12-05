@@ -29,6 +29,7 @@
           <button id="png" type="button"{% if demo %} hidden{% endif %}>{{ gettext("↓ PNG") }}</button>
           <button id="pdf" type="button"{% if demo %} hidden{% endif %}>{{ gettext("↓ PDF") }}</button>
           {% if demo %}<button id="preview-demo" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
+          {% if not demo %}<button id="preview-drill" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
           <button id="save-copy" type="button" {% if not drill or not drill.id %}hidden{% endif %} disabled>{{ gettext("Save a Copy") }}</button>
           {% if user.role == 'poweruser' %}
           <label class="button-link editor-platform-toggle">
@@ -128,7 +129,7 @@
 
 {% block dialogs %}
 {% include "plan_limit.html" %}
-{% if demo %}{% include "plan_viewer.html" %}{% endif %}
+{% include "plan_viewer.html" %}
 {% endblock %}
 
 {% block scripts %}

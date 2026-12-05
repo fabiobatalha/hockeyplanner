@@ -28,12 +28,16 @@
     {% if user %}
     <div id="account-nav" class="header-controls">
       {% if user.email and user.tier != 'pending' %}
+      <a class="editor-nav-link" href="{{ url_for('pages.editor') }}"{% if page == 'editor' %} aria-current="page"{% endif %}>
+        <span class="editor-nav-icon" aria-hidden="true"><span></span></span>
+        {{ gettext("Editor") }}
+      </a>
       <nav class="page-nav" aria-label="{{ gettext('Main navigation') }}">
-        <a href="{{ url_for('pages.editor') }}" {% if page == 'editor' %}aria-current="page"{% endif %}>{{ gettext("Editor") }}</a>
         <a href="{{ url_for('pages.drills') }}" {% if page == 'drills' %}aria-current="page"{% endif %}>{{ gettext("Drill Library") }} <span class="nav-count" id="activity-count">{{ counts.get('drills', 0) }}</span></a>
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
+        <a href="{{ url_for('pages.groups') }}"{% if page == 'groups' %} aria-current="page"{% endif %}>{{ gettext("Groups") }} <span class="nav-count" id="group-count">{{ counts.get('groups', 0) }}</span></a>
         {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_limits', 'admin_promotions') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
+        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}

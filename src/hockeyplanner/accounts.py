@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from flask_babel import gettext
 
 from .database import (
-    AccountSession, DrillShareLink, EmailConfirmation, LibraryRecord, PasswordResetRequest, PlanShare, PlanShareLink,
+    AccountSession, DrillShareLink, EmailConfirmation, GroupInvitation, GroupMember, GroupPlanShare, LibraryRecord,
+    PasswordResetRequest, PlanShare, PlanShareLink, PracticeGroup,
     MembershipExpiration, PlatformDrill, RetiredUserId, User, UserAccess, UserEmail, UserLocale, UserMembership, UserPublicIdentity,
     conflict_insert, default_subscription_expiration, effective_tier, is_lifetime_admin, lock_postgres,
 )
@@ -336,6 +337,13 @@ class Accounts:
         if user.username.casefold() == "admin":
             raise AdministrationDenied(gettext("The admin account cannot be deleted."))
         user_id = user.id
+        owned_groups = select(PracticeGroup.id).where(PracticeGroup.owner_id == user_id)
+        for table in (GroupInvitation, GroupMember):
+            session.execute(delete(table).where(or_(table.user_id == user_id, table.group_id.in_(owned_groups))))
+        session.execute(delete(GroupPlanShare).where(or_(
+            GroupPlanShare.owner_id == user_id, GroupPlanShare.group_id.in_(owned_groups),
+        )))
+        session.execute(delete(PracticeGroup).where(PracticeGroup.owner_id == user_id))
         session.execute(delete(PlatformDrill).where(PlatformDrill.owner_id == user_id))
         session.execute(delete(PlanShare).where(or_(
             PlanShare.owner_id == user_id, PlanShare.recipient_id == user_id,
