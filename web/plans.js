@@ -559,7 +559,7 @@ async function refreshLibrary() {
     const data = await readLibrary()
     activities = data.drills
     platforms = data.platform_drills ?? []
-    document.getElementById('activity-count').textContent = activities.length
+    document.getElementById('activity-count').textContent = activities.length + platforms.length
     refresh(data.plans)
   } catch (error) {
     document.getElementById('plan-status').textContent = gettext('Could not load the practice plans.')

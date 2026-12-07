@@ -10,7 +10,7 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from hockeyplanner import Accounts, create_app, open_database
-from hockeyplanner.database import LibraryRecord, UserPublicIdentity
+from hockeyplanner.database import LibraryRecord, PlatformDrill, UserPublicIdentity
 from hockeyplanner.library import Library
 from hockeyplanner.email_tasks import EmailTasks
 from hockeyplanner.models import Credentials
@@ -80,7 +80,10 @@ class PageAndAccountTests(ApplicationTestCase):
                 "id": drill_id, "title": title, "description": "## Setup", "layout": "half", "items": [],
             }), 204)
             if public:
-                self.assert_status(admin.put(drill_path + "/platform"), 204)
+                self.assert_status(admin.post(drill_path + "/platform"), 200)
+                submission, = Library(self.sessions).platform_submissions()
+                review = f"/api/admin/platform-drills/{submission['ownerId']}/{submission['drill']['id']}/review"
+                self.assert_status(admin.post(review, json={"revision": submission["revision"], "approve": True}), 204)
 
         draft = {
             "title": "Passing warmup", "description": "## Setup\n\nPlace one cone near the net.",
@@ -263,7 +266,7 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assert_status(guest.post("/api/confirm-email", json={"token": sent[1][2], "code": sent[1][1]}), 200)
 
     def test_group_members_collaborate_on_the_same_plan_and_outsiders_cannot(self):
-        for username in ("owner", "member", "outsider"):
+        for username in ("admin", "owner", "member", "outsider"):
             self.account(username)
         app = self.create_app()
         owner, member, outsider, guest = (app.test_client() for _ in range(4))
@@ -316,6 +319,19 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(member.put(shared, json=edits), 200)
         self.assertEqual(owner.get("/api/library").json["plans"][0]["name"], "Thursday")
         self.assertEqual(member.get("/api/library").json["plans"], [])
+        drill = plan["activities"][0]
+        self.assert_status(owner.put(f"/api/drills/{drill['id']}", json=drill), 204)
+        self.assert_status(member.get("/api/admin/users"), 403)
+        admin = app.test_client()
+        self.sign_in(admin, "admin")
+        users = admin.get("/api/admin/users")
+        self.assert_status(users, 200)
+        counts = {user["username"]: user["counts"] for user in users.json["users"]}
+        self.assertEqual(counts, {
+            "owner": {"drills": 1, "plans": 1, "groups": 1},
+            "member": {"drills": 0, "plans": 0, "groups": 1},
+            "outsider": {"drills": 0, "plans": 0, "groups": 0},
+        })
         self.assert_status(owner.put(personal, json=plan | {"revision": opened["revision"]}), 409)
         self.assert_status(member.put(shared, json=edits), 409)
 
@@ -633,7 +649,12 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertIn(b"Se connecter", response.data)
         browser_json = re.search(r'id="browser-translations" type="application/json">(.*?)</script>',
                                  response.get_data(as_text=True)).group(1)
-        self.assertEqual(json.loads(browser_json)["Movement Legend"], "Légende des mouvements")
+        translations = json.loads(browser_json)
+        self.assertEqual(translations["Movement Legend"], "Légende des mouvements")
+        self.assertEqual(translations["Drills"], "Exercices")
+        self.assertEqual(translations["Practice Plans"], "Plans d’entraînement")
+        self.assertEqual(translations["Groups"], "Groupes")
+        self.assertEqual(translations["Generate drill"], "Générer l’exercice")
 
         response = client.post("/language", data={"language": "en", "next": "/login?next=/plans"})
         self.assert_status(response, 303)
@@ -647,6 +668,7 @@ class PageAndAccountTests(ApplicationTestCase):
         self.sign_in(another_browser, "coach")
         self.assertIn(b'lang="fr-CA"', another_browser.get("/editor", headers={"Accept-Language": "en"}).data)
         self.assertIn("Éditeur d’exercices", another_browser.get("/editor").get_data(as_text=True))
+        self.assertIn("<title>Profil du compte · Hockey Planner</title>", another_browser.get("/account").get_data(as_text=True))
 
     def test_language_selection_checks_locale_and_redirect(self):
         client = self.create_app().test_client()
@@ -857,25 +879,59 @@ class LibraryTests(ApplicationTestCase):
         original = self.drill()
         path = f"/api/drills/{original['id']}"
         owner_id = owner.get("/api/account").json["user"]["id"]
-        platform = f"/api/platform-drills/{owner_id}/{original['id']}"
         self.assert_status(owner.put(path, json=original), 204)
-        self.assert_status(coach.put(path + "/platform"), 403)
-        self.assert_status(owner.put(path + "/platform"), 204)
-        self.assert_status(coach.put(path, json=original), 403)
+        self.assert_status(coach.post(path + "/platform"), 404)
+        self.assert_status(owner.post(path + "/platform"), 200)
+        submission, = Library(self.sessions).platform_submissions()
+        platform_id = submission["drill"]["id"]
+        self.assertNotEqual(platform_id, original["id"])
+        review = f"/api/admin/platform-drills/{owner_id}/{platform_id}/review"
+        self.assert_status(owner.post(review, json={"revision": submission["revision"], "approve": True}), 204)
+        self.assert_status(coach.put(f"/api/drills/{platform_id}", json=submission["drill"]), 403)
+        self.assertIn(b'id="activity-count">2</span>', owner.get("/editor").data)
+        self.assertIn(b'id="activity-count">1</span>', coach.get("/drills").data)
 
-        token = coach.get(platform + "/link").json["token"]
-        preview_path = f"/share/{token}/drill/{original['id']}"
+        token = coach.get(f"/api/platform-drills/{owner_id}/{platform_id}/link").json["token"]
+        platform = f"/api/platform-drills/{owner_id}/{platform_id}"
+        preview_path = f"/share/{token}/drill/{platform_id}"
         private_drill = self.drill() | {"title": "Unpublished drill"}
         self.assert_status(owner.put(f"/api/drills/{private_drill['id']}", json=private_drill), 204)
         catalog = guest.get("/drill-library")
         self.assert_status(catalog, 200)
-        self.assertIn(preview_path.encode(), catalog.data)
+        self.assertIn(f'href="{preview_path}?from_library=1"'.encode(), catalog.data)
+        self.assertIn(b'<header class="welcome-header">', catalog.data)
+        self.assertIn(b'class="welcome-sign-in" href="/login"', catalog.data)
+        self.assertIn(b'href="/#about"', catalog.data)
+        self.assertNotIn(b'class="welcome-sign-in"', coach.get("/drill-library").data)
+        self.assertNotIn(b"Original author:", catalog.data)
+        self.assertIsNone(coach.get("/api/library").json["platform_drills"][0]["platformAuthor"])
         self.assertIn(b"data-free-pdf", catalog.data)
         self.assertNotIn(b"Unpublished drill", catalog.data)
         self.assertIn(b'href="/drill-library"', guest.get("/").data)
-        self.assertIn(b"https://hockeyplanner.ca/drill-library", guest.get("/sitemap.xml").data)
+        sitemap = guest.get("/sitemap.xml").data
+        self.assertIn(b"https://hockeyplanner.ca/drill-library", sitemap)
+        canonical = f"https://hockeyplanner.ca{preview_path}".encode()
+        self.assertIn(canonical, sitemap)
+        self.assertNotIn(private_drill["id"].encode(), sitemap)
+        self.assertNotIn(b"Disallow: /share/", guest.get("/robots.txt").data)
         preview = guest.get(preview_path)
         self.assert_status(preview, 200)
+        self.assertNotIn(b"Original author:", preview.data)
+        self.assertIn(b'rel="canonical" href="' + canonical + b'"', preview.data)
+        self.assertNotIn(b'id="plan-viewer-exit-link"', preview.data)
+        library_preview = guest.get(preview_path + "?from_library=1")
+        self.assert_status(library_preview, 200)
+        self.assertIn(b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" href="/drill-library"', library_preview.data)
+        self.assertIn(b'data-fullscreen-label="Exit Fullscreen">Exit preview', library_preview.data)
+        self.assertIn(b'rel="canonical" href="' + canonical + b'"', library_preview.data)
+        account_preview = coach.get(preview_path + "?from_library=account")
+        self.assert_status(account_preview, 200)
+        self.assertIn(b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" href="/drills"', account_preview.data)
+        self.assertIn(b'href="/drill-library" data-fullscreen-label=', guest.get(preview_path + "?from_library=account").data)
+        editor = owner.get(f"/editor/{original['id']}")
+        self.assertIn(b'<button type="submit" class="plan-viewer-exit"', editor.data)
+        self.assertNotIn(b'id="plan-viewer-exit-link"', editor.data)
+        self.assertNotIn("X-Robots-Tag", preview.headers)
         self.assertIn(b"data-free-pdf", preview.data)
         self.assertNotIn(b'id="accept-plan-link"', preview.data)
         copy_id = str(uuid4())
@@ -886,9 +942,66 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(coach.put(f"/api/drills/{copy_id}", json=copy | {"title": "My drill"}), 204)
         published = next(drill for drill in owner.get("/api/library").json["drills"] if drill["id"] == original["id"])
         self.assertEqual(published["title"], original["title"])
-        self.assert_status(owner.delete(path + "/platform"), 204)
+        self.assert_status(owner.delete(path + "/platform"), 405)
+        management = f"/api/admin/platform-drills/{owner_id}/{platform_id}"
+        self.assert_status(coach.delete(management), 403)
+        self.assert_status(owner.delete(management), 204)
         self.assertNotIn(preview_path.encode(), guest.get("/drill-library").data)
+        self.assertNotIn(canonical, guest.get("/sitemap.xml").data)
         self.assert_status(guest.get(preview_path), 404)
+
+    def test_editorial_copy_can_be_edited_independently_and_preserves_attribution(self):
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        drill = self.drill() | {"title": "Review my drill"}
+        path = f"/api/drills/{drill['id']}"
+        self.assert_status(coach.put(path, json=drill), 204)
+        self.assert_status(coach.post(path + "/platform"), 200)
+        self.assertEqual(coach.post(path + "/platform").json["status"], "pending")
+        self.assert_status(coach.delete(path + "/platform"), 405)
+        self.assertEqual(coach.get(path + "/platform").json["status"], "pending")
+        self.assertIn(b'<button id="share-platform"', coach.get(f"/editor/{drill['id']}").data)
+        self.assertNotIn(b"Review my drill", guest.get("/drill-library").data)
+        item, = Library(self.sessions).platform_submissions()
+        stem = f"/admin/platform-drills/{item['ownerId']}/{item['drill']['id']}"
+        edit = {"revision": item["revision"], "drill": {**item["drill"], "title": "Editorial revision"}}
+        self.assert_status(coach.get(stem + "/edit"), 403)
+        self.assertIn(b"Original author: coach", admin.get(stem + "/edit").data)
+        self.assert_status(coach.put("/api" + stem, json=edit), 403)
+
+        drill["title"] = "My private changes"
+        self.assert_status(coach.put(path, json=drill), 204)
+        self.assertIn(b"Review my drill", admin.get(stem + "/edit").data)
+        result = admin.put("/api" + stem, json=edit)
+        self.assert_status(result, 200)
+        self.assert_status(admin.put("/api" + stem, json=edit), 409)
+        self.assert_status(admin.post("/api" + stem + "/review", json={"revision": item["revision"], "approve": True}), 409)
+        self.assert_status(admin.post("/api" + stem + "/review",
+                                      json={"revision": result.json["revision"], "approve": True}), 204)
+        self.assertNotIn(b"Editorial revision", admin.get("/admin/platform-drills").data)
+        public_library = admin.get("/drill-library")
+        self.assert_status(public_library, 200)
+        self.assertIn(b"Editorial revision", public_library.data)
+        self.assertNotIn(b"data-unpublish", public_library.data)
+        self.assertIn(b'data-account-role="poweruser"', admin.get("/drills").data)
+        self.assertIn(b'data-account-role="user"', coach.get("/drills").data)
+        self.assertNotIn(b"data-unpublish", coach.get("/drill-library").data)
+        self.assertNotIn(b"data-unpublish", guest.get("/drill-library").data)
+        self.assert_status(admin.get("/admin/published-drills"), 404)
+        self.assertEqual(coach.get("/api/library").json["drills"][0]["title"], "My private changes")
+        self.assert_status(coach.delete(path), 204)
+        catalog = guest.get("/drill-library").data
+        self.assertIn(b"Editorial revision", catalog)
+        self.assertIn(b"Original author: coach", catalog)
+        self.assertNotIn(b"My private changes", catalog)
+        self.assert_status(admin.put("/api" + stem, json=edit), 404)
+        self.assert_status(admin.delete(f"/api/admin/users/{item['ownerId']}"), 204)
+        self.assertIn(b"Original author: coach", guest.get("/drill-library").data)
+        self.assert_status(admin.get("/api/platform-drills" + stem.removeprefix("/admin/platform-drills") + "/link"), 200)
 
     def test_existing_accounts_and_platform_snapshots_gain_public_uuids(self):
         owner_id = self.account("admin")
@@ -902,7 +1015,8 @@ class LibraryTests(ApplicationTestCase):
                 LibraryRecord(owner_id=owner_id, collection="drills", id=original["id"], body=json.dumps(original)),
                 LibraryRecord(owner_id=coach_id, collection="plans", id=plan["id"], body=json.dumps(plan)),
             ])
-        Library(self.sessions).flag_platform_drill(owner_id, original["id"], True)
+        with self.sessions.begin() as session:
+            session.add(PlatformDrill(owner_id=owner_id, drill_id=original["id"], token="legacy-platform-token"))
         UserPublicIdentity.__table__.drop(self.sessions.kw["bind"])
 
         first = open_database(self.database)
@@ -936,7 +1050,10 @@ class LibraryTests(ApplicationTestCase):
         link = owner.put(path + "/link")
         self.assert_status(link, 200)
         token = link.json["token"]
-        self.assert_status(guest.get(f"/share/{token}/present"), 200)
+        preview = guest.get(f"/share/{token}/present")
+        self.assert_status(preview, 200)
+        self.assertEqual(preview.headers["X-Robots-Tag"], "noindex")
+        self.assertNotIn(token.encode(), guest.get("/sitemap.xml").data)
         preview = guest.post("/api/shared-plans/preview", json={"token": token})
         self.assert_status(preview, 200)
         self.assertEqual(preview.json["plan"]["activities"][0]["duration_minutes"], 8)

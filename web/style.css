@@ -160,11 +160,11 @@ h2 { font-size: 1.05rem; letter-spacing: -.015em; }
 .primary { background: var(--blue); color: white; border-color: var(--blue); }
 .primary:where(:enabled, .button-link):hover { background: #103ea4; border-color: #103ea4; }
 .editor-heading > :first-child { flex: 1 1 13rem; }
-.editor-platform-toggle { gap: .45rem; }
-.editor-platform-toggle input { margin: 0; accent-color: var(--blue); }
-.editor-platform-toggle:has(input:checked) { background: #e5efff; color: #17449c; border-color: #aec8f9; }
-.editor-platform-toggle:has(input:focus-visible) { outline: 3px solid #578bfd; outline-offset: 2px; }
-.editor-platform-toggle:has(input:disabled) { opacity: .62; cursor: default; }
+#share-platform:is([data-publication="pending"], [data-publication="published"]) {
+  background: #e5efff;
+  color: #17449c;
+  border-color: #aec8f9;
+}
 .drill-pdf-options { flex: 1 0 100%; font-size: .875rem; }
 .drill-pdf-options label { display: inline-flex; align-items: center; gap: .4rem; font-weight: 650; }
 .drill-pdf-options input { accent-color: var(--blue); }
@@ -750,6 +750,21 @@ body:has(.editor-fullscreen) { overflow: hidden; }
 }
 .plan-viewer-header h2 { overflow-wrap: anywhere; }
 .plan-viewer-header button { color: #152741; }
+.plan-viewer-header .plan-viewer-exit {
+  background: #fff;
+  border-color: #fff;
+  color: #10223d;
+  font-weight: 700;
+}
+.plan-viewer-header .plan-viewer-exit:hover {
+  background: #e0ecff;
+  border-color: #e0ecff;
+  color: #10223d;
+}
+.plan-viewer-header .plan-viewer-exit:focus-visible {
+  outline: 2px solid #a9c7ff;
+  outline-offset: 3px;
+}
 #plan-viewer-activities {
   flex: 1;
   min-height: 0;
@@ -931,6 +946,7 @@ body:has(.editor-fullscreen) { overflow: hidden; }
 }
 .action-message-content { padding: 1.25rem; }
 :is(#action-message-body, #action-confirmation-body) { overflow-wrap: anywhere; line-height: 1.55; }
+#action-confirmation-body { white-space: pre-line; }
 .action-message-content form { display: flex; justify-content: end; margin-top: 1.25rem; }
 .action-message-content button { min-width: 5rem; }
 .action-message-track { height: 5px; background: #e3edfd; }
@@ -1108,6 +1124,9 @@ details > .admin-account-summary { grid-template-columns: minmax(0, 1fr) auto 1r
 details > .admin-account-summary::after { content: '›'; color: var(--blue); font-size: 1.35rem; text-align: center; }
 details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 .admin-account-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+.admin-account-counts { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .45rem 0 0; font-size: .8rem; color: var(--muted); }
+.admin-account-counts div { display: flex; align-items: baseline; gap: .35rem; }
+.admin-account-counts dd { margin: 0; color: var(--text, #182d47); font-weight: 700; font-variant-numeric: tabular-nums; }
 .admin-account-tags span { padding: .25rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #e6efff; color: #133f9e; }
 .admin-account-tags .admin-expiration-tag { background: #eef2f8; color: #354968; }
 .admin-account-tags :is(.is-disabled, .is-expired) { background: #fae5e8; color: #842634; }
@@ -1791,3 +1810,6 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 #email-failures-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem; padding-block: .75rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 #email-failures-list li:last-child { border-bottom: 0; padding-bottom: 0; }
 #email-failures-list li p { margin-top: .2rem; color: var(--muted); font-size: .85rem; }
+
+.admin-drill-submission { margin-block: 1rem; }
+.admin-drill-submission .plan-preview-drill { margin-block: .85rem; }

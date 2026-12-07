@@ -6,6 +6,7 @@
     <p class="admin-sidebar-title">{{ gettext("Administration") }}</p>
     <nav class="admin-nav" aria-label="{{ gettext('Administration') }}">
       <a href="{{ url_for('pages.admin') }}"{% if page == "admin" %} aria-current="page"{% endif %}>{{ gettext("Users") }}</a>
+      <a href="{{ url_for('pages.admin_platform_drills') }}"{% if page == "admin_platform_drills" %} aria-current="page"{% endif %}>{{ gettext("Drill submissions") }}</a>
       <a href="{{ url_for('pages.admin_limits') }}"{% if page == "admin_limits" %} aria-current="page"{% endif %}>{{ gettext("Free plan limits") }}</a>
       <a href="{{ url_for('pages.admin_promotions') }}"{% if page == "admin_promotions" %} aria-current="page"{% endif %}>{{ gettext("Promotion codes") }}</a>
     </nav>

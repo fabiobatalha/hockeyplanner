@@ -14,7 +14,7 @@ from flask_babel import gettext
 from .database import (
     AccountSession, DrillShareLink, EmailConfirmation, GroupInvitation, GroupMember, GroupPlanShare, LibraryRecord,
     PasswordResetRequest, PlanShare, PlanShareLink, PracticeGroup,
-    MembershipExpiration, PlatformDrill, RetiredUserId, User, UserAccess, UserEmail, UserLocale, UserMembership, UserPublicIdentity,
+    MembershipExpiration, PlatformDrill, PlatformDrillCopy, PlatformDrillSubmission, RetiredUserId, User, UserAccess, UserEmail, UserLocale, UserMembership, UserPublicIdentity,
     conflict_insert, default_subscription_expiration, effective_tier, is_lifetime_admin, lock_postgres,
 )
 from .models import AccountProfile, AccountTier, AccountUpdate, AdminRecovery, Credentials, Login, PasswordChange, UserProfile
@@ -285,8 +285,9 @@ class Accounts:
                 session.add(access)
             access.role = changes.role
             access.enabled = changes.enabled
-            if changes.role != "poweruser" or not changes.enabled:
-                session.execute(delete(PlatformDrill).where(PlatformDrill.owner_id == user_id))
+            if not changes.enabled:
+                for table in (PlatformDrill, PlatformDrillCopy, PlatformDrillSubmission):
+                    session.execute(delete(table).where(table.owner_id == user_id))
             membership = session.get(UserMembership, user_id)
             tier = "full" if changes.role == "poweruser" else changes.tier
             if tier is not None:
@@ -344,7 +345,8 @@ class Accounts:
             GroupPlanShare.owner_id == user_id, GroupPlanShare.group_id.in_(owned_groups),
         )))
         session.execute(delete(PracticeGroup).where(PracticeGroup.owner_id == user_id))
-        session.execute(delete(PlatformDrill).where(PlatformDrill.owner_id == user_id))
+        for table in (PlatformDrill, PlatformDrillCopy, PlatformDrillSubmission):
+            session.execute(delete(table).where(table.owner_id == user_id))
         session.execute(delete(PlanShare).where(or_(
             PlanShare.owner_id == user_id, PlanShare.recipient_id == user_id,
         )))

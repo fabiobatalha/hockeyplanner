@@ -10,7 +10,7 @@ import { appUrl } from './urls.js'
 
 const get = id => document.getElementById(id)
 const preview = get('shared-preview')
-const { plan, token, platform, standalone, start_index: startIndex = 0 } = JSON.parse(preview.textContent)
+const { plan, token, platform, standalone, author, start_index: startIndex = 0 } = JSON.parse(preview.textContent)
 const printDrill = preview.dataset.printDrill === 'true'
 const accept = get('accept-plan-link')
 const print = get('print-plan-link')
@@ -33,14 +33,17 @@ accept?.addEventListener('click', async () => {
   }
 })
 
-get('fullscreen-plan-link').addEventListener('click', () => presentPlan(plan.name, plan.activities, { startIndex }))
+get('fullscreen-plan-link').addEventListener('click', () => {
+  const activities = author ? plan.activities.map(drill => ({ ...drill, platformAuthor: author })) : plan.activities
+  presentPlan(plan.name, activities, { startIndex })
+})
 
 async function printPdf(button, drill) {
   const format = drill ? 'standard' : await choosePlanPdfFormat()
   if (!format) return
   button.disabled = true
   try {
-    if (drill) await exportActivity(drill, 'pdf', token, { platform })
+    if (drill) await exportActivity(drill, 'pdf', token, { platform, author })
     else await exportTrainingPlan(plan.name, plan.activities, token, { compact: format === 'compact' })
   } catch {
     showActionMessage(gettext('Could not generate the PDF.'))

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from flask_babel import gettext
 
 from .library import check_capacity, lock_library, plan_body, platform_records, public_drill_sources, resolve_platform_drills, with_plan_duration
-from .database import DrillShareLink, LibraryRecord, MembershipExpiration, PlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin
+from .database import DrillShareLink, LibraryRecord, MembershipExpiration, PublishedPlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin
 
 
 class ShareNotFound(Exception):
@@ -163,14 +163,11 @@ class Sharing:
 
     def public_platform_drills(self) -> list[dict]:
         with self.sessions() as session:
-            rows = session.execute(
-                select(PlatformDrill.token, LibraryRecord.body)
-                .join(LibraryRecord, and_(LibraryRecord.owner_id == PlatformDrill.owner_id,
-                                          LibraryRecord.id == PlatformDrill.drill_id))
-                .where(LibraryRecord.collection == "drills", LibraryRecord.body.is_not(None))
-                .order_by(LibraryRecord.revision.desc(), PlatformDrill.token)
-            )
-            return [{"token": token, "drill": public_drill(json.loads(body))} for token, body in rows]
+            rows = session.scalars(select(PublishedPlatformDrill).order_by(
+                PublishedPlatformDrill.source_revision.desc(), PublishedPlatformDrill.drill_id,
+            ))
+            return [{"token": row.token, "drill": public_drill(json.loads(row.body)), "author": row.display_author,
+                     "ownerId": str(row.owner_public_id)} for row in rows]
 
     def preview_link(self, token: str, drill_id: str | None = None, *, include_plan: bool = False) -> dict:
         with self.sessions() as session:
@@ -178,15 +175,17 @@ class Sharing:
                 standalone = session.scalar(select(DrillShareLink).where(
                     DrillShareLink.token == token, DrillShareLink.drill_id == drill_id,
                 ))
-                if standalone is None:
-                    standalone = session.scalar(select(PlatformDrill).where(
-                        PlatformDrill.token == token, PlatformDrill.drill_id == drill_id,
-                    ))
                 if standalone:
                     drill = public_drill(json.loads(find_record(session, standalone.owner_id, drill_id, "drills").body))
-                    platform = isinstance(standalone, PlatformDrill)
-                    owner = {"owner": "Hockey Planner", "owner_free": False} if platform else public_owner(session, standalone.owner_id)
-                    return {**owner, "standalone": True, "platform": platform,
+                    return {**public_owner(session, standalone.owner_id), "standalone": True, "platform": False,
+                            "plan": {"name": drill["title"], "activities": [drill]}}
+                published = session.scalar(select(PublishedPlatformDrill).where(
+                    PublishedPlatformDrill.token == token, PublishedPlatformDrill.drill_id == drill_id,
+                ))
+                if published:
+                    drill = public_drill(json.loads(published.body))
+                    return {"owner": "Hockey Planner", "author": published.display_author, "owner_free": False,
+                            "standalone": True, "platform": True,
                             "plan": {"name": drill["title"], "activities": [drill]}}
             link = find_link(session, token)
             record = find_plan(session, link.owner_id, link.plan_id)

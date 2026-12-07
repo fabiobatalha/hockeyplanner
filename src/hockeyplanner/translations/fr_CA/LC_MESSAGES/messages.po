@@ -151,7 +151,7 @@ msgstr "Saisissez un code promotionnel pour choisir l’accès complet."
 
 #: src/hockeyplanner/api.py:200
 msgid "Manage poweruser subscriptions in Administration."
-msgstr "Gérez les abonnements des superutilisateurs dans Administration."
+msgstr "Gérez les forfaits des administrateurs dans la section Administration."
 
 #: src/hockeyplanner/api.py:202
 msgid "Confirm that you want to switch from Full Access to Free."
@@ -174,7 +174,7 @@ msgstr ""
 
 #: src/hockeyplanner/api.py:255
 msgid "Incorrect username, email, or password."
-msgstr "Nom d’utilisateur, courriel ou mot de passe incorrect."
+msgstr "Nom d’utilisateur, adresse courriel ou mot de passe incorrect."
 
 #: src/hockeyplanner/api.py:415
 msgid "Unknown record."
@@ -308,6 +308,7 @@ msgstr "Réinitialisez votre mot de passe"
 msgid "Drill Library"
 msgstr "Bibliothèque d’exercices"
 
+#: web/admin.js:103
 #: src/hockeyplanner/pages.py:192 src/hockeyplanner/templates/base.html:34
 #: src/hockeyplanner/templates/plans.html:6
 msgid "Practice Plans"
@@ -344,7 +345,7 @@ msgstr "Utilisateurs"
 
 #: src/hockeyplanner/pages.py:234 src/hockeyplanner/templates/admin_base.html:9
 msgid "Platform workers"
-msgstr "Workers de la plateforme"
+msgstr "Tâches en arrière-plan"
 
 #: src/hockeyplanner/pages.py:238
 #: src/hockeyplanner/templates/admin_base.html:10
@@ -491,6 +492,7 @@ msgstr "À vie"
 msgid "Valid through %(date)s"
 msgstr "Valide jusqu’au %(date)s"
 
+#: web/admin.js:102
 #: src/hockeyplanner/templates/account.html:27
 #: src/hockeyplanner/templates/membership.html:18
 #: src/hockeyplanner/templates/membership.html:33
@@ -532,7 +534,7 @@ msgstr "Mot de passe actuel"
 
 #: src/hockeyplanner/templates/account.html:55
 msgid "Save email"
-msgstr "Enregistrer le courriel"
+msgstr "Enregistrer l’adresse courriel"
 
 #: src/hockeyplanner/templates/account.html:58
 msgid "Change Password"
@@ -692,7 +694,7 @@ msgstr "Illimité"
 
 #: src/hockeyplanner/templates/admin_workers.html:5
 msgid "Loading worker status…"
-msgstr "Chargement de l’état des workers…"
+msgstr "Chargement de l’état des tâches…"
 
 #: src/hockeyplanner/templates/base.html:17
 msgid "Draw hockey drills and organize your practice plans."
@@ -756,7 +758,7 @@ msgstr "Entrez le code reçu par courriel."
 
 #: src/hockeyplanner/templates/confirm_email.html:13
 msgid "Confirm email"
-msgstr "Confirmer le courriel"
+msgstr "Confirmer l’adresse courriel"
 
 #: src/hockeyplanner/templates/drill_filters.html:2
 #: src/hockeyplanner/templates/drill_filters.html:4
@@ -831,7 +833,7 @@ msgstr "Dessinez vos exercices et planifiez vos entraînements sur glace."
 
 #: src/hockeyplanner/templates/editor.html:19 web/editor.js:515
 msgid "Edit in fullscreen mode"
-msgstr "Modifier en plein écran"
+msgstr "Éditer en plein écran"
 
 #: src/hockeyplanner/templates/editor.html:22
 msgid "Reset sample"
@@ -1420,8 +1422,8 @@ msgid "Enter Fullscreen"
 msgstr "Passer en plein écran"
 
 #: src/hockeyplanner/templates/plan_viewer.html:9
-msgid "Exit Presentation"
-msgstr "Quitter la présentation"
+msgid "Exit preview"
+msgstr "Quitter l’aperçu"
 
 #: src/hockeyplanner/templates/plan_viewer.html:13
 msgid "Current drill"
@@ -1933,7 +1935,7 @@ msgstr "Non enregistré"
 
 #: web/admin-workers.js:53
 msgid "Could not load worker status."
-msgstr "Impossible de charger l’état des workers."
+msgstr "Impossible de charger l’état des tâches en arrière-plan."
 
 #: web/admin.js:35
 msgid "No users match your filters."
@@ -1954,7 +1956,7 @@ msgstr "Le compte de %(username)s et son contenu ont été supprimés."
 
 #: web/admin.js:98
 msgid "No email on file"
-msgstr "Aucun courriel au dossier"
+msgstr "Aucune adresse courriel au dossier"
 
 #: web/admin.js:129
 #, python-format
@@ -2061,7 +2063,7 @@ msgstr "Modifier en mode visuel"
 #: web/drawing.js:444
 #, python-format
 msgid "Rink thumbnail for %(title)s"
-msgstr "Miniature de la patinoire pour %(title)s"
+msgstr "Miniature du schéma de l’exercice %(title)s"
 
 #: web/drill-filters.js:58
 #, python-format
@@ -2074,7 +2076,7 @@ msgid "%(count)d drill"
 msgid_plural "%(count)d drills"
 msgstr[0] "%(count)d exercice"
 msgstr[1] "%(count)d exercices"
-msgstr[2] ""
+msgstr[2] "%(count)d exercices"
 
 #: web/drill-library.js:40
 msgid "Show description"
@@ -2234,7 +2236,7 @@ msgid "Object copied."
 msgid_plural "%(count)d objects copied."
 msgstr[0] "Objet copié."
 msgstr[1] "%(count)d objets copiés."
-msgstr[2] ""
+msgstr[2] "%(count)d objets copiés."
 
 #: web/editor.js:619
 #, python-format
@@ -2242,7 +2244,7 @@ msgid "Object pasted."
 msgid_plural "%(count)d objects pasted."
 msgstr[0] "Objet collé."
 msgstr[1] "%(count)d objets collés."
-msgstr[2] ""
+msgstr[2] "%(count)d objets collés."
 
 #: web/editor.js:685
 msgid "Discard unsaved changes?"
@@ -2286,7 +2288,7 @@ msgstr "Publier l’exercice"
 
 #: web/editor.js:740
 msgid "Unpublish drill"
-msgstr "Retirer l’exercice"
+msgstr "Retirer de la plateforme"
 
 #: web/editor.js:744
 msgid "Drill published to the platform."
@@ -2363,7 +2365,7 @@ msgstr ""
 
 #: web/export.js:93
 msgid "Hockey Planner Public Drill Library"
-msgstr "Bibliothèque publique Hockey Planner"
+msgstr "Bibliothèque publique de Hockey Planner"
 
 #: web/export.js:95
 msgid "This drill is available in the public library."
@@ -2739,6 +2741,7 @@ msgstr "Impossible de charger les plans d’entraînement."
 msgid "Could not sign out. Try again."
 msgstr "Impossible de se déconnecter. Réessayez."
 
+#: web/admin-promotions.js:26
 
 #, python-format
 msgid "Delete the promotion code “%(code)s”? Existing subscriptions will remain active."
@@ -2807,6 +2810,7 @@ msgstr "Quel exercice voulez-vous créer?"
 msgid "e.g. Half-ice U11 passing drill with one goalie and three cones"
 msgstr "Ex. Exercice de passes M11 sur une demi-patinoire avec un gardien et trois cônes"
 
+#: web/editor-ai.js:132
 #: src/hockeyplanner/templates/editor_ai.html:1
 msgid "Generate drill"
 msgstr "Générer l’exercice"
@@ -3013,6 +3017,7 @@ msgstr "Position dans l’animation"
 msgid "Duration"
 msgstr "Durée"
 
+#: web/admin.js:104
 #: src/hockeyplanner/templates/base.html:1
 msgid "Groups"
 msgstr "Groupes"
@@ -3178,7 +3183,7 @@ msgstr "Glissez sur la patinoire pour délimiter une station de pratique."
 
 #: web/editor.js:1
 msgid "Drag a corner to resize the station, or drag its border to move it."
-msgstr "Glissez un coin pour redimensionner la station ou sa bordure pour la déplacer."
+msgstr "Faites glisser un coin pour redimensionner la station, ou sa bordure pour la déplacer."
 
 #: web/drawing.js:1
 #, python-format
@@ -3191,7 +3196,7 @@ msgstr "Les stations de pratique ne peuvent pas se chevaucher."
 
 #: src/hockeyplanner/templates/admin_system.html:1
 msgid "Failed emails"
-msgstr "Courriels en échec"
+msgstr "Échecs d’envoi de courriels"
 
 #: web/admin-email-failures.js:1
 msgid "Email confirmation"
@@ -3211,7 +3216,7 @@ msgstr "Demande expirée ou indisponible"
 
 #: web/admin-email-failures.js:1
 msgid "Delivery uncertain · retry unavailable"
-msgstr "Livraison incertaine · nouvelle tentative indisponible"
+msgstr "Envoi incertain · impossible de réessayer"
 
 #: web/admin-email-failures.js:1
 msgid "Retry delivery"
@@ -3223,4 +3228,116 @@ msgstr "Aucun échec d’envoi enregistré."
 
 #: src/hockeyplanner/failed_email.py:1
 msgid "This email can no longer be retried."
-msgstr "Cet envoi ne peut plus être réessayé."
+msgstr "Ce courriel ne peut plus être renvoyé."
+
+#: src/hockeyplanner/templates/editor.html
+msgid "This drill will be published in the public drill library after approval by the platform editorial team."
+msgstr "Cet exercice sera publié dans la bibliothèque publique après validation par l’équipe éditoriale de la plateforme."
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Drill submissions"
+msgstr "Exercices soumis"
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Submitted by %(username)s"
+msgstr "Soumis par %(username)s"
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Approve and publish"
+msgstr "Approuver et publier"
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Decline submission"
+msgstr "Refuser la soumission"
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "There are no drills awaiting editorial review."
+msgstr "Aucun exercice n’est en attente de validation."
+
+#: src/hockeyplanner/library.py
+msgid "The drill changed during review. Reload the page to review the latest version."
+msgstr "L’exercice a été modifié pendant la révision. Rechargez la page pour consulter la version à jour."
+
+#: web/editor.js
+msgid "Pending editorial review"
+msgstr "En attente de validation"
+
+#: web/editor.js
+msgid "Published on Platform"
+msgstr "Publié sur la plateforme"
+
+#: web/editor.js
+msgid "Submit the last saved version of this drill for editorial review?"
+msgstr "Soumettre la dernière version enregistrée de cet exercice pour validation?"
+
+#: web/editor.js
+msgid "Withdraw this drill from editorial review?"
+msgstr "Retirer cet exercice de la file de validation?"
+
+#: web/editor.js
+msgid "Submit for review"
+msgstr "Soumettre pour validation"
+
+#: web/editor.js
+msgid "Withdraw submission"
+msgstr "Retirer la demande"
+
+#: web/editor.js
+msgid "Drill submitted for editorial review."
+msgstr "L’exercice a été soumis pour validation."
+
+#: web/editor.js
+msgid "Drill submission withdrawn."
+msgstr "La demande de publication a été retirée."
+
+#: web/admin-platform-drills.js
+msgid "Publish this drill in the public library?"
+msgstr "Publier cet exercice dans la bibliothèque publique?"
+
+#: web/admin-platform-drills.js
+msgid "Decline this drill submission?"
+msgstr "Refuser la publication de cet exercice?"
+
+#: web/admin-platform-drills.js
+msgid "Drill submission declined."
+msgstr "La demande de publication a été refusée."
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Edit editorial copy"
+msgstr "Modifier la copie éditoriale"
+
+#: src/hockeyplanner/templates/share.html web/drill-library.js web/export.js web/plan-viewer.js
+msgid "Original author: %(username)s"
+msgstr "Auteur d’origine : %(username)s"
+
+#: web/editor.js
+msgid "Save editorial copy"
+msgstr "Enregistrer la copie éditoriale"
+
+#: web/editor.js
+msgid "Editorial copy saved."
+msgstr "Copie éditoriale enregistrée."
+
+#: web/editor.js
+msgid "Submit a copy of the last saved version for editorial review? Your original drill will stay in your library."
+msgstr "Voulez-vous soumettre une copie de la dernière version enregistrée pour validation? L’original restera dans votre bibliothèque."
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Published platform drills"
+msgstr "Exercices publiés sur la plateforme"
+
+#: src/hockeyplanner/library.py
+msgid "Only the editorial team can remove published platform drills."
+msgstr "Seule l’équipe éditoriale peut retirer les exercices publiés sur la plateforme."
+
+#: src/hockeyplanner/templates/editor.html web/editor.js
+msgid "Share with the platform"
+msgstr "Partager avec la plateforme"
+
+#: web/editor.js
+msgid "Could not submit the drill for editorial review."
+msgstr "Impossible de soumettre l’exercice pour validation."
+
+#: src/hockeyplanner/api.py:426
+msgid "A drill is already being generated. Try again shortly."
+msgstr "La génération d’un exercice est déjà en cours. Réessayez dans un instant."

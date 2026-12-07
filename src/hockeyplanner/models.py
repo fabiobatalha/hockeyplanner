@@ -160,6 +160,13 @@ class SubscriptionExpiration(BaseModel):
     expires_on: date
 
 
+class PlatformDrillReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    revision: Annotated[int, Field(gt=0)]
+    approve: bool
+
+
 class FreePlanLimitUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -258,6 +265,13 @@ class DrillDraft(BaseModel):
 
 class Drill(DrillDraft):
     id: UUID
+
+
+class PlatformDrillEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    revision: Annotated[int, Field(gt=0)]
+    drill: Drill
 
 
 class DrillGenerationRequest(BaseModel):

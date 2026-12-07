@@ -25,8 +25,8 @@ export function copyPlatformDrill(source, id) {
   return request(platformDrillPath(source) + '/copy', 'POST', { id })
 }
 
-export function flagPlatformDrill(id, enabled) {
-  return request('drills/' + encodeURIComponent(id) + '/platform', enabled ? 'PUT' : 'DELETE')
+export function submitPlatformDrill(id) {
+  return request('drills/' + encodeURIComponent(id) + '/platform', 'POST')
 }
 
 export function saveRecord(collection, record) {

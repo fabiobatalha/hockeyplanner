@@ -143,7 +143,7 @@ function drawDrillRink(ctx, activity, center, top, scale) {
   ctx.restore()
 }
 
-function* makePages(activity, paper, { logo, planName = '', codes = [], signup, notice = '', platform = false } = {}) {
+function* makePages(activity, paper, { logo, planName = '', codes = [], signup, notice = '', platform = false, author } = {}) {
   const margin = 32
   const pageWidth = width + 2 * margin
   const pageHeight = paper && Math.round(pageWidth * paper.height / paper.width)
@@ -156,6 +156,7 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
   measure.font = textFont
   const noticeLines = signup && notice ? wrap(measure, notice, width - 160) : []
   const planHeading = planName ? wrap(measure, planName, width) : []
+  const attribution = author ? wrap(measure, gettext('Original author: %(username)s', { username: author }), width) : []
   const lines = activity.description.trim() ? wrap(measure, markdownText(activity.description), width) : []
   const visibleHeight = rinkHeight(activity.layout)
   const legend = paper ? movementLegend(activity.items) : []
@@ -169,7 +170,8 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
     const noticeTop = paper ? pdfDivider(pageCodes) + 18 : margin
     const headerTop = signup ? noticeTop + noticeHeight + 20 : noticeTop
     const titleTop = headerTop + planHeading.length * lineHeight + (planHeading.length ? 8 : 0)
-    const rinkTop = titleTop + title.length * 36 + 12
+    const authorTop = titleTop + title.length * 36
+    const rinkTop = authorTop + attribution.length * lineHeight + 12
     const footerTop = pageHeight - 65
     const rinkScale = paper ? Math.max(.3, Math.min(1, (footerTop - rinkTop - 24 - legendHeight) / visibleHeight)) : 1
     const legendTop = rinkTop + visibleHeight * rinkScale + 24
@@ -186,6 +188,8 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
       planHeading.forEach((line, i) => ctx.fillText(line, margin, headerTop + i * lineHeight))
       ctx.font = titleFont
       title.forEach((line, i) => ctx.fillText(line, margin, titleTop + i * 36))
+      ctx.font = textFont
+      attribution.forEach((line, i) => ctx.fillText(line, margin, authorTop + i * lineHeight))
       drawDrillRink(ctx, activity, pageWidth / 2, rinkTop, rinkScale)
       if (legend.length) drawMovementLegend(ctx, legend, margin, legendTop)
     }
@@ -253,12 +257,12 @@ async function makePdf(pages, paper) {
   return new Blob(parts, { type: 'application/pdf' })
 }
 
-export async function exportActivity(activity, format, token, { platform = false } = {}) {
+export async function exportActivity(activity, format, token, { platform = false, author = activity.platformAuthor } = {}) {
   const paper = format === 'pdf' ? portraitLetter : null
   const codes = token && activity.id ? [{ code: shareQr(token, 'drill/' + activity.id), label: gettext('Scan to view drill') }] : []
   const pages = makePages(activity, paper, paper ? {
-    logo: await loadPdfLogo(), codes, signup: signupQr(), platform, notice: codes.length && !platform ? publicDrillNotice : '',
-  } : undefined)
+    logo: await loadPdfLogo(), codes, signup: signupQr(), platform, author, notice: codes.length && !platform ? publicDrillNotice : '',
+  } : { author })
   const file = paper ? await makePdf(pages, paper) : await encodeCanvas(pages.next().value, 'image/png')
   download(file, activity.title, 'drill', format)
 }

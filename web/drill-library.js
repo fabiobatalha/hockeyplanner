@@ -9,6 +9,7 @@ import { markdownText, renderMarkdown } from './markdown.js'
 import { prepareLibrary } from './library-onboarding.js'
 import { appUrl } from './urls.js'
 import { setupDrillFilters } from './drill-filters.js'
+import { request } from './http.js'
 
 const get = id => document.getElementById(id)
 const filters = setupDrillFilters(refreshLibrary)
@@ -18,7 +19,7 @@ const layoutNames = { half: gettext('Half rink'), quarter: gettext('Quarter rink
 const drillType = entry => entry.platformSource ? 'platform' : 'personal'
 const typeLabels = { personal: gettext('Personal Drill'), platform: gettext('Platform Drill') }
 const freePdf = document.body.hasAttribute('data-free-pdf')
-const { accountId, accountRole } = get('library-page').dataset
+const canUnpublish = get('library-page').dataset.accountRole === 'poweruser'
 let activities = []
 let platforms = []
 
@@ -95,11 +96,9 @@ async function refreshRecords() {
 }
 
 function refreshLibrary() {
-  get('activity-count').textContent = activities.length
   const { active, matches } = filters.criteria()
-  const ownedPlatforms = new Map(platforms.filter(drill => String(drill.platformSource.ownerId) === accountId).map(drill => [drill.id, drill]))
-  const allDrills = [...activities.map(drill => ownedPlatforms.get(drill.id) ?? drill),
-    ...platforms.filter(drill => String(drill.platformSource.ownerId) !== accountId)]
+  const allDrills = [...activities, ...platforms]
+  get('activity-count').textContent = allDrills.length
   const visibleDrills = allDrills.filter(entry => {
     const entryType = drillType(entry)
     return matches(entry, entryType, typeLabels[entryType])
@@ -124,7 +123,7 @@ function refreshLibrary() {
     layout.className = 'library-rink-layout'
     layout.textContent = layoutNames[entry.layout] ?? gettext('Full rink')
     const platform = entry.platformSource
-    const own = !platform || String(platform.ownerId) === accountId
+    const own = !platform
     const badges = document.createElement('div')
     badges.className = 'drill-card-badges'
     const badge = document.createElement('span')
@@ -140,6 +139,12 @@ function refreshLibrary() {
       badges.append(level)
     }
     details.append(badges, heading, layout)
+    if (entry.platformAuthor) {
+      const author = document.createElement('p')
+      author.className = 'library-rink-layout'
+      author.textContent = gettext('Original author: %(username)s', { username: entry.platformAuthor })
+      details.append(author)
+    }
     if (entry.description?.trim()) details.append(drillDescription(entry.description))
     const actions = document.createElement('div')
     actions.className = 'actions'
@@ -163,7 +168,6 @@ function refreshLibrary() {
         return
       }
       activities = activities.filter(record => record.id !== entry.id)
-      if (platform) platforms = platforms.filter(drill => drill.platformSource.ownerId !== platform.ownerId || drill.id !== platform.drillId)
       refreshLibrary()
       search.focus()
     })
@@ -182,13 +186,28 @@ function refreshLibrary() {
       copy.className = 'primary'
       copy.setAttribute('aria-label', gettext('Copy %(title)s', { title: entry.title }))
       actions.append(copy)
-      if (accountRole !== 'poweruser') {
-        const preview = platformAction(gettext('Preview'), async () => {
-          const { token } = await platformDrillLink(platform)
-          location.assign(appUrl('share/' + token + '/drill/' + platform.drillId))
+      const preview = platformAction(gettext('Preview'), async () => {
+        const { token } = await platformDrillLink(platform)
+        const url = appUrl('share/' + token + '/drill/' + platform.drillId)
+        url.searchParams.set('from_library', 'account')
+        location.assign(url)
+      })
+      preview.setAttribute('aria-label', gettext('Preview %(title)s', { title: entry.title }))
+      actions.append(preview)
+      if (canUnpublish) {
+        const label = gettext('Unpublish drill')
+        const unpublish = platformAction(label, async () => {
+          if (!await confirmAction(gettext('Remove this drill from the platform library and disable its platform share link?'),
+            label, true)) return
+          await request('admin/platform-drills/' + platform.ownerId + '/' + platform.drillId, 'DELETE')
+          platforms = platforms.filter(record =>
+            record.platformSource.ownerId !== platform.ownerId || record.platformSource.drillId !== platform.drillId)
+          refreshLibrary()
+          search.focus()
+          showActionMessage(gettext('Drill unpublished.'))
         })
-        preview.setAttribute('aria-label', gettext('Preview %(title)s', { title: entry.title }))
-        actions.append(preview)
+        unpublish.className = 'danger-outline'
+        actions.append(unpublish)
       }
     }
     actions.append(downloadButton(entry, 'png', feedback), downloadButton(entry, 'pdf', feedback))

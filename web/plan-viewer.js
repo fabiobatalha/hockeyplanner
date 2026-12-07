@@ -11,6 +11,8 @@ const previous = document.getElementById('plan-viewer-prev')
 const next = document.getElementById('plan-viewer-next')
 const position = document.getElementById('plan-viewer-position')
 const fullscreen = document.getElementById('plan-viewer-fullscreen')
+const exit = viewer.querySelector('.plan-viewer-exit')
+const previewExitLabel = exit.textContent
 const canEnterFullscreen = Boolean(document.fullscreenEnabled && presentation.requestFullscreen)
 let displayedActivities = []
 let activityIndex = 0
@@ -21,9 +23,15 @@ export function currentPresentedDrill() {
   return displayedActivities[activityIndex]
 }
 
+function updateFullscreenControls() {
+  const active = document.fullscreenElement === presentation
+  fullscreen.hidden = !canEnterFullscreen || active
+  exit.textContent = active ? exit.dataset.fullscreenLabel : previewExitLabel
+  return active
+}
+
 document.addEventListener('fullscreenchange', () => {
-  fullscreen.hidden = !canEnterFullscreen || document.fullscreenElement === presentation
-  if (document.fullscreenElement === presentation) presentationWasFullscreen = true
+  if (updateFullscreenControls()) presentationWasFullscreen = true
   else if (presentationWasFullscreen) {
     presentationWasFullscreen = false
     if (viewer.open) viewer.close()
@@ -73,6 +81,11 @@ function showActivity(index) {
   const title = document.createElement('h3')
   title.textContent = activity.title
   heading.append(title)
+  if (activity.platformAuthor) {
+    const author = document.createElement('p')
+    author.textContent = gettext('Original author: %(username)s', { username: activity.platformAuthor })
+    heading.append(author)
+  }
   if (Number.isSafeInteger(activity.duration_minutes) && activity.duration_minutes > 0) {
     const duration = document.createElement('span')
     duration.className = 'plan-viewer-duration'
@@ -151,6 +164,6 @@ export function presentPlan(name, activities, { startIndex = 0, auto = false } =
   showActivity(startIndex)
   if (!viewer.open) viewer.showModal()
   viewerActivities.focus({ preventScroll: true })
-  fullscreen.hidden = !canEnterFullscreen || document.fullscreenElement === presentation
+  updateFullscreenControls()
   if (canEnterFullscreen && !auto && !fullscreen.hidden) enterFullscreen()
 }

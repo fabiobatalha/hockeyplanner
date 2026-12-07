@@ -1,7 +1,8 @@
 import { gettext, ngettext } from './i18n.js'
 import { confirmAction, showActionMessage } from './action-message.js'
 import { showPlanLimit } from './plan-limit.js'
-import { drillShareLink, flagPlatformDrill, saveRecord } from './library.js'
+import { drillShareLink, saveRecord, submitPlatformDrill } from './library.js'
+import { request } from './http.js'
 import { prepareLibrary } from './library-onboarding.js'
 import { appUrl } from './urls.js'
 import { newRecordId } from './record-id.js'
@@ -17,6 +18,8 @@ const rink = get('rink')
 const editorPage = get('editor-page')
 const demo = editorPage.hasAttribute('data-demo')
 const restoreDemo = editorPage.hasAttribute('data-restore-demo')
+const editorialOwner = editorPage.dataset.editorialOwner
+let editorialRevision = Number(editorPage.dataset.editorialRevision)
 const demoDraftKey = 'hockeyplanner.sample-drill'
 const initialDrill = JSON.parse(get('initial-drill').textContent)
 const ctx = rink.getContext('2d')
@@ -45,7 +48,7 @@ const rinkLayout = get('rink-layout')
 const description = await setupDescriptionEditor(get('description-editor'), get('description'), get('description-mode'))
 const save = get('save')
 const publicPdfLink = get('pdf-public-link')
-const publishPlatform = get('publish-platform')
+const sharePlatform = get('share-platform')
 const freePdf = document.body.hasAttribute('data-free-pdf')
 const saveCopy = get('save-copy')
 const copyDialog = get('copy-drill-dialog')
@@ -55,8 +58,8 @@ const copyCancel = get('cancel-copy-drill')
 const fresh = () => ({ id: null, title: '', description: '', layout: 'full', items: [] })
 
 let savingDrill = false
-let publishingDrill = false
-let published = false
+let submittingDrill = false
+let publication = ''
 let libraryReady = false
 let pendingDrillId
 let pendingCopyId
@@ -899,7 +902,7 @@ function drillSnapshot() {
 }
 
 const resetDrillGeneration = setupDrillGeneration(drillSnapshot, (draft, parts) => {
-  if (gesture || savingDrill || publishingDrill) return false
+  if (gesture || savingDrill || submittingDrill) return false
   if (parts.diagram) {
     remember()
     activity.layout = draft.layout
@@ -927,11 +930,11 @@ function confirmDiscard() {
   return confirmAction(gettext('Discard unsaved changes?'), gettext('Discard changes'), true)
 }
 
-function load(next, isPublished = false) {
+function load(next, publicationStatus = '') {
   pendingDrillId = undefined
   pendingCopyId = undefined
   if (publicPdfLink) publicPdfLink.checked = false
-  published = isPublished
+  publication = publicationStatus
   activity = structuredClone(next)
   baseline = JSON.stringify(activity)
   title.value = activity.title
@@ -946,7 +949,7 @@ function load(next, isPublished = false) {
 }
 
 get('new').addEventListener('click', async () => {
-  if (gesture || savingDrill || publishingDrill || (hasUnsavedChanges() && !await confirmDiscard())) return
+  if (gesture || savingDrill || submittingDrill || (hasUnsavedChanges() && !await confirmDiscard())) return
   if (demo) {
     load(initialDrill)
     return
@@ -960,41 +963,42 @@ get('new').addEventListener('click', async () => {
 })
 
 function updateSaveControls() {
-  if (!demo) save.textContent = activity.id ? gettext('Update Drill') : gettext('Save Drill')
-  save.disabled = saveCopy.disabled = !libraryReady || savingDrill || publishingDrill
-  saveCopy.hidden = !activity.id
+  if (!demo) save.textContent = editorialOwner ? gettext('Save editorial copy')
+    : activity.id ? gettext('Update Drill') : gettext('Save Drill')
+  save.disabled = saveCopy.disabled = !libraryReady || savingDrill || submittingDrill
+  saveCopy.hidden = Boolean(editorialOwner) || !activity.id
   if (publicPdfLink) publicPdfLink.disabled = !activity.id || savingDrill
-  if (publishPlatform) {
-    publishPlatform.checked = published
-    publishPlatform.disabled = !libraryReady || !activity.id || savingDrill || publishingDrill
-    publishPlatform.parentElement.title = activity.id ? gettext('Make this drill available to all users') : gettext('Save the drill first')
+  if (sharePlatform) {
+    sharePlatform.dataset.publication = publication
+    sharePlatform.disabled = Boolean(publication) || !libraryReady || !activity.id || savingDrill || submittingDrill
+    sharePlatform.textContent = publication === 'pending' ? gettext('Pending editorial review')
+      : publication === 'published' ? gettext('Published on Platform') : gettext('Share with the platform')
   }
   syncMobile()
 }
 
-publishPlatform?.addEventListener('change', async () => {
-  const enabled = publishPlatform.checked
-  publishingDrill = true
+sharePlatform?.addEventListener('click', async () => {
+  if (gesture || sharePlatform.disabled) return
+  submittingDrill = true
   updateSaveControls()
   try {
-    if (!await confirmAction(
-      enabled ? gettext('Make the saved drill available to all Hockey Planner users? They can copy, use, and share it.')
-        : gettext('Remove this drill from the platform library and disable its platform share link?'),
-      enabled ? gettext('Publish drill') : gettext('Unpublish drill'),
-    )) return
-    await flagPlatformDrill(activity.id, enabled)
-    published = enabled
-    showActionMessage(enabled ? gettext('Drill published to the platform.') : gettext('Drill unpublished.'))
+    if (!await confirmAction([
+      get('publish-platform-help').textContent,
+      gettext('Submit a copy of the last saved version for editorial review? Your original drill will stay in your library.'),
+    ].join('\n\n'), gettext('Submit for review'))) return
+    const result = await submitPlatformDrill(activity.id)
+    publication = result.status
+    showActionMessage(publication === 'published' ? gettext('Published on Platform') : gettext('Drill submitted for editorial review.'))
   } catch (error) {
-    showActionMessage(error.message || gettext('Could not update platform visibility.'))
+    showActionMessage(error.message || gettext('Could not submit the drill for editorial review.'))
   } finally {
-    publishingDrill = false
+    submittingDrill = false
     updateSaveControls()
   }
 })
 
 async function persistDrill(nameForCopy) {
-  if (gesture || savingDrill || publishingDrill || !libraryReady) return
+  if (gesture || savingDrill || submittingDrill || !libraryReady) return
   const makingCopy = nameForCopy !== undefined
   const newRecord = makingCopy || !activity.id
   activity.description = description.getValue()
@@ -1011,7 +1015,11 @@ async function persistDrill(nameForCopy) {
   updateSaveControls()
   copySubmit.disabled = copyCancel.disabled = copyName.disabled = true
   try {
-    await saveRecord('drills', saved)
+    if (editorialOwner) {
+      const result = await request('admin/platform-drills/' + editorialOwner + '/' + saved.id,
+        'PUT', { drill: saved, revision: editorialRevision })
+      editorialRevision = result.revision
+    } else await saveRecord('drills', saved)
     if (restoreDemo) clearDemoDraft()
     const count = get('activity-count')
     if (newRecord) count.textContent = Number(count.textContent) + 1
@@ -1023,9 +1031,11 @@ async function persistDrill(nameForCopy) {
       if (activity.title === originalTitle) activity.title = title.value = saved.title
       baseline = JSON.stringify(saved)
     }
-    history.replaceState(history.state, '', appUrl('editor/' + saved.id))
+    if (!editorialOwner) history.replaceState(history.state, '', appUrl('editor/' + saved.id))
     status('')
-    showActionMessage(makingCopy ? gettext('Saved a copy as “%(title)s”.', { title: saved.title }) : newRecord ? gettext('Drill saved to the library.') : gettext('Drill updated.'))
+    showActionMessage(editorialOwner ? gettext('Editorial copy saved.')
+      : makingCopy ? gettext('Saved a copy as “%(title)s”.', { title: saved.title })
+      : newRecord ? gettext('Drill saved to the library.') : gettext('Drill updated.'))
   } catch (error) {
     if (!showPlanLimit(error)) showActionMessage(error.message || gettext('Could not save the drill. Try again.'))
   } finally {
@@ -1142,10 +1152,10 @@ for (const format of ['png', 'pdf']) {
   })
 }
 
-load((restoreDemo ? readDemoDraft() : initialDrill) ?? fresh(), publishPlatform?.defaultChecked)
+load((restoreDemo ? readDemoDraft() : initialDrill) ?? fresh(), sharePlatform?.dataset.publication)
 fitRink()
 
-if (!demo) await prepareLibrary()
+if (!demo && !editorialOwner) await prepareLibrary()
 if (get('status').textContent === gettext('Loading the editor…')) status('')
 libraryReady = true
 updateSaveControls()

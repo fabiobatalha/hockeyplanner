@@ -26,14 +26,14 @@ if (cards.length) {
 }
 
 for (const card of cards) {
-  const { drill, token } = entries[Number(card.dataset.drillIndex)]
+  const { drill, token, author } = entries[Number(card.dataset.drillIndex)]
   card.prepend(activityThumbnail(drill))
   const button = card.querySelector('.public-drill-print')
   button.hidden = false
   button.addEventListener('click', async () => {
     button.disabled = true
     try {
-      await exportActivity(drill, 'pdf', token, { platform: true })
+      await exportActivity(drill, 'pdf', token, { platform: true, author })
     } catch {
       showActionMessage(gettext('Could not generate the PDF.'))
     } finally {

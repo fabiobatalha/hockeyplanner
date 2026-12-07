@@ -35,6 +35,14 @@ class Groups:
         with self.sessions() as session:
             return session.scalar(select(func.count()).select_from(PracticeGroup).where(self._participating(user_id)))
 
+    def counts_by_participant(self) -> dict[int, int]:
+        participants = select(PracticeGroup.owner_id.label("user_id"), PracticeGroup.id).union(
+            select(GroupMember.user_id, GroupMember.group_id)
+        ).subquery()
+        with self.sessions() as session:
+            rows = session.execute(select(participants.c.user_id, func.count()).group_by(participants.c.user_id))
+            return {user_id: count for user_id, count in rows}
+
     def list(self, user_id):
         with self.sessions() as session:
             rows = session.scalars(select(PracticeGroup).where(self._participating(user_id))

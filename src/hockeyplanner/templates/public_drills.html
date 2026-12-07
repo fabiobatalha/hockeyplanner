@@ -1,5 +1,13 @@
 {% extends "base.html" %}
 
+{% block styles %}
+{% if not user %}<link rel="stylesheet" href="{{ url_for('web_asset', filename='welcome.css') }}">{% endif %}
+{% endblock %}
+
+{% block header %}
+{% if user %}{{ super() }}{% else %}{% include "welcome_header.html" %}{% endif %}
+{% endblock %}
+
 {% block content %}
 <section aria-labelledby="public-drills-title">
   <div class="page-heading">
@@ -25,9 +33,10 @@
         </div>
         {% endif %}
         <h2>{{ entry.drill.title }}</h2>
+        {% if entry.author %}<p class="library-rink-layout">{{ gettext("Original author: %(username)s", username=entry.author) }}</p>{% endif %}
       </div>
       <div class="actions">
-        <a class="button-link" href="{{ url_for('pages.share', token=entry.token, drill_id=entry.drill.id) }}">{{ gettext("Preview") }}</a>
+        <a class="button-link" href="{{ url_for('pages.share', token=entry.token, drill_id=entry.drill.id, from_library=1) }}">{{ gettext("Preview") }}</a>
         <button type="button" class="public-drill-print" hidden>{{ gettext("Print Drill PDF") }}</button>
       </div>
     </article>

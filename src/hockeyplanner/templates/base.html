@@ -14,6 +14,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · Hockey Planner</title>
+  {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
   <meta name="description" content="{{ gettext('Draw hockey drills and organize your practice plans.') }}">
   <link rel="icon" type="image/png" href="{{ url_for('web_asset', filename='hockey-planner-icon.png') }}">
   {% block styles %}{% endblock %}
@@ -33,11 +34,11 @@
         {{ gettext("Editor") }}
       </a>
       <nav class="page-nav" aria-label="{{ gettext('Main navigation') }}">
-        <a href="{{ url_for('pages.drills') }}" {% if page == 'drills' %}aria-current="page"{% endif %}>{{ gettext("Drill Library") }} <span class="nav-count" id="activity-count">{{ counts.get('drills', 0) }}</span></a>
+        <a href="{{ url_for('pages.drills') }}" {% if page == 'drills' %}aria-current="page"{% endif %}>{{ gettext("Drill Library") }} <span class="nav-count" id="activity-count">{{ counts.get('drills', 0) + counts.get('platform_drills', 0) }}</span></a>
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
         <a href="{{ url_for('pages.groups') }}"{% if page == 'groups' %} aria-current="page"{% endif %}>{{ gettext("Groups") }} <span class="nav-count" id="group-count">{{ counts.get('groups', 0) }}</span></a>
         {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
+        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}

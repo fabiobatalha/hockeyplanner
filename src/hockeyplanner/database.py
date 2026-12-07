@@ -296,6 +296,43 @@ class PlatformDrill(Base):
     token: Mapped[str] = mapped_column(unique=True)
 
 
+class PlatformDrillSubmission(Base):
+    __tablename__ = "platform_drill_submissions"
+
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    drill_id: Mapped[str] = mapped_column(primary_key=True)
+
+
+class PlatformDrillCopy(Base):
+    __tablename__ = "platform_drill_copies"
+    __table_args__ = (UniqueConstraint("owner_id", "source_id"),)
+
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    drill_id: Mapped[str] = mapped_column(primary_key=True)
+    source_id: Mapped[str]
+    author: Mapped[str]
+    source_revision: Mapped[int]
+    revision: Mapped[int]
+    body: Mapped[str]
+
+
+class PublishedPlatformDrill(Base):
+    __tablename__ = "published_platform_drills"
+    __table_args__ = (UniqueConstraint("owner_public_id", "source_id"),)
+
+    owner_public_id: Mapped[UUID] = mapped_column(primary_key=True)
+    drill_id: Mapped[str] = mapped_column(primary_key=True)
+    source_id: Mapped[str]
+    author: Mapped[str]
+    source_revision: Mapped[int]
+    body: Mapped[str]
+    token: Mapped[str] = mapped_column(unique=True)
+
+    @property
+    def display_author(self) -> str | None:
+        return None if self.author.casefold() == "admin" else self.author
+
+
 def configured_database() -> URL | None:
     host = getenv("HOCKEYPLANNER_DB_HOST")
     if not host:
@@ -388,4 +425,34 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
                 select(columns.revision, owner, columns.collection, columns.id, columns.body),
             ))
             previous.drop(connection)
+        editorial_drills = select(PlatformDrill.owner_id, PlatformDrill.drill_id).union(
+            select(PlatformDrillSubmission.owner_id, PlatformDrillSubmission.drill_id)
+        ).subquery()
+        connection.execute(insert(PlatformDrillCopy.__table__).from_select(
+            ["owner_id", "drill_id", "source_id", "author", "source_revision", "revision", "body"],
+            select(editorial_drills.c.owner_id, editorial_drills.c.drill_id, editorial_drills.c.drill_id,
+                   User.username, LibraryRecord.revision, literal(1), LibraryRecord.body)
+            .join(User, User.id == editorial_drills.c.owner_id)
+            .join(LibraryRecord, (LibraryRecord.owner_id == editorial_drills.c.owner_id)
+                  & (LibraryRecord.id == editorial_drills.c.drill_id))
+            .where(LibraryRecord.collection == "drills", LibraryRecord.body.is_not(None),
+                   ~select(PlatformDrillCopy.drill_id).where(
+                       PlatformDrillCopy.owner_id == editorial_drills.c.owner_id,
+                       PlatformDrillCopy.drill_id == editorial_drills.c.drill_id,
+                   ).exists()),
+        ))
+        connection.execute(insert(PublishedPlatformDrill.__table__).from_select(
+            ["owner_public_id", "drill_id", "source_id", "author", "source_revision", "body", "token"],
+            select(UserPublicIdentity.public_id, PlatformDrill.drill_id, PlatformDrillCopy.source_id,
+                   PlatformDrillCopy.author, PlatformDrillCopy.source_revision, PlatformDrillCopy.body, PlatformDrill.token)
+            .select_from(PlatformDrill)
+            .join(UserPublicIdentity, UserPublicIdentity.user_id == PlatformDrill.owner_id)
+            .join(PlatformDrillCopy, (PlatformDrillCopy.owner_id == PlatformDrill.owner_id)
+                  & (PlatformDrillCopy.drill_id == PlatformDrill.drill_id)),
+        ))
+        connection.execute(delete(PlatformDrillCopy).where(select(PlatformDrill.drill_id).where(
+            PlatformDrill.owner_id == PlatformDrillCopy.owner_id,
+            PlatformDrill.drill_id == PlatformDrillCopy.drill_id,
+        ).exists()))
+        connection.execute(delete(PlatformDrill))
     return sessionmaker(engine, expire_on_commit=False)

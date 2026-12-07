@@ -8,38 +8,44 @@
     {% set rink_layout = drill.layout|default('full') if drill else 'full' %}
     {% set rink_width = 500 if rink_layout in ('half', 'quarter') else 1000 %}
     {% set rink_height = 268 if rink_layout == 'quarter' else 460 %}
-    <section id="editor-page" aria-labelledby="editor-title" data-account-id="{{ user.public_id if user else 'demo' }}"{% if demo %} data-demo data-save-url="{{ url_for('pages.demo_draft') if user else url_for('pages.register', next='/editor/demo-draft') }}"{% endif %}{% if restore_demo %} data-restore-demo{% endif %}>
+    <section id="editor-page" aria-labelledby="editor-title" data-account-id="{{ user.public_id if user else 'demo' }}"{% if demo %} data-demo data-save-url="{{ url_for('pages.demo_draft') if user else url_for('pages.register', next='/editor/demo-draft') }}"{% endif %}{% if restore_demo %} data-restore-demo{% endif %}{% if editorial %} data-editorial-owner="{{ editorial.ownerId }}" data-editorial-revision="{{ editorial.revision }}"{% endif %}>
       <section class="page-heading editor-heading">
         <div>
-          <h1 id="editor-title" tabindex="-1">{{ gettext("Try a sample drill") if demo else gettext("Drill Editor") }}</h1>
+          <h1 id="editor-title" tabindex="-1">{{ title if editorial else (gettext("Try a sample drill") if demo else gettext("Drill Editor")) }}</h1>
+          {% if editorial %}
+          {% if editorial.username|lower != 'admin' %}<p>{{ gettext("Original author: %(username)s", username=editorial.username) }}</p>{% endif %}
+          {% else %}
           <p>{{ gettext("Move a player, draw a pass, or preview the drill as your team would see it.") if demo else gettext("Draw drills and plan your on-ice practices.") }}</p>
+          {% endif %}
         </div>
         <button id="fullscreen" class="editor-fullscreen-button" type="button" aria-pressed="false">
           <span class="editor-fullscreen-icon" aria-hidden="true"></span>
           <span id="fullscreen-label">{{ gettext("Edit in fullscreen mode") }}</span>
         </button>
         <div class="actions">
-          {% if user and user.lifetime_access and not demo and not restore_demo %}
+          {% if user and user.lifetime_access and not demo and not restore_demo and not editorial %}
           <button id="open-ai-drill" class="editor-ai-button" type="button" aria-haspopup="dialog">
             <span class="editor-ai-icon" aria-hidden="true">✦</span>
             {{ gettext("Generate with AI") }}
           </button>
           {% endif %}
-          <button id="new" type="button">{{ gettext("Reset sample") if demo else gettext("＋ New") }}</button>
-          <button id="png" type="button"{% if demo %} hidden{% endif %}>{{ gettext("↓ PNG") }}</button>
-          <button id="pdf" type="button"{% if demo %} hidden{% endif %}>{{ gettext("↓ PDF") }}</button>
+          {% if editorial %}<a class="button-link" href="{{ url_for('pages.admin_platform_drills') }}">{{ gettext("Drill submissions") }}</a>{% endif %}
+          <button id="new" type="button"{% if editorial %} hidden{% endif %}>{{ gettext("Reset sample") if demo else gettext("＋ New") }}</button>
+          <button id="png" type="button"{% if demo or editorial %} hidden{% endif %}>{{ gettext("↓ PNG") }}</button>
+          <button id="pdf" type="button"{% if demo or editorial %} hidden{% endif %}>{{ gettext("↓ PDF") }}</button>
           {% if demo %}<button id="preview-demo" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
           {% if not demo %}<button id="preview-drill" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
-          <button id="save-copy" type="button" {% if not drill or not drill.id %}hidden{% endif %} disabled>{{ gettext("Save a Copy") }}</button>
-          {% if user.role == 'poweruser' %}
-          <label class="button-link editor-platform-toggle">
-            <input id="publish-platform" type="checkbox" {% if published %}checked{% endif %} disabled>
-            <span>{{ gettext("Publish to Platform") }}</span>
-          </label>
+          <button id="save-copy" type="button" {% if editorial or not drill or not drill.id %}hidden{% endif %} disabled>{{ gettext("Save a Copy") }}</button>
+          {% if user and not demo and not editorial %}
+          {% set publication_help = gettext("This drill will be published in the public drill library after approval by the platform editorial team.") %}
+          <button id="share-platform" type="button" data-publication="{{ publication }}" aria-describedby="publish-platform-help" disabled>
+            {{ gettext("Pending editorial review") if publication == 'pending' else gettext("Published on Platform") if publication == 'published' else gettext("Share with the platform") }}
+          </button>
+          <span id="publish-platform-help" hidden>{{ publication_help }}</span>
           {% endif %}
           <button id="save" class="primary" type="button" disabled>{{ (gettext("Continue to save") if user else gettext("Create an account to save")) if demo else (gettext('Update Drill') if drill and drill.id else gettext('Save Drill')) }}</button>
         </div>
-        {% if not free_pdf %}
+        {% if not free_pdf and not editorial %}
         <div class="drill-pdf-options">
           <label for="pdf-public-link">
             <input id="pdf-public-link" type="checkbox" aria-describedby="pdf-link-help" disabled>

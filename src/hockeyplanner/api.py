@@ -21,7 +21,7 @@ from .groups import Groups
 from .library import MODELS, CapacityExceeded, Library, PlanChanged, PlatformDrillNotFound, StationOverlap, valid_id
 from .models import PASSWORD_REQUIREMENTS, AccountDeletion, AccountUpdate, ConfirmEmail, EmailUpdate, ForgotPassword, LibraryImport, Login, PasswordChange, Registration, ResetPassword, PlanCopyRequest, PlanLinkClaim, PlanLinkPreview, PlanShareRequest, TierSelection
 from .password_reset import InvalidPasswordReset, PasswordResets
-from .models import FreePlanLimitUpdate, SubscriptionExpiration
+from .models import FreePlanLimitUpdate, PlatformDrillEdit, PlatformDrillReview, SubscriptionExpiration
 from .sharing import ShareNotFound, Sharing
 from .system_health import SystemHealth
 from .worker_health import WorkerHealth
@@ -330,7 +330,22 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
 
     @api.get("/admin/users")
     def list_users():
-        return jsonify(users=[admin_account_payload(user) for user in accounts.list_users() if user.username.casefold() != "admin"])
+        library_counts = library.counts_by_owner()
+        group_counts = groups.counts_by_participant()
+        users = []
+        for user in accounts.list_users():
+            if user.username.casefold() == "admin":
+                continue
+            counts = library_counts.get(user.id, {})
+            users.append({
+                **admin_account_payload(user),
+                "counts": {
+                    "drills": counts.get("drills", 0),
+                    "plans": counts.get("plans", 0),
+                    "groups": group_counts.get(user.id, 0),
+                },
+            })
+        return jsonify(users=users)
 
     def admin_account_payload(user):
         days = (user.expires_on - subscription_today()).days if user.expires_on is not None else None
@@ -504,20 +519,41 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
             return jsonify(token=sharing.create_drill_link(owner_id, drill_id))
         return jsonify(token=sharing.get_drill_link(owner_id, drill_id))
 
-    @api.route("/drills/<uuid:drill_id>/platform", methods=["PUT", "DELETE"])
-    def platform_drill_flag(drill_id):
-        library.flag_platform_drill(g.user.id, str(drill_id), request.method == "PUT")
+    @api.route("/drills/<uuid:drill_id>/platform", methods=["GET", "POST"])
+    def platform_drill_submission(drill_id):
+        if request.method == "GET":
+            return jsonify(status=library.platform_status(g.user.id, str(drill_id)))
+        return jsonify(status=library.submit_platform_drill(g.user.id, str(drill_id)))
+
+    @api.post("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>/review")
+    def review_platform_drill(owner_id, drill_id):
+        request.max_content_length = 4096
+        review = PlatformDrillReview.model_validate(request.get_json())
+        library.review_platform_submission(accounts.internal_id(owner_id), str(drill_id), review.revision, review.approve)
         return "", 204
+
+    @api.put("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>")
+    def edit_platform_drill(owner_id, drill_id):
+        edit = PlatformDrillEdit.model_validate(request.get_json())
+        revision = library.update_platform_submission(
+            accounts.internal_id(owner_id), str(drill_id), edit.revision, edit.drill,
+        )
+        return jsonify(revision=revision)
 
     @api.get("/platform-drills/<uuid:owner_id>/<uuid:drill_id>/link")
     def platform_drill_link(owner_id, drill_id):
-        return jsonify(token=library.platform_link(accounts.internal_id(owner_id), str(drill_id)))
+        return jsonify(token=library.platform_link(owner_id, str(drill_id)))
+
+    @api.delete("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>")
+    def remove_published_platform_drill(owner_id, drill_id):
+        library.remove_published_platform_drill(owner_id, str(drill_id))
+        return "", 204
 
     @api.post("/platform-drills/<uuid:owner_id>/<uuid:drill_id>/copy")
     def copy_platform_drill(owner_id, drill_id):
         request.max_content_length = 4096
         details = PlanCopyRequest.model_validate(request.get_json())
-        return jsonify(id=library.copy_platform_drill(g.user.id, accounts.internal_id(owner_id), str(drill_id), str(details.id))), 201
+        return jsonify(id=library.copy_platform_drill(g.user.id, owner_id, str(drill_id), str(details.id))), 201
 
     @api.post("/shared-plans/preview")
     def preview_plan_link():

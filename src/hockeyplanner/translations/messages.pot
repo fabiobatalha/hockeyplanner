@@ -288,6 +288,7 @@ msgstr ""
 msgid "Drill Library"
 msgstr ""
 
+#: web/admin.js:103
 #: src/hockeyplanner/pages.py:192 src/hockeyplanner/templates/base.html:34
 #: src/hockeyplanner/templates/plans.html:6
 msgid "Practice Plans"
@@ -463,6 +464,7 @@ msgstr ""
 msgid "Valid through %(date)s"
 msgstr ""
 
+#: web/admin.js:102
 #: src/hockeyplanner/templates/account.html:27
 #: src/hockeyplanner/templates/membership.html:18
 #: src/hockeyplanner/templates/membership.html:33
@@ -1361,7 +1363,7 @@ msgid "Enter Fullscreen"
 msgstr ""
 
 #: src/hockeyplanner/templates/plan_viewer.html:9
-msgid "Exit Presentation"
+msgid "Exit preview"
 msgstr ""
 
 #: src/hockeyplanner/templates/plan_viewer.html:13
@@ -2557,6 +2559,7 @@ msgstr ""
 msgid "Could not sign out. Try again."
 msgstr ""
 
+#: web/admin-promotions.js:26
 
 #, python-format
 msgid "Delete the promotion code “%(code)s”? Existing subscriptions will remain active."
@@ -2625,6 +2628,7 @@ msgstr ""
 msgid "e.g. Half-ice U11 passing drill with one goalie and three cones"
 msgstr ""
 
+#: web/editor-ai.js:132
 #: src/hockeyplanner/templates/editor_ai.html:1
 msgid "Generate drill"
 msgstr ""
@@ -2831,6 +2835,7 @@ msgstr ""
 msgid "Duration"
 msgstr ""
 
+#: web/admin.js:104
 #: src/hockeyplanner/templates/base.html:1
 msgid "Groups"
 msgstr ""
@@ -3041,4 +3046,116 @@ msgstr ""
 
 #: src/hockeyplanner/failed_email.py:1
 msgid "This email can no longer be retried."
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html
+msgid "This drill will be published in the public drill library after approval by the platform editorial team."
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Drill submissions"
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Submitted by %(username)s"
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Approve and publish"
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Decline submission"
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "There are no drills awaiting editorial review."
+msgstr ""
+
+#: src/hockeyplanner/library.py
+msgid "The drill changed during review. Reload the page to review the latest version."
+msgstr ""
+
+#: web/editor.js
+msgid "Pending editorial review"
+msgstr ""
+
+#: web/editor.js
+msgid "Published on Platform"
+msgstr ""
+
+#: web/editor.js
+msgid "Submit the last saved version of this drill for editorial review?"
+msgstr ""
+
+#: web/editor.js
+msgid "Withdraw this drill from editorial review?"
+msgstr ""
+
+#: web/editor.js
+msgid "Submit for review"
+msgstr ""
+
+#: web/editor.js
+msgid "Withdraw submission"
+msgstr ""
+
+#: web/editor.js
+msgid "Drill submitted for editorial review."
+msgstr ""
+
+#: web/editor.js
+msgid "Drill submission withdrawn."
+msgstr ""
+
+#: web/admin-platform-drills.js
+msgid "Publish this drill in the public library?"
+msgstr ""
+
+#: web/admin-platform-drills.js
+msgid "Decline this drill submission?"
+msgstr ""
+
+#: web/admin-platform-drills.js
+msgid "Drill submission declined."
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Edit editorial copy"
+msgstr ""
+
+#: src/hockeyplanner/templates/share.html web/drill-library.js web/export.js web/plan-viewer.js
+msgid "Original author: %(username)s"
+msgstr ""
+
+#: web/editor.js
+msgid "Save editorial copy"
+msgstr ""
+
+#: web/editor.js
+msgid "Editorial copy saved."
+msgstr ""
+
+#: web/editor.js
+msgid "Submit a copy of the last saved version for editorial review? Your original drill will stay in your library."
+msgstr ""
+
+#: src/hockeyplanner/templates/admin_platform_drills.html
+msgid "Published platform drills"
+msgstr ""
+
+#: src/hockeyplanner/library.py
+msgid "Only the editorial team can remove published platform drills."
+msgstr ""
+
+#: src/hockeyplanner/templates/editor.html web/editor.js
+msgid "Share with the platform"
+msgstr ""
+
+#: web/editor.js
+msgid "Could not submit the drill for editorial review."
+msgstr ""
+
+#: src/hockeyplanner/api.py:426
+msgid "A drill is already being generated. Try again shortly."
 msgstr ""

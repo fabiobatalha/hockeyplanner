@@ -21,7 +21,7 @@
     <button id="auth-submit" class="primary auth-submit" type="submit" disabled>{{ gettext("Create account") }}</button>
   </form>
   <div class="auth-card-footer">
-    <a id="registration-sign-in" class="button-link" href="{{ url_for('pages.login', next=next_path or None) }}">{{ gettext("Back to sign in") }}</a>
+    <a id="registration-sign-in" class="button-link auth-sign-in" href="{{ url_for('pages.login', next=next_path or None) }}">{{ gettext("Back to sign in") }}</a>
   </div>
 </section>
 {% endblock %}

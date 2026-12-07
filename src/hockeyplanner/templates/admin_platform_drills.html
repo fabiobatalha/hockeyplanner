@@ -1,0 +1,24 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+{% for entry in submissions %}
+<article class="card admin-drill-submission" data-submission-index="{{ loop.index0 }}">
+  <h2>{{ entry.drill.title }}</h2>
+  <p>{{ gettext("Submitted by %(username)s", username=entry.username) }}</p>
+  <div class="plan-preview-drill">
+    <div class="formatted-description">{{ entry.drill.description }}</div>
+  </div>
+  <div class="actions">
+    <a class="button-link" href="{{ url_for('pages.edit_platform_drill', owner_id=entry.ownerId, drill_id=entry.drill.id) }}">{{ gettext("Edit editorial copy") }}</a>
+    <button type="button" class="primary" data-review="approve" disabled>{{ gettext("Approve and publish") }}</button>
+    <button type="button" data-review="reject" disabled>{{ gettext("Decline submission") }}</button>
+  </div>
+</article>
+{% endfor %}
+<p id="empty-submissions"{% if submissions %} hidden{% endif %}>{{ gettext("There are no drills awaiting editorial review.") }}</p>
+<script id="drill-submissions" type="application/json">{{ submissions|tojson }}</script>
+{% endblock %}
+
+{% block admin_scripts %}
+<script type="module" src="{{ url_for('web_asset', filename='admin-platform-drills.js') }}"></script>
+{% endblock %}

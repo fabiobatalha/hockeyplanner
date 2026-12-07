@@ -6,7 +6,7 @@
     <nav aria-label="{{ gettext('Explore Hockey Planner') }}">
       <a href="{{ url_for('pages.index') if page != 'welcome' else '' }}#about">{{ gettext("About us") }}</a>
       {% if page == 'login' %}
-      <a class="welcome-sign-in" href="{{ url_for('pages.index') }}"><span aria-hidden="true">←</span> {{ gettext("Home") }}</a>
+      <a class="welcome-back-home" href="{{ url_for('pages.index') }}"><span aria-hidden="true">←</span> {{ gettext("Home") }}</a>
       {% else %}
       <a class="welcome-sign-in" href="{{ url_for('pages.login', next=next_path or None) }}">{{ gettext("Sign in") }} <span aria-hidden="true">↗</span></a>
       {% endif %}

@@ -96,7 +96,22 @@ function setupAdmin(currentUserId) {
     const email = document.createElement('p')
     email.className = 'admin-account-email'
     email.textContent = user.email ?? gettext('No email on file')
-    identity.append(heading, email)
+    const counts = document.createElement('dl')
+    counts.className = 'admin-account-counts'
+    for (const [key, label] of [
+      ['drills', gettext('Drills')],
+      ['plans', gettext('Practice Plans')],
+      ['groups', gettext('Groups')],
+    ]) {
+      const item = document.createElement('div')
+      const term = document.createElement('dt')
+      term.textContent = label
+      const value = document.createElement('dd')
+      value.textContent = user.counts[key]
+      item.append(term, value)
+      counts.append(item)
+    }
+    identity.append(heading, email, counts)
     header.append(identity)
     card.append(header)
     const plans = new Map([['free', gettext('Free')], ['full', gettext('Full Access')], ['pending', gettext('Plan not selected')]])
