@@ -14,7 +14,8 @@ from .accounts import SESSION_AGE, AccountNotFound, Accounts, AdministrationDeni
 from .database import subscription_today
 from .drill_generation import MAX_IMAGE_BYTES, DrillGenerationError, DrillGenerator, GenerationPaused, image_media_type
 from .email_confirmation import ConfirmationError, EmailConfirmations
-from .email_tasks import EmailDeliveryError
+from .email_tasks import EmailDeliveryError, EmailTasks
+from .failed_email import FailedEmails
 from .i18n import language_tag
 from .groups import Groups
 from .library import MODELS, CapacityExceeded, Library, PlanChanged, PlatformDrillNotFound, StationOverlap, valid_id
@@ -52,7 +53,8 @@ def session_token() -> str | None:
 
 def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations,
                resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth, promotions: Promotions,
-               system_health: SystemHealth, drill_generator: DrillGenerator, groups: Groups) -> Blueprint:
+               system_health: SystemHealth, drill_generator: DrillGenerator, groups: Groups,
+               failures: FailedEmails, email_tasks: EmailTasks) -> Blueprint:
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
 
@@ -344,6 +346,21 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         health["drill_generation"] = (drill_generator.status() if health["database"]["status"] == "healthy"
                                       else {"state": "unknown"})
         return jsonify(health)
+
+    @api.get("/admin/email-failures")
+    def failed_emails():
+        return jsonify(emails=failures.list())
+
+    @api.post("/admin/email-failures/<uuid:email_id>/retry")
+    def retry_failed_email(email_id):
+        from .subscription_worker import retry_subscription
+
+        failures.retry(str(email_id), email_tasks, {
+            "confirmation": confirmations.retry_delivery,
+            "password_reset": resets.retry_delivery,
+            "subscription": lambda *args: retry_subscription(failures.sessions, *args),
+        })
+        return "", 202
 
     @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])
     def drill_generation_status():

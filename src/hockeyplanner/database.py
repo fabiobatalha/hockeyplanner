@@ -161,6 +161,21 @@ class DrillGenerationPause(Base):
     retry_at: Mapped[int | None]
 
 
+class FailedEmail(Base):
+    __tablename__ = "failed_emails"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    kind: Mapped[str]
+    address: Mapped[str]
+    reference: Mapped[str]
+    language: Mapped[str]
+    occurred_at: Mapped[int] = mapped_column(index=True)
+    expires: Mapped[int | None]
+    error: Mapped[str]
+    state: Mapped[str]
+    retry_started: Mapped[int | None]
+
+
 class EmailDeliveryEvent(Base):
     __tablename__ = "email_delivery_events"
 

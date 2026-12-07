@@ -1784,3 +1784,10 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
   .groups-sidebar { position: static; }
   #group-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 }
+
+.email-failures { margin-top: 1rem; }
+#email-failures-status:not(:empty) { margin-top: .65rem; color: var(--muted); }
+#email-failures-list { list-style: none; padding: 0; margin: 0; }
+#email-failures-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem; padding-block: .75rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#email-failures-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+#email-failures-list li p { margin-top: .2rem; color: var(--muted); font-size: .85rem; }

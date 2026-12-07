@@ -4,13 +4,13 @@ import secrets
 import time
 from collections.abc import Callable
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from flask_babel import gettext
 
 from .accounts import Accounts, password_hash, token_hash
-from .database import PasswordResetRequest, User, UserAccess, UserEmail, UserLocale
+from .database import FailedEmail, PasswordResetRequest, User, UserAccess, UserEmail, UserLocale
 from .email_confirmation import public_email_link, send_email
 from .email_layout import illustrated_email
 from .email_tasks import EmailDeliveryError, EmailTasks
@@ -41,10 +41,12 @@ def smtp_password_reset(address: str, token: str, *, language: str = "en") -> No
 
 
 class PasswordResets:
-    def __init__(self, sessions: sessionmaker[Session], send: Callable[[str, str], None], tasks: EmailTasks) -> None:
+    def __init__(self, sessions: sessionmaker[Session], send: Callable[[str, str], None], tasks: EmailTasks,
+                 failures=None) -> None:
         self.sessions = sessions
         self.send = send
         self.tasks = tasks
+        self.failures = failures
 
     def request(self, email: str, language: str = "en") -> None:
         token = secrets.token_urlsafe(32)
@@ -93,20 +95,36 @@ class PasswordResets:
         with self.sessions.begin() as session:
             session.execute(delete(PasswordResetRequest).where(PasswordResetRequest.token_hash == digest))
 
-    def _deliver(self, user_id: int, digest: bytes, address: str, token: str, language: str) -> bool:
+    def _deliver(self, user_id: int, digest: bytes, address: str, token: str, language: str, *, retry=False) -> bool:
+        with self.sessions() as session:
+            pending = session.get(PasswordResetRequest, user_id)
+            if pending is None or pending.token_hash != digest or pending.expires <= int(time.time()):
+                return False
+            expires = pending.expires
         try:
-            with self.sessions() as session:
-                pending = session.get(PasswordResetRequest, user_id)
-                if pending is None or pending.token_hash != digest or pending.expires <= int(time.time()):
-                    return False
             if self.send is smtp_password_reset:
                 smtp_password_reset(address, token, language=language)
             else:
                 self.send(address, token)
             return True
-        except Exception:
-            self._discard(digest)
+        except Exception as error:
+            if self.failures and not retry:
+                self.failures.record("password_reset", address, digest.hex(), language, expires, error)
             raise
+
+    def retry_delivery(self, email_id, reference, address, language):
+        token = secrets.token_urlsafe(32)
+        digest = token_hash(token)
+        with self.sessions.begin() as session:
+            pending = session.scalar(select(PasswordResetRequest).where(
+                PasswordResetRequest.token_hash == bytes.fromhex(reference),
+            ).with_for_update())
+            if pending is None or pending.expires <= int(time.time()) or pending.email_key != address.casefold():
+                return False
+            user_id = pending.user_id
+            pending.token_hash = digest
+            session.execute(update(FailedEmail).where(FailedEmail.id == email_id).values(reference=digest.hex()))
+        return self._deliver(user_id, digest, address, token, language, retry=True)
 
     def reset(self, change: ResetPassword) -> None:
         with self.sessions.begin() as session:

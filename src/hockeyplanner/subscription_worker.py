@@ -1,5 +1,5 @@
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from time import monotonic, sleep, time
 from urllib.parse import urljoin
 
@@ -14,6 +14,7 @@ from .database import (
 from .email_confirmation import send_email, smtp_settings
 from .email_layout import illustrated_email
 from .email_tasks import EmailDeliveryError, EmailNotSubmitted
+from .failed_email import FailedEmails
 from .i18n import LANGUAGES, email_text
 from .public_urls import public_base_url
 from .system_health import SystemHealth
@@ -25,12 +26,11 @@ REMINDER_DAYS = 30
 POLL_SECONDS = 3600
 
 
-def send_due_reminders(sessions, send=send_email, heartbeat=None, record_delivery=None) -> bool:
+def send_due_reminders(sessions, send=send_email, heartbeat=None, record_delivery=None, failures=None, retry=None) -> bool:
     today = subscription_today()
     account_link = urljoin(public_base_url(), "account")
     with sessions() as session:
-        due = session.execute(
-            select(MembershipExpiration.user_id, MembershipExpiration.expires_on, UserEmail.address, UserLocale.language)
+        query = (select(MembershipExpiration.user_id, MembershipExpiration.expires_on, UserEmail.address, UserLocale.language)
             .join(UserMembership, UserMembership.user_id == MembershipExpiration.user_id)
             .join(UserAccess, UserAccess.user_id == MembershipExpiration.user_id)
             .join(UserEmail, UserEmail.user_id == MembershipExpiration.user_id)
@@ -42,12 +42,20 @@ def send_due_reminders(sessions, send=send_email, heartbeat=None, record_deliver
             .where(UserMembership.tier == "full", UserAccess.enabled.is_(True),
                    MembershipExpiration.expires_on.between(today, today + timedelta(days=REMINDER_DAYS)),
                    SubscriptionReminder.user_id.is_(None))
-        ).all()
+        )
+        if retry is not None:
+            user_id, expiration, address = retry
+            query = query.where(MembershipExpiration.user_id == user_id,
+                                MembershipExpiration.expires_on == expiration, UserEmail.address == address)
+        due = session.execute(query).all()
+    if retry is not None and not due:
+        return False
     ok = True
     for user_id, expires_on, address, language in due:
         if heartbeat:
             heartbeat()
         language = language if language in LANGUAGES else "en"
+        reference = f"{user_id}:{expires_on.isoformat()}"
         subject = email_text(language, "Your Hockey Planner Full Access subscription expires soon")
         expiration_line = email_text(
             language, "Your Full Access subscription is active through %(date)s (UTC).",
@@ -67,6 +75,8 @@ def send_due_reminders(sessions, send=send_email, heartbeat=None, record_deliver
                 user_id=user_id, expires_on=expires_on,
             ).on_conflict_do_nothing())
             if not claim.rowcount:
+                if retry is not None:
+                    return False
                 continue
         # Claim before SMTP so a restart or an ambiguous SMTP response cannot cause a duplicate.
         try:
@@ -82,10 +92,21 @@ def send_due_reminders(sessions, send=send_email, heartbeat=None, record_deliver
             logger.error("Subscription reminder delivery failed (%s).", type(error.__cause__ or error).__name__)
             if record_delivery:
                 record_delivery(False)
+            if retry is not None:
+                raise
+            if failures:
+                failures.record("subscription", address, reference, language, None, error)
         else:
             if record_delivery:
                 record_delivery(True)
+            if failures:
+                failures.resolve("subscription", reference)
     return ok
+
+
+def retry_subscription(sessions, _email_id, reference, address, _language):
+    user_id, expiration = reference.split(":", 1)
+    return send_due_reminders(sessions, retry=(int(user_id), date.fromisoformat(expiration), address))
 
 
 def main() -> None:
@@ -96,6 +117,7 @@ def main() -> None:
     sessions = open_database(database)
     health = WorkerHealth(sessions)
     system_health = SystemHealth(sessions)
+    failures = FailedEmails(sessions)
     next_check = monotonic()
     logger.info("Subscription reminder worker started.")
     while True:
@@ -105,7 +127,7 @@ def main() -> None:
                 try:
                     smtp_settings()
                     ok = send_due_reminders(sessions, heartbeat=lambda: health.heartbeat(SUBSCRIPTION_WORKER),
-                                            record_delivery=system_health.record_email)
+                                            record_delivery=system_health.record_email, failures=failures)
                 except (EmailDeliveryError, OSError, SQLAlchemyError) as error:
                     ok = False
                     logger.error("Subscription reminder scan failed (%s).", type(error).__name__)

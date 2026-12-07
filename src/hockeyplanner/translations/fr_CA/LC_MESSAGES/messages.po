@@ -3188,3 +3188,39 @@ msgstr "Station %(letter)s"
 #: web/editor.js:1 src/hockeyplanner/library.py:1
 msgid "Practice stations cannot overlap."
 msgstr "Les stations de pratique ne peuvent pas se chevaucher."
+
+#: src/hockeyplanner/templates/admin_system.html:1
+msgid "Failed emails"
+msgstr "Courriels en échec"
+
+#: web/admin-email-failures.js:1
+msgid "Email confirmation"
+msgstr "Confirmation de l’adresse courriel"
+
+#: web/admin-email-failures.js:1
+msgid "Password reset"
+msgstr "Réinitialisation du mot de passe"
+
+#: web/admin-email-failures.js:1
+msgid "Retry in progress"
+msgstr "Nouvelle tentative en cours"
+
+#: web/admin-email-failures.js:1
+msgid "Request expired or unavailable"
+msgstr "Demande expirée ou indisponible"
+
+#: web/admin-email-failures.js:1
+msgid "Delivery uncertain · retry unavailable"
+msgstr "Livraison incertaine · nouvelle tentative indisponible"
+
+#: web/admin-email-failures.js:1
+msgid "Retry delivery"
+msgstr "Réessayer l’envoi"
+
+#: web/admin-email-failures.js:1
+msgid "No failed emails recorded."
+msgstr "Aucun échec d’envoi enregistré."
+
+#: src/hockeyplanner/failed_email.py:1
+msgid "This email can no longer be retried."
+msgstr "Cet envoi ne peut plus être réessayé."

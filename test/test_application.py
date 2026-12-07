@@ -229,6 +229,39 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(client.put(path, json=overlap), 400)
         self.assertEqual(client.get("/api/library").json["drills"][0]["items"], drill["items"])
 
+    def test_admin_can_retry_definitively_failed_confirmation_without_storing_the_link(self):
+        from hockeyplanner.email_tasks import EmailNotSubmitted
+
+        self.account("admin")
+        self.account("coach")
+        sent = []
+
+        def deliver(address, code, token):
+            sent.append((address, code, token))
+            if len(sent) == 1:
+                raise EmailNotSubmitted("SMTP unavailable")
+
+        app = self.create_app(send_confirmation=deliver)
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        path = "/api/admin/email-failures"
+        with patch.object(self.email_tasks.executor, "submit", side_effect=lambda task, *args: task(*args)):
+            self.assert_status(guest.post("/api/register", json={
+                "username": "newcoach", "email": "newcoach@example.com", "password": PASSWORD,
+            }), 202)
+            self.assert_status(coach.get(path), 403)
+            entry, = admin.get(path).json["emails"]
+            self.assertEqual(entry["state"], "failed")
+            self.assertEqual(entry["address"], "newcoach@example.com")
+            self.assertNotIn(sent[0][2], str(entry))
+            retry = f"{path}/{entry['id']}/retry"
+            self.assert_status(coach.post(retry), 403)
+            self.assert_status(admin.post(retry), 202)
+            self.assertEqual(admin.get(path).json["emails"], [])
+            self.assertNotEqual(sent[0][2], sent[1][2])
+            self.assert_status(guest.post("/api/confirm-email", json={"token": sent[1][2], "code": sent[1][1]}), 200)
+
     def test_group_members_collaborate_on_the_same_plan_and_outsiders_cannot(self):
         for username in ("owner", "member", "outsider"):
             self.account(username)

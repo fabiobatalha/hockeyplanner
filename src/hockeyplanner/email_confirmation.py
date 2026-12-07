@@ -8,13 +8,13 @@ import time
 from collections.abc import Callable
 from email.message import EmailMessage
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from flask_babel import gettext
 
 from .accounts import Accounts, EmailTaken, IncorrectPassword, UsernameTaken, password_hash, token_hash
-from .database import EmailConfirmation, PasswordResetRequest, User, UserAccess, UserEmail
+from .database import EmailConfirmation, FailedEmail, PasswordResetRequest, User, UserAccess, UserEmail
 from .email_tasks import EmailDeliveryError, EmailNotSubmitted, EmailTasks
 from .email_layout import illustrated_email
 from .i18n import email_text
@@ -65,7 +65,10 @@ def smtp_settings() -> tuple[str, str, str, int]:
 
 def send_email(address: str, subject: str, body: str, *, html: str | None = None,
                inline_jpeg: tuple[str, bytes] | None = None) -> None:
-    host, sender, mode, port = smtp_settings()
+    try:
+        host, sender, mode, port = smtp_settings()
+    except EmailDeliveryError as error:
+        raise EmailNotSubmitted(str(error)) from error
     sending = False
     try:
         message = EmailMessage()
@@ -101,7 +104,8 @@ def send_email(address: str, subject: str, body: str, *, html: str | None = None
                 if sending or attempt == 2:
                     raise
     except (OSError, ValueError, smtplib.SMTPException) as error:
-        failure = EmailDeliveryError if sending else EmailNotSubmitted
+        rejected = isinstance(error, (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError))
+        failure = EmailDeliveryError if sending and not rejected else EmailNotSubmitted
         raise failure(gettext("Could not send the email. Try again later.")) from error
 
 
@@ -110,10 +114,12 @@ def code_hash(code: str, salt: bytes) -> bytes:
 
 
 class EmailConfirmations:
-    def __init__(self, sessions: sessionmaker[Session], send: Callable[[str, str, str], None], tasks: EmailTasks) -> None:
+    def __init__(self, sessions: sessionmaker[Session], send: Callable[[str, str, str], None], tasks: EmailTasks,
+                 failures=None) -> None:
         self.sessions = sessions
         self.send = send
         self.tasks = tasks
+        self.failures = failures
 
     @staticmethod
     def remove_expired(session: Session) -> None:
@@ -139,20 +145,37 @@ class EmailConfirmations:
         with self.sessions.begin() as session:
             session.execute(delete(EmailConfirmation).where(EmailConfirmation.token_hash == digest))
 
-    def _deliver(self, digest: bytes, address: str, token: str, code: str, language: str) -> bool:
+    def _deliver(self, digest: bytes, address: str, token: str, code: str, language: str, *, retry=False) -> bool:
+        with self.sessions() as session:
+            pending = session.get(EmailConfirmation, digest)
+            if pending is None or pending.expires <= int(time.time()):
+                return False
+            expires = pending.expires
         try:
-            with self.sessions() as session:
-                pending = session.get(EmailConfirmation, digest)
-                if pending is None or pending.expires <= int(time.time()):
-                    return False
             if self.send is smtp_confirmation:
                 smtp_confirmation(address, code, token, language=language)
             else:
                 self.send(address, code, token)
             return True
-        except Exception:
-            self._discard(digest)
+        except Exception as error:
+            if self.failures and not retry:
+                self.failures.record("confirmation", address, digest.hex(), language, expires, error)
             raise
+
+    def retry_delivery(self, email_id, reference, address, language):
+        token = secrets.token_urlsafe(32)
+        digest = token_hash(token)
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        salt = secrets.token_bytes(16)
+        with self.sessions.begin() as session:
+            pending = session.get(EmailConfirmation, bytes.fromhex(reference), with_for_update=True)
+            if pending is None or pending.expires <= int(time.time()) or pending.email != address:
+                return False
+            pending.token_hash = digest
+            pending.code_salt = salt
+            pending.code_digest = code_hash(code, salt)
+            session.execute(update(FailedEmail).where(FailedEmail.id == email_id).values(reference=digest.hex()))
+        return self._deliver(digest, address, token, code, language, retry=True)
 
     def _queue(self, pending: EmailConfirmation, token: str, code: str, language: str) -> None:
         try:

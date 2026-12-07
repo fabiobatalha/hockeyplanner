@@ -14,6 +14,7 @@ from .database import configured_database, open_database
 from .drill_generation import DrillGenerator
 from .email_confirmation import EmailConfirmations, smtp_confirmation
 from .email_tasks import EmailTasks
+from .failed_email import FailedEmails
 from .groups import Groups
 from .library import Library
 from .i18n import LANGUAGES, PlannerDomain, browser_catalog, language_tag, request_language
@@ -64,7 +65,8 @@ def create_app(
     sessions = open_database(data_file or configured_database() or PROJECT_DIR / "data" / "hockeyplanner.sqlite3")
     system_health = SystemHealth(sessions)
     email_tasks = EmailTasks(record_delivery=system_health.record_email)
-    confirmations = EmailConfirmations(sessions, send_confirmation, email_tasks)
+    failures = FailedEmails(sessions)
+    confirmations = EmailConfirmations(sessions, send_confirmation, email_tasks, failures)
     confirmations.cleanup()
     library, accounts, sharing = Library(sessions), Accounts(sessions), Sharing(sessions)
     groups = Groups(sessions, library)
@@ -72,8 +74,8 @@ def create_app(
     babel.domain_instance = PlannerDomain()
     app.register_blueprint(create_api(
         library, accounts, sharing, confirmations,
-        PasswordResets(sessions, send_password_reset, email_tasks), secure_cookies, WorkerHealth(sessions), Promotions(sessions),
-        system_health, DrillGenerator(sessions), groups,
+        PasswordResets(sessions, send_password_reset, email_tasks, failures), secure_cookies, WorkerHealth(sessions), Promotions(sessions),
+        system_health, DrillGenerator(sessions), groups, failures, email_tasks,
     ))
 
     app.register_blueprint(create_pages(accounts, library, sharing, groups, public_root))
