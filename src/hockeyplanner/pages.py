@@ -3,11 +3,11 @@
 import re
 from os import getenv
 from typing import get_args
-
-from flask_babel import format_date, gettext, ngettext
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 from urllib.parse import urlsplit
 from xml.etree.ElementTree import Element, SubElement, tostring
+
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask_babel import format_date, gettext, ngettext
 
 from .accounts import AccountNotFound, Accounts
 from .api import session_token
@@ -20,16 +20,23 @@ from .library import Library, PlatformDrillNotFound
 from .models import DrillLevel
 from .sharing import ShareNotFound, Sharing
 
-
 TOKEN = r"[A-Za-z0-9_-]{43}"
 UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
-    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?|drills|plans|groups|admin(?:/(?:users|workers|system|integrations|limits|promotions|platform-drills))?|account|membership"
+    rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?"
+    r"|drills|plans|groups|admin(?:/(?:users|workers|system|integrations|limits|promotions"
+    r"|platform-drills))?|account|membership"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
 
-def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practice_groups: Groups, public_root: str) -> Blueprint:
+def create_pages(
+    accounts: Accounts,
+    library: Library,
+    sharing: Sharing,
+    practice_groups: Groups,
+    public_root: str,
+) -> Blueprint:
     """Register localized page routes with account-aware access and navigation."""
     pages = Blueprint("pages", __name__)
     tag_manager_id = getenv("HOCKEYPLANNER_GTM_CONTAINER_ID", "").strip()
@@ -61,7 +68,11 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
             counts["groups"] = practice_groups.count(user.id)
         tracked = page in tracked_pages and not request.query_string and not request.view_args
         return render_template(
-            f"{page}.html", page=page, title=title, user=user, counts=counts,
+            f"{page}.html",
+            page=page,
+            title=title,
+            user=user,
+            counts=counts,
             tag_manager_id=tag_manager_id if tracked else "",
             analytics_id=measurement_id if tracked and not tag_manager_id else "",
             **context,
@@ -90,19 +101,37 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
         for entry in sharing.public_platform_drills():
             path = url_for("pages.share", token=entry["token"], drill_id=entry["drill"]["id"])
             SubElement(SubElement(urlset, "url"), "loc").text = public_root + path.lstrip("/")
-        return tostring(urlset, encoding="utf-8", xml_declaration=True), 200, {
-            "Content-Type": "application/xml; charset=utf-8",
-        }
+        return (
+            tostring(urlset, encoding="utf-8", xml_declaration=True),
+            200,
+            {
+                "Content-Type": "application/xml; charset=utf-8",
+            },
+        )
 
     @pages.get("/robots.txt")
     def robots():
         excluded = (
-            "/account", "/admin", "/api/", "/confirm-email/", "/drills", "/editor",
-            "/forgot-password", "/login", "/membership", "/plans", "/register",
+            "/account",
+            "/admin",
+            "/api/",
+            "/confirm-email/",
+            "/drills",
+            "/editor",
+            "/forgot-password",
+            "/login",
+            "/membership",
+            "/plans",
+            "/register",
             "/reset-password/",
         )
-        lines = ["User-agent: *", *(f"Disallow: {path}" for path in excluded),
-                 "", f"Sitemap: {public_root}sitemap.xml", ""]
+        lines = [
+            "User-agent: *",
+            *(f"Disallow: {path}" for path in excluded),
+            "",
+            f"Sitemap: {public_root}sitemap.xml",
+            "",
+        ]
         return "\n".join(lines), 200, {"Content-Type": "text/plain; charset=utf-8"}
 
     @pages.get("/")
@@ -113,12 +142,18 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
 
     @pages.get("/demo")
     def demo():
-        return render("editor", gettext("Try a sample drill"), drill=sample_drill(), demo=True, free_pdf=True)
+        return render(
+            "editor", gettext("Try a sample drill"), drill=sample_drill(), demo=True, free_pdf=True
+        )
 
     @pages.get("/drill-library")
     def public_drills():
-        return render("public_drills", gettext("Public Drill Library"),
-                      drills=sharing.public_platform_drills(), free_pdf=True)
+        return render(
+            "public_drills",
+            gettext("Public Drill Library"),
+            drills=sharing.public_platform_drills(),
+            free_pdf=True,
+        )
 
     @pages.get("/editor/demo-draft")
     def demo_draft():
@@ -138,11 +173,22 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
         if g.account:
             accounts.set_locale(g.account.id, language)
         target = request.form.get("next", "")
-        if not target.startswith("/") or target.startswith("//") or "\\" in target or urlsplit(target).netloc:
+        if (
+            not target.startswith("/")
+            or target.startswith("//")
+            or "\\" in target
+            or urlsplit(target).netloc
+        ):
             target = url_for("pages.index")
         response = redirect(target, code=303)
-        response.set_cookie(LOCALE_COOKIE, language, max_age=365 * 24 * 60 * 60, httponly=True,
-                            secure=request.is_secure, samesite="Lax")
+        response.set_cookie(
+            LOCALE_COOKIE,
+            language,
+            max_age=365 * 24 * 60 * 60,
+            httponly=True,
+            secure=request.is_secure,
+            samesite="Lax",
+        )
         return response
 
     @pages.get("/login")
@@ -179,7 +225,11 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
         drill = None
         if plan_id is not None:
             plan = library.get(g.account.id, "plans", str(plan_id))
-            snapshot = next((drill for drill in plan["activities"] if drill["id"] == str(drill_id)), None) if plan else None
+            snapshot = (
+                next((drill for drill in plan["activities"] if drill["id"] == str(drill_id)), None)
+                if plan
+                else None
+            )
             if snapshot is None:
                 abort(404)
             if snapshot.get("platformSource"):
@@ -189,9 +239,16 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
             drill = library.get(g.account.id, "drills", str(drill_id))
             if drill is None:
                 abort(404)
-        publication = library.platform_status(g.account.id, drill["id"]) if drill and drill.get("id") else ""
-        return render("editor", gettext("Drill Editor"), drill=drill, publication=publication,
-                      ai_drill_available=bool(configured_key()) if g.account.lifetime_access else False)
+        publication = (
+            library.platform_status(g.account.id, drill["id"]) if drill and drill.get("id") else ""
+        )
+        return render(
+            "editor",
+            gettext("Drill Editor"),
+            drill=drill,
+            publication=publication,
+            ai_drill_available=bool(configured_key()) if g.account.lifetime_access else False,
+        )
 
     @pages.get("/drills")
     def drills():
@@ -216,26 +273,43 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
             days = (g.account.expires_on - subscription_today()).days
             expiration_message = (
                 ngettext("%(num)d day remaining", "%(num)d days remaining", days)
-                if days > 0 else gettext("Expires today")
+                if days > 0
+                else gettext("Expires today")
             )
             expiration_date = format_date(g.account.expires_on, format="long")
-        return render("account", gettext("Account Profile"), free_limits=library.free_limits(), expiration_message=expiration_message,
-                      expiration_date=expiration_date)
+        return render(
+            "account",
+            gettext("Account Profile"),
+            free_limits=library.free_limits(),
+            expiration_message=expiration_message,
+            expiration_date=expiration_date,
+        )
 
     @pages.get("/membership")
     def membership():
         denied = require_user(selected_plan=False)
         if denied is not None:
             return denied
-        return render("membership", gettext("Choose your plan") if g.account.tier == "pending" else gettext("Compare plans"),
-                      next_path=next_path(), free_limits=library.free_limits())
+        return render(
+            "membership",
+            gettext("Choose your plan")
+            if g.account.tier == "pending"
+            else gettext("Compare plans"),
+            next_path=next_path(),
+            free_limits=library.free_limits(),
+        )
 
     def require_poweruser():
         denied = require_user()
         if denied is not None:
             return denied
         if g.account.role != "poweruser":
-            return render("error", gettext("Access denied"), error=gettext("Poweruser access is required."), status_code=403), 403
+            return render(
+                "error",
+                gettext("Access denied"),
+                error=gettext("Poweruser access is required."),
+                status_code=403,
+            ), 403
         return None
 
     @pages.get("/admin")
@@ -257,7 +331,9 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
 
     @pages.get("/admin/limits")
     def admin_limits():
-        return require_poweruser() or render("admin_limits", gettext("Free plan limits"), limits=library.free_limits())
+        return require_poweruser() or render(
+            "admin_limits", gettext("Free plan limits"), limits=library.free_limits()
+        )
 
     @pages.get("/admin/promotions")
     def admin_promotions():
@@ -265,8 +341,11 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
 
     @pages.get("/admin/platform-drills")
     def admin_platform_drills():
-        return require_poweruser() or render("admin_platform_drills", gettext("Drill submissions"),
-                                            submissions=library.platform_submissions())
+        return require_poweruser() or render(
+            "admin_platform_drills",
+            gettext("Drill submissions"),
+            submissions=library.platform_submissions(),
+        )
 
     @pages.get("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>/edit")
     def edit_platform_drill(owner_id, drill_id):
@@ -274,10 +353,17 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
         if denied is not None:
             return denied
         try:
-            submission = library.platform_submission(accounts.internal_id(owner_id), str(drill_id), owner_id)
-        except (AccountNotFound, PlatformDrillNotFound):
+            submission = library.platform_submission(
+                accounts.internal_id(owner_id), str(drill_id), owner_id
+            )
+        except AccountNotFound, PlatformDrillNotFound:
             abort(404)
-        return render("editor", gettext("Edit editorial copy"), drill=submission["drill"], editorial=submission)
+        return render(
+            "editor",
+            gettext("Edit editorial copy"),
+            drill=submission["drill"],
+            editorial=submission,
+        )
 
     @pages.get("/share/<token>")
     @pages.get("/share/<token>/drill/<uuid:drill_id>")
@@ -287,7 +373,9 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
             abort(404)
         title = gettext("Shared Practice Plan")
         try:
-            data = sharing.preview_link(token, str(drill_id) if drill_id else None, include_plan=True)
+            data = sharing.preview_link(
+                token, str(drill_id) if drill_id else None, include_plan=True
+            )
         except ShareNotFound as error:
             abort(404, str(error))
         platform = data.get("platform")
@@ -295,25 +383,37 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
         presentation_exit_url = None
         if platform:
             title = data["plan"]["name"]
-            canonical_url = public_root + url_for("pages.share", token=token, drill_id=drill_id).lstrip("/")
+            canonical_url = public_root + url_for(
+                "pages.share", token=token, drill_id=drill_id
+            ).lstrip("/")
             source = request.args.get("from_library")
             if source == "1":
                 presentation_exit_url = url_for("pages.public_drills")
             elif source == "account":
-                endpoint = "pages.drills" if g.account and g.account.email and g.account.tier != "pending" else "pages.public_drills"
+                endpoint = (
+                    "pages.drills"
+                    if g.account and g.account.email and g.account.tier != "pending"
+                    else "pages.public_drills"
+                )
                 presentation_exit_url = url_for(endpoint)
         elif data.get("standalone"):
             title = gettext("Shared Drill")
         owner_free = data.pop("owner_free")
         free_pdf = data.get("platform") or (g.account.tier == "free" if g.account else owner_free)
-        html = render("share", title, shared={**data, "token": token},
-                      canonical_url=canonical_url,
-                      presentation_exit_url=presentation_exit_url,
-                      free_pdf=free_pdf,
-                      print_drill=drill_id is not None,
-                      guest_free=not g.account and owner_free,
-                      signup_url=url_for("pages.register", next=None if data.get("standalone") else f"/share/{token}"),
-                      login_url=url_for("pages.login", next=f"/share/{token}"))
+        html = render(
+            "share",
+            title,
+            shared={**data, "token": token},
+            canonical_url=canonical_url,
+            presentation_exit_url=presentation_exit_url,
+            free_pdf=free_pdf,
+            print_drill=drill_id is not None,
+            guest_free=not g.account and owner_free,
+            signup_url=url_for(
+                "pages.register", next=None if data.get("standalone") else f"/share/{token}"
+            ),
+            login_url=url_for("pages.login", next=f"/share/{token}"),
+        )
         return html, 200, {} if platform else {"X-Robots-Tag": "noindex"}
 
     @pages.get("/share/<token>/present")

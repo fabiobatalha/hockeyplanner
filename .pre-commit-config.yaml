@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Ruff lint
+        entry: uv run --locked ruff check .
+        language: unsupported
+        pass_filenames: false
+        always_run: true
+      - id: pytest
+        name: Application tests
+        entry: uv run --locked python -m pytest -q test
+        language: unsupported
+        pass_filenames: false
+        always_run: true

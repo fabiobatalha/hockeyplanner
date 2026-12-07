@@ -45,18 +45,38 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(valid_id("not-a-uuid"))
 
     def test_public_base_url_accepts_a_path_and_rejects_unsafe_values(self):
-        with patch.dict(os.environ, {"HOCKEYPLANNER_PUBLIC_URL": "https://hockeyplanner.ca/planner/"}):
+        with patch.dict(
+            os.environ, {"HOCKEYPLANNER_PUBLIC_URL": "https://hockeyplanner.ca/planner/"}
+        ):
             self.assertEqual(public_base_url(), "https://hockeyplanner.ca/planner/")
-        for url in ("javascript:alert(1)", "https://user:pass@example.com", "https://example.com/#fragment", "//example.com"):
+        for url in (
+            "javascript:alert(1)",
+            "https://user:pass@example.com",
+            "https://example.com/#fragment",
+            "//example.com",
+        ):
             with self.subTest(url=url), patch.dict(os.environ, {"HOCKEYPLANNER_PUBLIC_URL": url}):
                 with self.assertRaises(ValueError):
                     public_base_url()
 
     def test_platform_snapshot_uses_current_content_and_keeps_its_plan_id(self):
         source = {"ownerId": "public-uuid", "drillId": "original"}
-        snapshot = {"id": "plan-item", "title": "Old title", "platformSource": source, "duration_minutes": 8}
+        snapshot = {
+            "id": "plan-item",
+            "title": "Old title",
+            "platformSource": source,
+            "duration_minutes": 8,
+        }
         current = {"id": "original", "title": "Updated title"}
-        self.assertEqual(resolve_platform_drills([snapshot], {("public-uuid", "original"): current}), [
-            {"id": "plan-item", "title": "Updated title", "platformSource": source, "duration_minutes": 8},
-        ])
+        self.assertEqual(
+            resolve_platform_drills([snapshot], {("public-uuid", "original"): current}),
+            [
+                {
+                    "id": "plan-item",
+                    "title": "Updated title",
+                    "platformSource": source,
+                    "duration_minutes": 8,
+                },
+            ],
+        )
         self.assertEqual(resolve_platform_drills([snapshot], {}), [snapshot])

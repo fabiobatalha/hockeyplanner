@@ -5,20 +5,39 @@ import secrets
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from flask_babel import gettext
 from pydantic import ValidationError
 from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from flask_babel import gettext
-
 from .accounts import AccountNotFound, AdministrationDenied
 from .database import (
-    DrillShareLink, FreePlanLimits, GroupPlanShare, LibraryRecord, MembershipExpiration, PlanShare,
-    PlanShareLink, PlatformDrillCopy, PlatformDrillSubmission, PublishedPlatformDrill, User, UserAccess,
-    UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin,
+    DrillShareLink,
+    FreePlanLimits,
+    GroupPlanShare,
+    LibraryRecord,
+    MembershipExpiration,
+    PlanShare,
+    PlanShareLink,
+    PlatformDrillCopy,
+    PlatformDrillSubmission,
+    PublishedPlatformDrill,
+    User,
+    UserAccess,
+    UserMembership,
+    UserPublicIdentity,
+    conflict_insert,
+    effective_tier,
+    is_lifetime_admin,
 )
-from .models import Drill, FreePlanLimitUpdate, LibraryImport, PracticePlan, Station, overlapping_stations
-
+from .models import (
+    Drill,
+    FreePlanLimitUpdate,
+    LibraryImport,
+    PracticePlan,
+    Station,
+    overlapping_stations,
+)
 
 MODELS = {"drills": Drill, "plans": PracticePlan}
 FREE_LIMITS = {"drills": 20, "plans": 3}
@@ -43,15 +62,19 @@ class StationOverlap(Exception):
 
 def published_platform_drills(session: Session):
     """Read published drills in the stable ordering shared by both libraries."""
-    return session.scalars(select(PublishedPlatformDrill).order_by(
-        PublishedPlatformDrill.source_revision.desc(), PublishedPlatformDrill.drill_id,
-    ))
+    return session.scalars(
+        select(PublishedPlatformDrill).order_by(
+            PublishedPlatformDrill.source_revision.desc(),
+            PublishedPlatformDrill.drill_id,
+        )
+    )
 
 
 def platform_records(session: Session, *, include_author=False):
     result = {
         (str(record.owner_public_id), record.drill_id): {
-            **json.loads(record.body), **({"platformAuthor": record.display_author} if include_author else {}),
+            **json.loads(record.body),
+            **({"platformAuthor": record.display_author} if include_author else {}),
         }
         for record in published_platform_drills(session)
     }
@@ -69,9 +92,13 @@ def public_drill_sources(session: Session, drills: list[dict]) -> list[dict]:
     ]
     if legacy_sources:
         owners = {source["ownerId"] for _, _, source in legacy_sources}
-        identities = dict(session.execute(select(UserPublicIdentity.user_id, UserPublicIdentity.public_id).where(
-            UserPublicIdentity.user_id.in_(owners),
-        )).all())
+        identities = dict(
+            session.execute(
+                select(UserPublicIdentity.user_id, UserPublicIdentity.public_id).where(
+                    UserPublicIdentity.user_id.in_(owners),
+                )
+            ).all()
+        )
         for drill, name, source in legacy_sources:
             public_id = identities.get(source["ownerId"])
             drill[name] = {**source, "ownerId": str(public_id) if public_id else None}
@@ -95,7 +122,9 @@ def resolve_platform_drills(drills: list[dict], platforms: dict) -> list[dict]:
             if isinstance(key[0], str) and isinstance(key[1], str):
                 current = platforms.get(key)
         if current:
-            resolved.append(with_plan_duration({**current, "id": drill["id"], "platformSource": source}, drill))
+            resolved.append(
+                with_plan_duration({**current, "id": drill["id"], "platformSource": source}, drill)
+            )
         else:
             resolved.append(drill)
     return resolved
@@ -109,7 +138,8 @@ def plan_body(plan: dict) -> str:
 def drill_body(drill: Drill) -> str:
     """Serialize a standalone drill without attribution or plan-specific fields."""
     return drill.model_dump_json(
-        exclude_unset=True, exclude_none=True,
+        exclude_unset=True,
+        exclude_none=True,
         exclude={"platformSource", "sharedSource", "duration_minutes", "platformAuthor"},
     )
 
@@ -143,15 +173,27 @@ def check_capacity(session: Session, owner_id: int, collection: str, additions: 
     expiration = session.get(MembershipExpiration, owner_id)
     user = session.get(User, owner_id)
     access = session.get(UserAccess, owner_id)
-    lifetime = user is not None and is_lifetime_admin(user.username, access.role if access else None)
-    if effective_tier(membership.tier if membership else None, expiration.expires_on if expiration else None,
-                      lifetime=lifetime) == "full":
+    lifetime = user is not None and is_lifetime_admin(
+        user.username, access.role if access else None
+    )
+    if (
+        effective_tier(
+            membership.tier if membership else None,
+            expiration.expires_on if expiration else None,
+            lifetime=lifetime,
+        )
+        == "full"
+    ):
         return
-    total = session.scalar(select(func.count()).select_from(LibraryRecord).where(
-        LibraryRecord.owner_id == owner_id,
-        LibraryRecord.collection == collection,
-        LibraryRecord.body.is_not(None),
-    ))
+    total = session.scalar(
+        select(func.count())
+        .select_from(LibraryRecord)
+        .where(
+            LibraryRecord.owner_id == owner_id,
+            LibraryRecord.collection == collection,
+            LibraryRecord.body.is_not(None),
+        )
+    )
     limit = free_plan_limits(session)[collection]
     if total + additions > limit:
         raise CapacityExceeded(collection, limit, total, additions)
@@ -177,26 +219,37 @@ class Library:
     def set_free_limits(self, limits: FreePlanLimitUpdate) -> None:
         values = limits.model_dump()
         with self.sessions.begin() as session:
-            session.execute(conflict_insert(session, FreePlanLimits).values(id=1, **values)
-                            .on_conflict_do_update(index_elements=["id"], set_=values))
+            session.execute(
+                conflict_insert(session, FreePlanLimits)
+                .values(id=1, **values)
+                .on_conflict_do_update(index_elements=["id"], set_=values)
+            )
 
     def counts(self, owner_id: int) -> dict[str, int]:
         """Read navigation totals, including the published platform catalog."""
         with self.sessions() as session:
-            rows = session.execute(select(LibraryRecord.collection, func.count()).where(
-                LibraryRecord.owner_id == owner_id,
-                LibraryRecord.body.is_not(None),
-            ).group_by(LibraryRecord.collection))
+            rows = session.execute(
+                select(LibraryRecord.collection, func.count())
+                .where(
+                    LibraryRecord.owner_id == owner_id,
+                    LibraryRecord.body.is_not(None),
+                )
+                .group_by(LibraryRecord.collection)
+            )
             counts = {collection: count for collection, count in rows}
-            counts["platform_drills"] = session.scalar(select(func.count()).select_from(PublishedPlatformDrill))
+            counts["platform_drills"] = session.scalar(
+                select(func.count()).select_from(PublishedPlatformDrill)
+            )
             return counts
 
     def counts_by_owner(self) -> dict[int, dict[str, int]]:
         """Count personal records in bulk for the administrator's user list."""
         with self.sessions() as session:
-            rows = session.execute(select(LibraryRecord.owner_id, LibraryRecord.collection, func.count())
-                                   .where(LibraryRecord.body.is_not(None))
-                                   .group_by(LibraryRecord.owner_id, LibraryRecord.collection))
+            rows = session.execute(
+                select(LibraryRecord.owner_id, LibraryRecord.collection, func.count())
+                .where(LibraryRecord.body.is_not(None))
+                .group_by(LibraryRecord.owner_id, LibraryRecord.collection)
+            )
             counts = {}
             for owner_id, collection, count in rows:
                 counts.setdefault(owner_id, {})[collection] = count
@@ -204,10 +257,13 @@ class Library:
 
     def get(self, owner_id: int, collection: str, record_id: str) -> dict | None:
         with self.sessions() as session:
-            body = session.scalar(select(LibraryRecord.body).where(
-                LibraryRecord.owner_id == owner_id, LibraryRecord.collection == collection,
-                LibraryRecord.id == record_id,
-            ))
+            body = session.scalar(
+                select(LibraryRecord.body).where(
+                    LibraryRecord.owner_id == owner_id,
+                    LibraryRecord.collection == collection,
+                    LibraryRecord.id == record_id,
+                )
+            )
             if body is None:
                 return None
             item = json.loads(body)
@@ -234,7 +290,9 @@ class Library:
                 item = json.loads(record.body)
                 if record.collection == "plans":
                     item["revision"] = record.revision
-                    item["activities"] = resolve_platform_drills(public_drill_sources(session, item["activities"]), platforms)
+                    item["activities"] = resolve_platform_drills(
+                        public_drill_sources(session, item["activities"]), platforms
+                    )
                 else:
                     public_drill_sources(session, [item])
                 result[record.collection].append(item)
@@ -242,15 +300,25 @@ class Library:
 
     @staticmethod
     def _platform_copy_for_source(session, owner_id, drill_id):
-        return session.scalar(select(PlatformDrillCopy).where(
-            PlatformDrillCopy.owner_id == owner_id, PlatformDrillCopy.source_id == drill_id,
-        ))
+        return session.scalar(
+            select(PlatformDrillCopy).where(
+                PlatformDrillCopy.owner_id == owner_id,
+                PlatformDrillCopy.source_id == drill_id,
+            )
+        )
 
     @staticmethod
     def _published_for_source(session, owner_id, drill_id):
-        return session.scalar(select(PublishedPlatformDrill).join(
-            UserPublicIdentity, UserPublicIdentity.public_id == PublishedPlatformDrill.owner_public_id,
-        ).where(UserPublicIdentity.user_id == owner_id, PublishedPlatformDrill.source_id == drill_id))
+        return session.scalar(
+            select(PublishedPlatformDrill)
+            .join(
+                UserPublicIdentity,
+                UserPublicIdentity.public_id == PublishedPlatformDrill.owner_public_id,
+            )
+            .where(
+                UserPublicIdentity.user_id == owner_id, PublishedPlatformDrill.source_id == drill_id
+            )
+        )
 
     def platform_status(self, owner_id: int, drill_id: str) -> str:
         """Return the editorial status associated with a personal drill."""
@@ -276,22 +344,40 @@ class Library:
                 copy_id = str(uuid4())
                 author = session.get(User, owner_id).username
                 body = json.dumps({**json.loads(record.body), "id": copy_id})
-                session.add(PlatformDrillCopy(owner_id=owner_id, drill_id=copy_id, source_id=drill_id,
-                                              author=author, source_revision=record.revision, revision=1, body=body))
+                session.add(
+                    PlatformDrillCopy(
+                        owner_id=owner_id,
+                        drill_id=copy_id,
+                        source_id=drill_id,
+                        author=author,
+                        source_revision=record.revision,
+                        revision=1,
+                        body=body,
+                    )
+                )
                 session.add(PlatformDrillSubmission(owner_id=owner_id, drill_id=copy_id))
             return "pending"
 
     @staticmethod
     def _submission_payload(copy, public_id):
-        return {"username": copy.author, "ownerId": str(public_id), "revision": copy.revision,
-                "drill": json.loads(copy.body)}
+        return {
+            "username": copy.author,
+            "ownerId": str(public_id),
+            "revision": copy.revision,
+            "drill": json.loads(copy.body),
+        }
 
     def platform_submissions(self) -> list[dict]:
         with self.sessions() as session:
             rows = session.execute(
                 select(PlatformDrillCopy, UserPublicIdentity.public_id)
-                .join(PlatformDrillSubmission, and_(PlatformDrillSubmission.owner_id == PlatformDrillCopy.owner_id,
-                                                    PlatformDrillSubmission.drill_id == PlatformDrillCopy.drill_id))
+                .join(
+                    PlatformDrillSubmission,
+                    and_(
+                        PlatformDrillSubmission.owner_id == PlatformDrillCopy.owner_id,
+                        PlatformDrillSubmission.drill_id == PlatformDrillCopy.drill_id,
+                    ),
+                )
                 .join(UserPublicIdentity, UserPublicIdentity.user_id == PlatformDrillCopy.owner_id)
                 .order_by(PlatformDrillCopy.source_revision, PlatformDrillCopy.drill_id)
             )
@@ -309,7 +395,11 @@ class Library:
         if copy is None or session.get(PlatformDrillSubmission, key) is None:
             raise PlatformDrillNotFound
         if revision is not None and revision != copy.revision:
-            raise PlanChanged(gettext("The drill changed during review. Reload the page to review the latest version."))
+            raise PlanChanged(
+                gettext(
+                    "The drill changed during review. Reload the page to review the latest version."
+                )
+            )
         return copy
 
     def update_platform_submission(self, owner_id, drill_id, revision, drill: Drill):
@@ -325,27 +415,39 @@ class Library:
             copy.revision += 1
             return copy.revision
 
-    def review_platform_submission(self, owner_id: int, drill_id: str, revision: int, approve: bool) -> None:
+    def review_platform_submission(
+        self, owner_id: int, drill_id: str, revision: int, approve: bool
+    ) -> None:
         """Move an approved copy into the platform catalog or discard a declined copy."""
         with self.sessions.begin() as session:
             lock_library(session, owner_id)
             copy = self._pending_copy(session, owner_id, drill_id, revision)
             if approve:
                 identity = session.get(UserPublicIdentity, owner_id)
-                session.add(PublishedPlatformDrill(
-                    owner_public_id=identity.public_id, drill_id=drill_id, source_id=copy.source_id,
-                    author=copy.author, source_revision=copy.source_revision, body=copy.body,
-                    token=secrets.token_urlsafe(32),
-                ))
+                session.add(
+                    PublishedPlatformDrill(
+                        owner_public_id=identity.public_id,
+                        drill_id=drill_id,
+                        source_id=copy.source_id,
+                        author=copy.author,
+                        source_revision=copy.source_revision,
+                        body=copy.body,
+                        token=secrets.token_urlsafe(32),
+                    )
+                )
             session.delete(copy)
             session.delete(session.get(PlatformDrillSubmission, (owner_id, drill_id)))
 
     @staticmethod
     def _drill_record(session: Session, owner_id: int, drill_id: str) -> LibraryRecord | None:
-        return session.scalar(select(LibraryRecord).where(
-            LibraryRecord.owner_id == owner_id, LibraryRecord.id == drill_id,
-            LibraryRecord.collection == "drills", LibraryRecord.body.is_not(None),
-        ))
+        return session.scalar(
+            select(LibraryRecord).where(
+                LibraryRecord.owner_id == owner_id,
+                LibraryRecord.id == drill_id,
+                LibraryRecord.collection == "drills",
+                LibraryRecord.body.is_not(None),
+            )
+        )
 
     def platform_link(self, owner_id: UUID, drill_id: str) -> str:
         with self.sessions() as session:
@@ -357,9 +459,12 @@ class Library:
     def remove_published_platform_drill(self, owner_id: UUID, drill_id: str) -> None:
         """Remove a publication and invalidate its public share token."""
         with self.sessions.begin() as session:
-            result = session.execute(delete(PublishedPlatformDrill).where(
-                PublishedPlatformDrill.owner_public_id == owner_id, PublishedPlatformDrill.drill_id == drill_id,
-            ))
+            result = session.execute(
+                delete(PublishedPlatformDrill).where(
+                    PublishedPlatformDrill.owner_public_id == owner_id,
+                    PublishedPlatformDrill.drill_id == drill_id,
+                )
+            )
             if not result.rowcount:
                 raise PlatformDrillNotFound
 
@@ -370,9 +475,13 @@ class Library:
             source = session.get(PublishedPlatformDrill, (owner_id, drill_id))
             if source is None:
                 raise PlatformDrillNotFound
-            existing = session.scalar(select(LibraryRecord).where(
-                LibraryRecord.owner_id == user_id, LibraryRecord.collection == "drills", LibraryRecord.id == copy_id,
-            ))
+            existing = session.scalar(
+                select(LibraryRecord).where(
+                    LibraryRecord.owner_id == user_id,
+                    LibraryRecord.collection == "drills",
+                    LibraryRecord.id == copy_id,
+                )
+            )
             if existing is not None:
                 if existing.body is not None and copy_id != drill_id:
                     return copy_id
@@ -383,66 +492,114 @@ class Library:
             drill = json.loads(source.body)
             drill.pop("platformSource", None)
             drill["id"] = copy_id
-            session.add(LibraryRecord(owner_id=user_id, collection="drills", id=copy_id, body=json.dumps(drill)))
+            session.add(
+                LibraryRecord(
+                    owner_id=user_id, collection="drills", id=copy_id, body=json.dumps(drill)
+                )
+            )
             return copy_id
 
-    def write(self, owner_id: int, collection: str, record_id: str, payload: Drill | PracticePlan | None) -> str | None:
+    def write(
+        self, owner_id: int, collection: str, record_id: str, payload: Drill | PracticePlan | None
+    ) -> str | None:
         with self.sessions.begin() as session:
             lock_library(session, owner_id)
             return self.write_locked(session, owner_id, collection, record_id, payload)
 
-    def write_locked(self, session: Session, owner_id: int, collection: str, record_id: str,
-                     payload: Drill | PracticePlan | None) -> str | None:
+    def write_locked(
+        self,
+        session: Session,
+        owner_id: int,
+        collection: str,
+        record_id: str,
+        payload: Drill | PracticePlan | None,
+    ) -> str | None:
         """Write under the caller's library lock and return the serialized record."""
         body = None
         if payload is not None and str(payload.id) != record_id:
             raise ValueError("The record ID must match the requested ID.")
-        existing_drill = self._drill_record(session, owner_id, record_id) if collection == "drills" else None
+        existing_drill = (
+            self._drill_record(session, owner_id, record_id) if collection == "drills" else None
+        )
         if collection == "drills" and existing_drill is None:
-            published = session.scalar(select(PublishedPlatformDrill.drill_id).where(
-                PublishedPlatformDrill.drill_id == record_id,
-            ).limit(1))
+            published = session.scalar(
+                select(PublishedPlatformDrill.drill_id)
+                .where(
+                    PublishedPlatformDrill.drill_id == record_id,
+                )
+                .limit(1)
+            )
             if published is not None:
                 raise AdministrationDenied(gettext("Copy the platform drill before editing it."))
         if payload is not None:
-            active = session.scalar(select(LibraryRecord.revision).where(
-                LibraryRecord.owner_id == owner_id,
-                LibraryRecord.collection == collection,
-                LibraryRecord.id == record_id,
-                LibraryRecord.body.is_not(None),
-            ))
+            active = session.scalar(
+                select(LibraryRecord.revision).where(
+                    LibraryRecord.owner_id == owner_id,
+                    LibraryRecord.collection == collection,
+                    LibraryRecord.id == record_id,
+                    LibraryRecord.body.is_not(None),
+                )
+            )
             check_capacity(session, owner_id, collection, int(active is None))
             if isinstance(payload, PracticePlan):
                 if payload.revision is not None and payload.revision != active:
-                    raise PlanChanged(gettext("This plan changed while you were editing. Reopen it and try again."))
-                plan = payload.model_dump(mode="json", exclude_unset=True, exclude_none=True, exclude={"revision"})
+                    raise PlanChanged(
+                        gettext(
+                            "This plan changed while you were editing. Reopen it and try again."
+                        )
+                    )
+                plan = payload.model_dump(
+                    mode="json", exclude_unset=True, exclude_none=True, exclude={"revision"}
+                )
                 public_drill_sources(session, plan["activities"])
                 if any(drill.get("platformSource") for drill in plan["activities"]):
-                    plan["activities"] = resolve_platform_drills(plan["activities"], platform_records(session))
+                    plan["activities"] = resolve_platform_drills(
+                        plan["activities"], platform_records(session)
+                    )
                 body = plan_body(plan)
             else:
                 if overlapping_stations(payload.items):
-                    previous = [item for item in json.loads(existing_drill.body)["items"]
-                                if item.get("type") == "station"] if existing_drill else []
-                    proposed = [item.model_dump(exclude_none=True) for item in payload.items if isinstance(item, Station)]
+                    previous = (
+                        [
+                            item
+                            for item in json.loads(existing_drill.body)["items"]
+                            if item.get("type") == "station"
+                        ]
+                        if existing_drill
+                        else []
+                    )
+                    proposed = [
+                        item.model_dump(exclude_none=True)
+                        for item in payload.items
+                        if isinstance(item, Station)
+                    ]
                     if previous != proposed:
                         raise StationOverlap(gettext("Practice stations cannot overlap."))
                 body = drill_body(payload)
         # A new revision controls display order. Keep a null revision for deletions.
-        session.execute(delete(LibraryRecord).where(
-            LibraryRecord.owner_id == owner_id,
-            LibraryRecord.collection == collection,
-            LibraryRecord.id == record_id,
-        ))
+        session.execute(
+            delete(LibraryRecord).where(
+                LibraryRecord.owner_id == owner_id,
+                LibraryRecord.collection == collection,
+                LibraryRecord.id == record_id,
+            )
+        )
         record = LibraryRecord(owner_id=owner_id, collection=collection, id=record_id, body=body)
         session.add(record)
         if collection == "plans" and payload is None:
             for relation in (PlanShare, PlanShareLink, GroupPlanShare):
-                session.execute(delete(relation).where(relation.owner_id == owner_id, relation.plan_id == record_id))
+                session.execute(
+                    delete(relation).where(
+                        relation.owner_id == owner_id, relation.plan_id == record_id
+                    )
+                )
         if collection == "drills" and payload is None:
-            session.execute(delete(DrillShareLink).where(
-                DrillShareLink.owner_id == owner_id, DrillShareLink.drill_id == record_id,
-            ))
+            session.execute(
+                delete(DrillShareLink).where(
+                    DrillShareLink.owner_id == owner_id,
+                    DrillShareLink.drill_id == record_id,
+                )
+            )
         if collection == "plans" and body is not None:
             session.flush()
             return json.dumps({**json.loads(body), "revision": record.revision})
@@ -459,18 +616,28 @@ class Library:
                         payload = model.model_validate(candidate)
                     except ValidationError:
                         continue
-                    rows.append({
-                        "owner_id": owner_id,
-                        "collection": collection,
-                        "id": str(payload.id),
-                        "body": drill_body(payload) if isinstance(payload, Drill)
-                        else payload.model_dump_json(exclude_unset=True, exclude_none=True),
-                    })
+                    rows.append(
+                        {
+                            "owner_id": owner_id,
+                            "collection": collection,
+                            "id": str(payload.id),
+                            "body": drill_body(payload)
+                            if isinstance(payload, Drill)
+                            else payload.model_dump_json(exclude_unset=True, exclude_none=True),
+                        }
+                    )
                 if rows:
-                    existing = set(session.scalars(select(LibraryRecord.id).where(
-                        LibraryRecord.owner_id == owner_id, LibraryRecord.collection == collection,
-                    )))
-                    check_capacity(session, owner_id, collection, len({row["id"] for row in rows} - existing))
+                    existing = set(
+                        session.scalars(
+                            select(LibraryRecord.id).where(
+                                LibraryRecord.owner_id == owner_id,
+                                LibraryRecord.collection == collection,
+                            )
+                        )
+                    )
+                    check_capacity(
+                        session, owner_id, collection, len({row["id"] for row in rows} - existing)
+                    )
                     statement = conflict_insert(session, LibraryRecord).on_conflict_do_nothing(
                         index_elements=["owner_id", "collection", "id"],
                     )

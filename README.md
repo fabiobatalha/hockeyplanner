@@ -25,6 +25,18 @@ uv run --locked python -m pytest test
 
 The tests use temporary SQLite databases and simulated email delivery.
 
+### Pre-commit checks
+
+Install the Git hook once per checkout.
+
+```sh
+uv sync --locked
+uv run --locked pre-commit install
+```
+
+The hook runs Ruff and the full test suite before each commit. To run the same
+checks manually, use `uv run --locked pre-commit run --all-files`.
+
 ## Translate the interface
 
 English is the source language. Canadian French translations are maintained in

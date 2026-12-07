@@ -11,10 +11,9 @@ from uuid import UUID, uuid4
 
 from hockeyplanner import Accounts, create_app, open_database
 from hockeyplanner.database import LibraryRecord, PlatformDrill, UserPublicIdentity
-from hockeyplanner.library import Library
 from hockeyplanner.email_tasks import EmailTasks
+from hockeyplanner.library import Library
 from hockeyplanner.models import Credentials
-
 
 PASSWORD = "Strong!Password"
 
@@ -22,7 +21,9 @@ PASSWORD = "Strong!Password"
 class ApplicationTestCase(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
-        self.enterContext(patch.dict(os.environ, {"HOCKEYPLANNER_PUBLIC_URL": "https://hockeyplanner.ca"}))
+        self.enterContext(
+            patch.dict(os.environ, {"HOCKEYPLANNER_PUBLIC_URL": "https://hockeyplanner.ca"})
+        )
         self.database = Path(directory) / "planner.sqlite3"
         self.sessions = open_database(self.database)
         self.addCleanup(self.sessions.kw["bind"].dispose)
@@ -40,7 +41,8 @@ class ApplicationTestCase(unittest.TestCase):
 
     def account(self, username):
         return Accounts(self.sessions).create(
-            Credentials(username=username, password=PASSWORD), email=f"{username}@example.com",
+            Credentials(username=username, password=PASSWORD),
+            email=f"{username}@example.com",
         )
 
     def sign_in(self, client, identifier):
@@ -63,7 +65,10 @@ class PageAndAccountTests(ApplicationTestCase):
         self.sign_in(admin, "admin")
         self.sign_in(coach, "coach")
         coach_id = coach.get("/api/account").json["user"]["id"]
-        self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}), 200)
+        self.assert_status(
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            200,
+        )
         path = "/api/admin/drills/generate"
         prompt = {"prompt": "U11 left goal and curved passing drill"}
         self.assert_status(guest.post(path, json=prompt), 401)
@@ -76,32 +81,72 @@ class PageAndAccountTests(ApplicationTestCase):
         for title, public in (("Public passing example", True), ("Private passing notes", False)):
             drill_id = str(uuid4())
             drill_path = f"/api/drills/{drill_id}"
-            self.assert_status(admin.put(drill_path, json={
-                "id": drill_id, "title": title, "description": "## Setup", "layout": "half", "items": [],
-            }), 204)
+            self.assert_status(
+                admin.put(
+                    drill_path,
+                    json={
+                        "id": drill_id,
+                        "title": title,
+                        "description": "## Setup",
+                        "layout": "half",
+                        "items": [],
+                    },
+                ),
+                204,
+            )
             if public:
                 self.assert_status(admin.post(drill_path + "/platform"), 200)
-                submission, = Library(self.sessions).platform_submissions()
-                review = f"/api/admin/platform-drills/{submission['ownerId']}/{submission['drill']['id']}/review"
-                self.assert_status(admin.post(review, json={"revision": submission["revision"], "approve": True}), 204)
+                (submission,) = Library(self.sessions).platform_submissions()
+                review = (
+                    f"/api/admin/platform-drills/{submission['ownerId']}/"
+                    f"{submission['drill']['id']}/review"
+                )
+                self.assert_status(
+                    admin.post(review, json={"revision": submission["revision"], "approve": True}),
+                    204,
+                )
 
         draft = {
-            "title": "Passing warmup", "description": "## Setup\n\nPlace one cone near the net.",
-            "layout": "half", "min_level": 11, "max_level": 11,
+            "title": "Passing warmup",
+            "description": "## Setup\n\nPlace one cone near the net.",
+            "layout": "half",
+            "min_level": 11,
+            "max_level": 11,
             "items": [
                 {"type": "goal", "x": 93, "y": 230, "rotation": -90, "bendX": None},
-                {"type": "pass", "x": 210, "y": 190, "endX": 160, "endY": 260,
-                 "path": [{"x": 210, "y": 190}, {"x": 195, "y": 235}, {"x": 160, "y": 260}]},
+                {
+                    "type": "pass",
+                    "x": 210,
+                    "y": 190,
+                    "endX": 160,
+                    "endY": 260,
+                    "path": [{"x": 210, "y": 190}, {"x": 195, "y": 235}, {"x": 160, "y": 260}],
+                },
             ],
         }
 
         def provider_result():
-            return BytesIO(json.dumps({"status": "completed", "output": [{
-                "type": "message", "content": [{"type": "output_text", "text": json.dumps(draft)}],
-            }]}).encode())
+            return BytesIO(
+                json.dumps(
+                    {
+                        "status": "completed",
+                        "output": [
+                            {
+                                "type": "message",
+                                "content": [{"type": "output_text", "text": json.dumps(draft)}],
+                            }
+                        ],
+                    }
+                ).encode()
+            )
 
-        with (patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
-              patch("hockeyplanner.drill_generation.urlopen", side_effect=lambda *a, **kw: provider_result()) as provider):
+        with (
+            patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
+            patch(
+                "hockeyplanner.drill_generation.urlopen",
+                side_effect=lambda *a, **kw: provider_result(),
+            ) as provider,
+        ):
             self.assertIn(b'id="ai-drill-prompt"', admin.get("/editor").data)
             result = admin.post(path, json=prompt)
             self.assert_status(result, 200)
@@ -118,26 +163,46 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assertEqual([example["title"] for example in examples], ["Public passing example"])
             self.assertEqual(len(admin.get("/api/library").json["drills"]), 2)
 
-            png = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42"
-                   "mP8/x8AAwMCAO+aN3sAAAAASUVORK5CYII=")
+            png = (
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42"
+                "mP8/x8AAwMCAO+aN3sAAAAASUVORK5CYII="
+            )
             result = admin.post(path, data={"image": (BytesIO(b64decode(png)), "diagram.png")})
             self.assert_status(result, 200)
             request_data = json.loads(provider.call_args.args[0].data)
             text, image = request_data["input"][0]["content"]
             self.assertEqual(json.loads(text["text"])["request"], "")
-            self.assertEqual(image, {"type": "input_image", "detail": "high", "image_url": f"data:image/png;base64,{png}"})
-            result = admin.post(path, data={
-                "image": (BytesIO(b64decode(png)), "diagram.png"), "prompt": "Add passing cues",
-            })
+            self.assertEqual(
+                image,
+                {
+                    "type": "input_image",
+                    "detail": "high",
+                    "image_url": f"data:image/png;base64,{png}",
+                },
+            )
+            result = admin.post(
+                path,
+                data={
+                    "image": (BytesIO(b64decode(png)), "diagram.png"),
+                    "prompt": "Add passing cues",
+                },
+            )
             self.assert_status(result, 200)
             text = json.loads(provider.call_args.args[0].data)["input"][0]["content"][0]["text"]
             self.assertEqual(json.loads(text)["request"], "Add passing cues")
-            self.assert_status(admin.post(path, data={"image": (BytesIO(b"wrong"), "diagram.png")}), 400)
+            self.assert_status(
+                admin.post(path, data={"image": (BytesIO(b"wrong"), "diagram.png")}), 400
+            )
             self.assert_status(admin.post(path, json={"prompt": "short"}), 400)
             self.assertEqual(provider.call_count, 3)
-            edited = {**generated, "description": "My revised setup", "items": [
-                {**generated["items"][0], "rotation": -75}, generated["items"][1],
-            ]}
+            edited = {
+                **generated,
+                "description": "My revised setup",
+                "items": [
+                    {**generated["items"][0], "rotation": -75},
+                    generated["items"][1],
+                ],
+            }
             result = admin.post(path, json={"draft": edited, "prompt": "Add a coaching cue."})
             self.assert_status(result, 200)
             sent = json.loads(json.loads(provider.call_args.args[0].data)["input"])
@@ -145,20 +210,44 @@ class PageAndAccountTests(ApplicationTestCase):
 
             updated_description = "My revised setup\n\n## Key points\n\nKeep your head up."
             provider.side_effect = None
-            provider.return_value = BytesIO(json.dumps({"status": "completed", "output": [{
-                "type": "message", "content": [{"type": "output_text", "text": json.dumps({
-                    "description": updated_description,
-                })}],
-            }]}).encode())
-            result = admin.post(path, data={
-                "image": (BytesIO(b64decode(png)), "diagram.png"), "prompt": "Add a coaching cue.",
-                "draft": json.dumps(edited), "scope": "description",
-            })
+            provider.return_value = BytesIO(
+                json.dumps(
+                    {
+                        "status": "completed",
+                        "output": [
+                            {
+                                "type": "message",
+                                "content": [
+                                    {
+                                        "type": "output_text",
+                                        "text": json.dumps(
+                                            {
+                                                "description": updated_description,
+                                            }
+                                        ),
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ).encode()
+            )
+            result = admin.post(
+                path,
+                data={
+                    "image": (BytesIO(b64decode(png)), "diagram.png"),
+                    "prompt": "Add a coaching cue.",
+                    "draft": json.dumps(edited),
+                    "scope": "description",
+                },
+            )
             self.assert_status(result, 200)
             self.assertEqual(result.json["drill"], {**edited, "description": updated_description})
             request_data = json.loads(provider.call_args.args[0].data)
             self.assertEqual(request_data["text"]["format"]["schema"]["required"], ["description"])
-            self.assertEqual(json.loads(request_data["input"][0]["content"][0]["text"])["current_draft"], edited)
+            self.assertEqual(
+                json.loads(request_data["input"][0]["content"][0]["text"])["current_draft"], edited
+            )
             provider.side_effect = lambda *args, **kwargs: provider_result()
             draft["items"][0]["x"] = 999
             self.assert_status(admin.post(path, json=prompt), 502)
@@ -182,12 +271,19 @@ class PageAndAccountTests(ApplicationTestCase):
             headers = Message()
             if retry_after is not None:
                 headers["Retry-After"] = retry_after
-            return HTTPError("https://api.openai.com/v1/responses", 429, "Too Many Requests", headers,
-                             BytesIO(json.dumps({"error": {"code": code}}).encode()))
+            return HTTPError(
+                "https://api.openai.com/v1/responses",
+                429,
+                "Too Many Requests",
+                headers,
+                BytesIO(json.dumps({"error": {"code": code}}).encode()),
+            )
 
-        with (patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
-              patch("hockeyplanner.drill_generation.urlopen") as provider,
-              patch("hockeyplanner.drill_generation.time", return_value=1000) as now):
+        with (
+            patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
+            patch("hockeyplanner.drill_generation.urlopen") as provider,
+            patch("hockeyplanner.drill_generation.time", return_value=1000) as now,
+        ):
             provider.side_effect = provider_error("rate_limit_exceeded", "20")
             result = admin.post(path, json=prompt)
             self.assert_status(result, 429)
@@ -204,10 +300,19 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assert_status(result, 503)
             self.assertEqual(result.json["code"], "quota")
             now.return_value = 1100
-            self.assertEqual(admin.get("/api/admin/system/health").json["drill_generation"]["state"], "quota")
+            self.assertEqual(
+                admin.get("/api/admin/system/health").json["drill_generation"]["state"], "quota"
+            )
             coach_id = coach.get("/api/account").json["user"]["id"]
-            self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}), 200)
-            self.assertEqual(coach.get("/api/admin/system/health").json["drill_generation"]["state"], "quota")
+            self.assert_status(
+                admin.put(
+                    f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}
+                ),
+                200,
+            )
+            self.assertEqual(
+                coach.get("/api/admin/system/health").json["drill_generation"]["state"], "quota"
+            )
             page = coach.get("/admin/integrations")
             self.assert_status(page, 200)
             self.assertIn(b'id="ai-health-status"', page.data)
@@ -224,8 +329,12 @@ class PageAndAccountTests(ApplicationTestCase):
         client = self.create_app().test_client()
         self.sign_in(client, "coach")
         station = {"type": "station", "x": 50, "y": 60, "width": 100, "height": 100, "hue": 10}
-        drill = {"id": str(uuid4()), "title": "Stations", "description": "",
-                 "items": [station, station | {"x": 150, "hue": 140}]}
+        drill = {
+            "id": str(uuid4()),
+            "title": "Stations",
+            "description": "",
+            "items": [station, station | {"x": 150, "hue": 140}],
+        }
         path = f"/api/drills/{drill['id']}"
         self.assert_status(client.put(path, json=drill), 204)
         overlap = drill | {"items": [station, station | {"x": 149, "hue": 140}]}
@@ -249,12 +358,22 @@ class PageAndAccountTests(ApplicationTestCase):
         self.sign_in(admin, "admin")
         self.sign_in(coach, "coach")
         path = "/api/admin/email-failures"
-        with patch.object(self.email_tasks.executor, "submit", side_effect=lambda task, *args: task(*args)):
-            self.assert_status(guest.post("/api/register", json={
-                "username": "newcoach", "email": "newcoach@example.com", "password": PASSWORD,
-            }), 202)
+        with patch.object(
+            self.email_tasks.executor, "submit", side_effect=lambda task, *args: task(*args)
+        ):
+            self.assert_status(
+                guest.post(
+                    "/api/register",
+                    json={
+                        "username": "newcoach",
+                        "email": "newcoach@example.com",
+                        "password": PASSWORD,
+                    },
+                ),
+                202,
+            )
             self.assert_status(coach.get(path), 403)
-            entry, = admin.get(path).json["emails"]
+            (entry,) = admin.get(path).json["emails"]
             self.assertEqual(entry["state"], "failed")
             self.assertEqual(entry["address"], "newcoach@example.com")
             self.assertNotIn(sent[0][2], str(entry))
@@ -263,7 +382,10 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assert_status(admin.post(retry), 202)
             self.assertEqual(admin.get(path).json["emails"], [])
             self.assertNotEqual(sent[0][2], sent[1][2])
-            self.assert_status(guest.post("/api/confirm-email", json={"token": sent[1][2], "code": sent[1][1]}), 200)
+            self.assert_status(
+                guest.post("/api/confirm-email", json={"token": sent[1][2], "code": sent[1][1]}),
+                200,
+            )
 
     def test_group_members_collaborate_on_the_same_plan_and_outsiders_cannot(self):
         for username in ("admin", "owner", "member", "outsider"):
@@ -298,9 +420,19 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(member.post(group + "/members", json={"username": "outsider"}), 404)
         self.assert_status(member.delete(group), 404)
 
-        plan = {"id": str(uuid4()), "name": "Tuesday", "activities": [
-            {"id": str(uuid4()), "title": "Warmup", "description": "", "items": [], "duration_minutes": 4},
-        ]}
+        plan = {
+            "id": str(uuid4()),
+            "name": "Tuesday",
+            "activities": [
+                {
+                    "id": str(uuid4()),
+                    "title": "Warmup",
+                    "description": "",
+                    "items": [],
+                    "duration_minutes": 4,
+                },
+            ],
+        }
         personal = f"/api/plans/{plan['id']}"
         self.assert_status(owner.put(personal, json=plan), 200)
         self.assert_status(member.put(group + "/plans/" + plan["id"]), 404)
@@ -327,11 +459,14 @@ class PageAndAccountTests(ApplicationTestCase):
         users = admin.get("/api/admin/users")
         self.assert_status(users, 200)
         counts = {user["username"]: user["counts"] for user in users.json["users"]}
-        self.assertEqual(counts, {
-            "owner": {"drills": 1, "plans": 1, "groups": 1},
-            "member": {"drills": 0, "plans": 0, "groups": 1},
-            "outsider": {"drills": 0, "plans": 0, "groups": 0},
-        })
+        self.assertEqual(
+            counts,
+            {
+                "owner": {"drills": 1, "plans": 1, "groups": 1},
+                "member": {"drills": 0, "plans": 0, "groups": 1},
+                "outsider": {"drills": 0, "plans": 0, "groups": 0},
+            },
+        )
         self.assert_status(owner.put(personal, json=plan | {"revision": opened["revision"]}), 409)
         self.assert_status(member.put(shared, json=edits), 409)
 
@@ -348,12 +483,16 @@ class PageAndAccountTests(ApplicationTestCase):
 
     def test_promotion_codes_enforce_expiration_capacity_and_unique_use(self):
         from datetime import timedelta
+
         from hockeyplanner.database import subscription_today
 
         app = self.create_app()
         self.account("admin")
-        Accounts(self.sessions).create(Credentials(username="coach", password=PASSWORD),
-                                       email="coach@example.com", tier="pending")
+        Accounts(self.sessions).create(
+            Credentials(username="coach", password=PASSWORD),
+            email="coach@example.com",
+            tier="pending",
+        )
         self.account("other")
         admin, coach, other = (app.test_client() for _ in range(3))
         for client, username in ((admin, "admin"), (coach, "coach"), (other, "other")):
@@ -371,7 +510,9 @@ class PageAndAccountTests(ApplicationTestCase):
         preview_path = "/api/account/promotion/preview"
         activation = {"tier": "full", "promo_code": code.lower()}
         self.assertIn(b'id="promotion-code"', coach.get("/membership").data)
-        self.assertEqual(coach.post(preview_path, json={"code": code.lower()}).json, {"duration_days": 60})
+        self.assertEqual(
+            coach.post(preview_path, json={"code": code.lower()}).json, {"duration_days": 60}
+        )
         self.assertEqual(admin.get(path).json["promotions"][0]["uses"], 0)
         self.assert_status(coach.put("/api/account/tier", json=activation), 204)
         profile = coach.get("/api/account").json["user"]
@@ -387,14 +528,27 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertEqual(another, "RINK-2026")
         self.assert_status(admin.post(path, json=settings | {"code": "rink-2026"}), 409)
         self.assert_status(admin.post(path, json=settings | {"code": "bad!"}), 400)
-        self.assertEqual(other.post(preview_path, json={"code": "rink-2026"}).json, {"duration_days": 60})
-        self.assert_status(coach.put("/api/account/tier", json=activation | {"promo_code": another}), 409)
-        self.assert_status(admin.put(path + "/" + code.lower(), json=settings | {"max_uses": None}), 204)
-        self.assert_status(coach.put("/api/account/tier", json={"tier": "free", "confirm_downgrade": True}), 204)
+        self.assertEqual(
+            other.post(preview_path, json={"code": "rink-2026"}).json, {"duration_days": 60}
+        )
+        self.assert_status(
+            coach.put("/api/account/tier", json=activation | {"promo_code": another}), 409
+        )
+        self.assert_status(
+            admin.put(path + "/" + code.lower(), json=settings | {"max_uses": None}), 204
+        )
+        self.assert_status(
+            coach.put("/api/account/tier", json={"tier": "free", "confirm_downgrade": True}), 204
+        )
         self.assert_status(coach.put("/api/account/tier", json=activation), 409)
-        for change in ({"enabled": False}, {"enabled": True, "redeem_until": (today - timedelta(days=1)).isoformat()}):
+        for change in (
+            {"enabled": False},
+            {"enabled": True, "redeem_until": (today - timedelta(days=1)).isoformat()},
+        ):
             self.assert_status(admin.put(path + "/" + another, json=settings | change), 204)
-            self.assert_status(other.put("/api/account/tier", json=activation | {"promo_code": another}), 409)
+            self.assert_status(
+                other.put("/api/account/tier", json=activation | {"promo_code": another}), 409
+            )
         tally = {promo["code"]: promo["uses"] for promo in admin.get(path).json["promotions"]}
         self.assertEqual(tally, {code: 1})
         self.assert_status(other.delete(path + "/" + code), 403)
@@ -406,7 +560,9 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(admin.post(path, json=settings | {"code": code}), 409)
 
         live_code = admin.post(path, json=settings).json["code"]
-        self.assert_status(other.put("/api/account/tier", json=activation | {"promo_code": live_code}), 204)
+        self.assert_status(
+            other.put("/api/account/tier", json=activation | {"promo_code": live_code}), 204
+        )
         before = other.get("/api/account").json["user"]
         self.assert_status(admin.delete(path + "/" + live_code), 204)
         after = other.get("/api/account").json["user"]
@@ -414,7 +570,11 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertEqual(after["expires_on"], before["expires_on"])
 
     def test_platform_worker_health_reports_heartbeat_and_requires_poweruser(self):
-        from hockeyplanner.worker_health import STALE_SECONDS, SUBSCRIPTION_WORKER, WorkerHealth
+        from hockeyplanner.worker_health import (
+            STALE_SECONDS,
+            SUBSCRIPTION_WORKER,
+            WorkerHealth,
+        )
 
         app = self.create_app()
         self.account("admin")
@@ -468,7 +628,10 @@ class PageAndAccountTests(ApplicationTestCase):
         now = 2 * DAY_SECONDS
         with patch("hockeyplanner.system_health.time", return_value=now - DAY_SECONDS - 1):
             health.record_email(False)
-        with patch("hockeyplanner.system_health.time", return_value=now), patch("hockeyplanner.system_health.smtp_settings"):
+        with (
+            patch("hockeyplanner.system_health.time", return_value=now),
+            patch("hockeyplanner.system_health.smtp_settings"),
+        ):
             health.record_email(False)
             result = admin.get(path).json
             self.assertEqual(result["database"]["status"], "healthy")
@@ -476,7 +639,10 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assertEqual(result["email"]["status"], "degraded")
             self.assertEqual(result["email"]["failures_24h"], 1)
             self.assertIsNone(result["email"]["last_success"])
-        with patch("hockeyplanner.system_health.time", return_value=now + 1), patch("hockeyplanner.system_health.smtp_settings"):
+        with (
+            patch("hockeyplanner.system_health.time", return_value=now + 1),
+            patch("hockeyplanner.system_health.smtp_settings"),
+        ):
             health.record_email(True)
             result = admin.get(path).json
             self.assertEqual(result["email"]["status"], "healthy")
@@ -484,6 +650,7 @@ class PageAndAccountTests(ApplicationTestCase):
 
     def test_subscription_worker_sends_once_per_expiration(self):
         from datetime import timedelta
+
         from hockeyplanner.database import subscription_today
         from hockeyplanner.email_tasks import EmailDeliveryError, EmailNotSubmitted
         from hockeyplanner.subscription_worker import send_due_reminders
@@ -494,7 +661,11 @@ class PageAndAccountTests(ApplicationTestCase):
         Accounts(self.sessions).set_locale(coach_id, "fr-CA")
         admin = app.test_client()
         self.sign_in(admin, "admin")
-        coach = next(user for user in admin.get("/api/admin/users").json["users"] if user["username"] == "coach")
+        coach = next(
+            user
+            for user in admin.get("/api/admin/users").json["users"]
+            if user["username"] == "coach"
+        )
         path = f"/api/admin/users/{coach['id']}"
         today = subscription_today()
         deliveries = []
@@ -503,10 +674,18 @@ class PageAndAccountTests(ApplicationTestCase):
             deliveries.append((parts, options))
 
         for days, expected in ((31, 0), (30, 1), (30, 1), (28, 2), (-1, 2)):
-            self.assert_status(admin.put(path, json={
-                "role": "user", "enabled": True, "tier": "full",
-                "expires_on": (today + timedelta(days=days)).isoformat(),
-            }), 200)
+            self.assert_status(
+                admin.put(
+                    path,
+                    json={
+                        "role": "user",
+                        "enabled": True,
+                        "tier": "full",
+                        "expires_on": (today + timedelta(days=days)).isoformat(),
+                    },
+                ),
+                200,
+            )
             send_due_reminders(self.sessions, collect)
             send_due_reminders(self.sessions, collect)
             self.assertEqual(len(deliveries), expected)
@@ -518,18 +697,29 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertIn(f'src="cid:{cid}"', options["html"])
         self.assertTrue(image.startswith(b"\xff\xd8"))
         for days, failure, expected in ((5, EmailNotSubmitted, 3), (4, EmailDeliveryError, 3)):
-            self.assert_status(admin.put(path, json={
-                "role": "user", "enabled": True, "tier": "full",
-                "expires_on": (today + timedelta(days=days)).isoformat(),
-            }), 200)
+            self.assert_status(
+                admin.put(
+                    path,
+                    json={
+                        "role": "user",
+                        "enabled": True,
+                        "tier": "full",
+                        "expires_on": (today + timedelta(days=days)).isoformat(),
+                    },
+                ),
+                200,
+            )
+
             def fail(*args, **kwargs):
                 raise failure("Test SMTP failure")
+
             self.assertFalse(send_due_reminders(self.sessions, fail))
             send_due_reminders(self.sessions, collect)
             self.assertEqual(len(deliveries), expected)
 
     def test_full_access_expiration_can_be_set_and_renewed_by_admin(self):
         from datetime import timedelta
+
         from hockeyplanner.database import subscription_today
 
         app = self.create_app()
@@ -547,14 +737,24 @@ class PageAndAccountTests(ApplicationTestCase):
         path = f"/api/admin/users/{coach_id}"
         today = subscription_today()
         changes = {"role": "user", "enabled": True, "tier": "full"}
-        for expiration, active_tier in ((today, "full"), (today - timedelta(days=1), "free"), (today + timedelta(days=30), "full")):
+        for expiration, active_tier in (
+            (today, "full"),
+            (today - timedelta(days=1), "free"),
+            (today + timedelta(days=30), "full"),
+        ):
             with self.subTest(expiration=expiration):
                 date_text = expiration.isoformat()
                 response = admin.put(path, json=changes | {"expires_on": date_text})
                 self.assert_status(response, 200)
                 self.assertEqual(response.json["user"]["expires_on"], date_text)
-                self.assertEqual(response.json["user"]["days_until_expiration"], (expiration - today).days)
-                entry = next(user for user in admin.get("/api/admin/users").json["users"] if user["id"] == coach_id)
+                self.assertEqual(
+                    response.json["user"]["days_until_expiration"], (expiration - today).days
+                )
+                entry = next(
+                    user
+                    for user in admin.get("/api/admin/users").json["users"]
+                    if user["id"] == coach_id
+                )
                 self.assertEqual(entry["days_until_expiration"], (expiration - today).days)
                 self.assertEqual(coach.get("/api/account").json["user"]["tier"], active_tier)
                 profile_page = coach.get("/account").data
@@ -579,22 +779,48 @@ class PageAndAccountTests(ApplicationTestCase):
         self.sign_in(coach, "coach")
         admin_id = admin.get("/api/account").json["user"]["id"]
         coach_id = coach.get("/api/account").json["user"]["id"]
-        self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}), 200)
+        self.assert_status(
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            200,
+        )
         for client in (admin, coach):
             users = client.get("/api/admin/users").json["users"]
             self.assertIn(coach_id, {user["id"] for user in users})
             self.assertNotIn(admin_id, {user["id"] for user in users})
         admin_path = f"/api/admin/users/{admin_id}"
         self.assert_status(coach.delete(admin_path), 403)
-        self.assert_status(coach.put(admin_path, json={
-            "role": "poweruser", "enabled": True, "password": "Replacement!Password",
-        }), 400)
-        self.assert_status(admin.put(f"/api/admin/users/{coach_id}", json={
-            "role": "poweruser", "enabled": True, "password": "Replacement!Password",
-        }), 400)
-        self.assert_status(admin.put("/api/account/password", json={
-            "current_password": "Incorrect!Password", "new_password": "Replacement!Password",
-        }), 403)
+        self.assert_status(
+            coach.put(
+                admin_path,
+                json={
+                    "role": "poweruser",
+                    "enabled": True,
+                    "password": "Replacement!Password",
+                },
+            ),
+            400,
+        )
+        self.assert_status(
+            admin.put(
+                f"/api/admin/users/{coach_id}",
+                json={
+                    "role": "poweruser",
+                    "enabled": True,
+                    "password": "Replacement!Password",
+                },
+            ),
+            400,
+        )
+        self.assert_status(
+            admin.put(
+                "/api/account/password",
+                json={
+                    "current_password": "Incorrect!Password",
+                    "new_password": "Replacement!Password",
+                },
+            ),
+            403,
+        )
         for changes in (
             {"role": "user", "enabled": True},
             {"role": "poweruser", "enabled": False},
@@ -611,17 +837,40 @@ class PageAndAccountTests(ApplicationTestCase):
 
         new_password = "Replacement!Password"
         with (
-            patch("sys.argv", ["hockeyplanner-reset-admin", "--email", "new@example.com", "--data-file", str(self.database)]),
+            patch(
+                "sys.argv",
+                [
+                    "hockeyplanner-reset-admin",
+                    "--email",
+                    "new@example.com",
+                    "--data-file",
+                    str(self.database),
+                ],
+            ),
             patch("hockeyplanner.admin_recovery.getpass", side_effect=[new_password, new_password]),
         ):
             main()
         self.assertIsNone(admin.get("/api/account").json["user"])
-        self.assert_status(admin.post("/api/login", json={"identifier": "admin", "password": PASSWORD}), 401)
-        self.assert_status(admin.post("/api/login", json={"identifier": "new@example.com", "password": new_password}), 204)
+        self.assert_status(
+            admin.post("/api/login", json={"identifier": "admin", "password": PASSWORD}), 401
+        )
+        self.assert_status(
+            admin.post(
+                "/api/login", json={"identifier": "new@example.com", "password": new_password}
+            ),
+            204,
+        )
         self.assertEqual(admin.get("/api/account").json["user"]["id"], admin_id)
-        self.assert_status(admin.put("/api/account/password", json={
-            "current_password": new_password, "new_password": "Final!Password",
-        }), 204)
+        self.assert_status(
+            admin.put(
+                "/api/account/password",
+                json={
+                    "current_password": new_password,
+                    "new_password": "Final!Password",
+                },
+            ),
+            204,
+        )
 
     def test_guests_can_edit_the_sample_but_need_an_account_to_save(self):
         app = self.create_app()
@@ -647,8 +896,10 @@ class PageAndAccountTests(ApplicationTestCase):
         response = client.get("/login", headers={"Accept-Language": "fr-CA"})
         self.assertIn(b'lang="fr-CA"', response.data)
         self.assertIn(b"Se connecter", response.data)
-        browser_json = re.search(r'id="browser-translations" type="application/json">(.*?)</script>',
-                                 response.get_data(as_text=True)).group(1)
+        browser_json = re.search(
+            r'id="browser-translations" type="application/json">(.*?)</script>',
+            response.get_data(as_text=True),
+        ).group(1)
         translations = json.loads(browser_json)
         self.assertEqual(translations["Movement Legend"], "Légende des mouvements")
         self.assertEqual(translations["Drills"], "Exercices")
@@ -663,12 +914,19 @@ class PageAndAccountTests(ApplicationTestCase):
 
         self.account("coach")
         self.sign_in(client, "coach")
-        self.assert_status(client.post("/language", data={"language": "fr-CA", "next": "/editor"}), 303)
+        self.assert_status(
+            client.post("/language", data={"language": "fr-CA", "next": "/editor"}), 303
+        )
         another_browser = app.test_client()
         self.sign_in(another_browser, "coach")
-        self.assertIn(b'lang="fr-CA"', another_browser.get("/editor", headers={"Accept-Language": "en"}).data)
+        self.assertIn(
+            b'lang="fr-CA"', another_browser.get("/editor", headers={"Accept-Language": "en"}).data
+        )
         self.assertIn("Éditeur d’exercices", another_browser.get("/editor").get_data(as_text=True))
-        self.assertIn("<title>Profil du compte · Hockey Planner</title>", another_browser.get("/account").get_data(as_text=True))
+        self.assertIn(
+            "<title>Profil du compte · Hockey Planner</title>",
+            another_browser.get("/account").get_data(as_text=True),
+        )
 
     def test_language_selection_checks_locale_and_redirect(self):
         client = self.create_app().test_client()
@@ -688,11 +946,20 @@ class PageAndAccountTests(ApplicationTestCase):
         client = self.create_app().test_client()
         with (
             patch("hockeyplanner.email_confirmation.smtp_settings"),
-            patch("hockeyplanner.email_confirmation.send_email", side_effect=lambda *parts, **options: deliveries.put(parts)),
+            patch(
+                "hockeyplanner.email_confirmation.send_email",
+                side_effect=lambda *parts, **options: deliveries.put(parts),
+            ),
         ):
-            response = client.post("/api/register", headers={"Accept-Language": "fr-CA"}, json={
-                "username": "coach", "email": "coach@example.com", "password": PASSWORD,
-            })
+            response = client.post(
+                "/api/register",
+                headers={"Accept-Language": "fr-CA"},
+                json={
+                    "username": "coach",
+                    "email": "coach@example.com",
+                    "password": PASSWORD,
+                },
+            )
             self.assert_status(response, 202)
             address, subject, body = deliveries.get(timeout=5)
         self.assertEqual(address, "coach@example.com")
@@ -764,10 +1031,15 @@ class PageAndAccountTests(ApplicationTestCase):
             finished.set()
 
         client = self.create_app(send_confirmation=deliver).test_client()
-        response = client.post("/api/register", json={
-            "username": "coach", "email": "coach@example.com", "password": PASSWORD,
-            "return_to": "/editor/demo-draft",
-        })
+        response = client.post(
+            "/api/register",
+            json={
+                "username": "coach",
+                "email": "coach@example.com",
+                "password": PASSWORD,
+                "return_to": "/editor/demo-draft",
+            },
+        )
         self.assert_status(response, 202)
         address, code, token = deliveries.get(timeout=5)
         self.assertFalse(finished.is_set(), "The request waited for email delivery to finish.")
@@ -777,12 +1049,16 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertRegex(code, r"^\d{6}$")
 
         wrong = "000001" if code == "000000" else "000000"
-        self.assert_status(client.post("/api/confirm-email", json={"token": token, "code": wrong}), 400)
+        self.assert_status(
+            client.post("/api/confirm-email", json={"token": token, "code": wrong}), 400
+        )
         confirmed = client.post("/api/confirm-email", json={"token": token, "code": code})
         self.assert_status(confirmed, 200)
         self.assertEqual(confirmed.json["return_to"], "/editor/demo-draft")
         self.assertEqual(client.get("/api/account").json["user"]["email"], address)
-        self.assert_status(client.post("/api/confirm-email", json={"token": token, "code": code}), 400)
+        self.assert_status(
+            client.post("/api/confirm-email", json={"token": token, "code": code}), 400
+        )
 
     def test_account_emails_embed_illustrations_and_keep_plain_text(self):
         from hockeyplanner.email_confirmation import smtp_confirmation
@@ -790,14 +1066,21 @@ class PageAndAccountTests(ApplicationTestCase):
 
         address, token, code = "coach@example.com", "a" * 43, "123456"
         with (
-            patch("hockeyplanner.email_confirmation.smtp_settings", return_value=("smtp.example.com", "info@example.com", "ssl", 465)),
+            patch(
+                "hockeyplanner.email_confirmation.smtp_settings",
+                return_value=("smtp.example.com", "info@example.com", "ssl", 465),
+            ),
             patch("hockeyplanner.email_confirmation.smtplib.SMTP_SSL") as smtp,
         ):
             smtp_confirmation(address, code, token)
             smtp_password_reset(address, token)
         messages = [call.args[0] for call in smtp.return_value.send_message.call_args_list]
-        for message, route, image_id in zip(messages, ("confirm-email", "reset-password"),
-                                            ("email-verification", "password-recovery"), strict=True):
+        for message, route, image_id in zip(
+            messages,
+            ("confirm-email", "reset-password"),
+            ("email-verification", "password-recovery"),
+            strict=True,
+        ):
             link = f"https://hockeyplanner.ca/{route}/{token}"
             self.assertIn(link, message.get_body(("plain",)).get_content())
             html = message.get_body(("html",)).get_content()
@@ -810,7 +1093,9 @@ class PageAndAccountTests(ApplicationTestCase):
 
     def test_password_reset_is_single_use_and_unknown_addresses_get_same_response(self):
         deliveries = Queue()
-        client = self.create_app(send_password_reset=lambda *parts: deliveries.put(parts)).test_client()
+        client = self.create_app(
+            send_password_reset=lambda *parts: deliveries.put(parts)
+        ).test_client()
         self.account("coach")
 
         unknown = client.post("/api/forgot-password", json={"email": "unknown@example.com"})
@@ -824,8 +1109,15 @@ class PageAndAccountTests(ApplicationTestCase):
         update = {"token": token, "new_password": "New!StrongPassword"}
         self.assert_status(client.post("/api/reset-password", json=update), 204)
         self.assert_status(client.post("/api/reset-password", json=update), 400)
-        self.assert_status(client.post("/api/login", json={"identifier": "coach", "password": PASSWORD}), 401)
-        self.assert_status(client.post("/api/login", json={"identifier": "coach", "password": update["new_password"]}), 204)
+        self.assert_status(
+            client.post("/api/login", json={"identifier": "coach", "password": PASSWORD}), 401
+        )
+        self.assert_status(
+            client.post(
+                "/api/login", json={"identifier": "coach", "password": update["new_password"]}
+            ),
+            204,
+        )
 
 
 class LibraryTests(ApplicationTestCase):
@@ -848,7 +1140,9 @@ class LibraryTests(ApplicationTestCase):
         response = coach.put(f"/api/drills/{extra['id']}", json=extra)
         self.assert_status(response, 409)
         self.assertEqual(response.json["capacity"]["limit"], 20)
-        self.assert_status(coach.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Updated"}), 204)
+        self.assert_status(
+            coach.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Updated"}), 204
+        )
 
         admin = app.test_client()
         self.sign_in(admin, "admin")
@@ -859,8 +1153,12 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(admin.put(path, json=limits), 204)
         self.assertIn(b'id="max-drills"', admin.get("/admin/limits").data)
         self.assertEqual(Library(self.sessions).free_limits(), limits)
-        self.assertEqual(coach.put(f"/api/drills/{extra['id']}", json=extra).json["capacity"]["limit"], 1)
-        self.assert_status(coach.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Still editable"}), 204)
+        self.assertEqual(
+            coach.put(f"/api/drills/{extra['id']}", json=extra).json["capacity"]["limit"], 1
+        )
+        self.assert_status(
+            coach.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Still editable"}), 204
+        )
         plan = {"id": str(uuid4()), "name": "Practice", "activities": [drill]}
         self.assert_status(coach.put(f"/api/plans/{plan['id']}", json=plan), 200)
         extra_plan = plan | {"id": str(uuid4())}
@@ -882,11 +1180,13 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(owner.put(path, json=original), 204)
         self.assert_status(coach.post(path + "/platform"), 404)
         self.assert_status(owner.post(path + "/platform"), 200)
-        submission, = Library(self.sessions).platform_submissions()
+        (submission,) = Library(self.sessions).platform_submissions()
         platform_id = submission["drill"]["id"]
         self.assertNotEqual(platform_id, original["id"])
         review = f"/api/admin/platform-drills/{owner_id}/{platform_id}/review"
-        self.assert_status(owner.post(review, json={"revision": submission["revision"], "approve": True}), 204)
+        self.assert_status(
+            owner.post(review, json={"revision": submission["revision"], "approve": True}), 204
+        )
         self.assert_status(coach.put(f"/api/drills/{platform_id}", json=submission["drill"]), 403)
         self.assertIn(b'id="activity-count">2</span>', owner.get("/editor").data)
         self.assertIn(b'id="activity-count">1</span>', coach.get("/drills").data)
@@ -921,13 +1221,23 @@ class LibraryTests(ApplicationTestCase):
         self.assertNotIn(b'id="plan-viewer-exit-link"', preview.data)
         library_preview = guest.get(preview_path + "?from_library=1")
         self.assert_status(library_preview, 200)
-        self.assertIn(b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" href="/drill-library"', library_preview.data)
+        self.assertIn(
+            b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" '
+            b'href="/drill-library"',
+            library_preview.data,
+        )
         self.assertIn(b'data-fullscreen-label="Exit Fullscreen">Exit preview', library_preview.data)
         self.assertIn(b'rel="canonical" href="' + canonical + b'"', library_preview.data)
         account_preview = coach.get(preview_path + "?from_library=account")
         self.assert_status(account_preview, 200)
-        self.assertIn(b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" href="/drills"', account_preview.data)
-        self.assertIn(b'href="/drill-library" data-fullscreen-label=', guest.get(preview_path + "?from_library=account").data)
+        self.assertIn(
+            b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" href="/drills"',
+            account_preview.data,
+        )
+        self.assertIn(
+            b'href="/drill-library" data-fullscreen-label=',
+            guest.get(preview_path + "?from_library=account").data,
+        )
         editor = owner.get(f"/editor/{original['id']}")
         self.assertIn(b'<button type="submit" class="plan-viewer-exit"', editor.data)
         self.assertNotIn(b'id="plan-viewer-exit-link"', editor.data)
@@ -936,11 +1246,17 @@ class LibraryTests(ApplicationTestCase):
         self.assertNotIn(b'id="accept-plan-link"', preview.data)
         copy_id = str(uuid4())
         self.assert_status(coach.post(platform + "/copy", json={"id": copy_id}), 201)
-        copy, = coach.get("/api/library").json["drills"]
+        (copy,) = coach.get("/api/library").json["drills"]
         self.assertEqual(copy["id"], copy_id)
         self.assertNotIn("platformSource", copy)
-        self.assert_status(coach.put(f"/api/drills/{copy_id}", json=copy | {"title": "My drill"}), 204)
-        published = next(drill for drill in owner.get("/api/library").json["drills"] if drill["id"] == original["id"])
+        self.assert_status(
+            coach.put(f"/api/drills/{copy_id}", json=copy | {"title": "My drill"}), 204
+        )
+        published = next(
+            drill
+            for drill in owner.get("/api/library").json["drills"]
+            if drill["id"] == original["id"]
+        )
         self.assertEqual(published["title"], original["title"])
         self.assert_status(owner.delete(path + "/platform"), 405)
         management = f"/api/admin/platform-drills/{owner_id}/{platform_id}"
@@ -966,9 +1282,12 @@ class LibraryTests(ApplicationTestCase):
         self.assertEqual(coach.get(path + "/platform").json["status"], "pending")
         self.assertIn(b'<button id="share-platform"', coach.get(f"/editor/{drill['id']}").data)
         self.assertNotIn(b"Review my drill", guest.get("/drill-library").data)
-        item, = Library(self.sessions).platform_submissions()
+        (item,) = Library(self.sessions).platform_submissions()
         stem = f"/admin/platform-drills/{item['ownerId']}/{item['drill']['id']}"
-        edit = {"revision": item["revision"], "drill": {**item["drill"], "title": "Editorial revision"}}
+        edit = {
+            "revision": item["revision"],
+            "drill": {**item["drill"], "title": "Editorial revision"},
+        }
         self.assert_status(coach.get(stem + "/edit"), 403)
         self.assertIn(b"Original author: coach", admin.get(stem + "/edit").data)
         self.assert_status(coach.put("/api" + stem, json=edit), 403)
@@ -979,9 +1298,19 @@ class LibraryTests(ApplicationTestCase):
         result = admin.put("/api" + stem, json=edit)
         self.assert_status(result, 200)
         self.assert_status(admin.put("/api" + stem, json=edit), 409)
-        self.assert_status(admin.post("/api" + stem + "/review", json={"revision": item["revision"], "approve": True}), 409)
-        self.assert_status(admin.post("/api" + stem + "/review",
-                                      json={"revision": result.json["revision"], "approve": True}), 204)
+        self.assert_status(
+            admin.post(
+                "/api" + stem + "/review", json={"revision": item["revision"], "approve": True}
+            ),
+            409,
+        )
+        self.assert_status(
+            admin.post(
+                "/api" + stem + "/review",
+                json={"revision": result.json["revision"], "approve": True},
+            ),
+            204,
+        )
         self.assertNotIn(b"Editorial revision", admin.get("/admin/platform-drills").data)
         public_library = admin.get("/drill-library")
         self.assert_status(public_library, 200)
@@ -1001,22 +1330,43 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(admin.put("/api" + stem, json=edit), 404)
         self.assert_status(admin.delete(f"/api/admin/users/{item['ownerId']}"), 204)
         self.assertIn(b"Original author: coach", guest.get("/drill-library").data)
-        self.assert_status(admin.get("/api/platform-drills" + stem.removeprefix("/admin/platform-drills") + "/link"), 200)
+        self.assert_status(
+            admin.get(
+                "/api/platform-drills" + stem.removeprefix("/admin/platform-drills") + "/link"
+            ),
+            200,
+        )
 
     def test_existing_accounts_and_platform_snapshots_gain_public_uuids(self):
         owner_id = self.account("admin")
         coach_id = self.account("coach")
         original = self.drill()
-        draft = original | {"id": str(uuid4()), "platformSource": {"ownerId": owner_id, "drillId": original["id"]}}
+        draft = original | {
+            "id": str(uuid4()),
+            "platformSource": {"ownerId": owner_id, "drillId": original["id"]},
+        }
         plan = {"id": str(uuid4()), "name": "Existing plan", "activities": [draft]}
 
         with self.sessions.begin() as session:
-            session.add_all([
-                LibraryRecord(owner_id=owner_id, collection="drills", id=original["id"], body=json.dumps(original)),
-                LibraryRecord(owner_id=coach_id, collection="plans", id=plan["id"], body=json.dumps(plan)),
-            ])
+            session.add_all(
+                [
+                    LibraryRecord(
+                        owner_id=owner_id,
+                        collection="drills",
+                        id=original["id"],
+                        body=json.dumps(original),
+                    ),
+                    LibraryRecord(
+                        owner_id=coach_id, collection="plans", id=plan["id"], body=json.dumps(plan)
+                    ),
+                ]
+            )
         with self.sessions.begin() as session:
-            session.add(PlatformDrill(owner_id=owner_id, drill_id=original["id"], token="legacy-platform-token"))
+            session.add(
+                PlatformDrill(
+                    owner_id=owner_id, drill_id=original["id"], token="legacy-platform-token"
+                )
+            )
         UserPublicIdentity.__table__.drop(self.sessions.kw["bind"])
 
         first = open_database(self.database)
@@ -1042,11 +1392,17 @@ class LibraryTests(ApplicationTestCase):
         self.sign_in(recipient, "recipient")
 
         drill = self.drill()
-        plan = {"id": str(uuid4()), "name": "Practice plan", "activities": [drill | {"duration_minutes": 8}]}
+        plan = {
+            "id": str(uuid4()),
+            "name": "Practice plan",
+            "activities": [drill | {"duration_minutes": 8}],
+        }
         path = f"/api/plans/{plan['id']}"
         self.assert_status(owner.put(f"/api/drills/{drill['id']}", json=drill), 204)
         self.assert_status(owner.put(path, json=plan), 200)
-        self.assert_status(owner.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Updated drill"}), 204)
+        self.assert_status(
+            owner.put(f"/api/drills/{drill['id']}", json=drill | {"title": "Updated drill"}), 204
+        )
         link = owner.put(path + "/link")
         self.assert_status(link, 200)
         token = link.json["token"]
@@ -1060,16 +1416,23 @@ class LibraryTests(ApplicationTestCase):
         self.assertEqual(preview.json["plan"]["activities"][0]["title"], "Updated drill")
         self.assert_status(recipient.get(path + "/link"), 404)
         self.assert_status(recipient.get(f"/api/shared-plans/{owner_id}/{plan['id']}/link"), 404)
-        self.assert_status(recipient.post(
-            f"/api/shared-plans/{owner_id}/{plan['id']}/copy", json={"id": str(uuid4())},
-        ), 404)
+        self.assert_status(
+            recipient.post(
+                f"/api/shared-plans/{owner_id}/{plan['id']}/copy",
+                json={"id": str(uuid4())},
+            ),
+            404,
+        )
         self.assert_status(recipient.post("/api/shared-plans/claim", json={"token": token}), 204)
 
         copy_id = str(uuid4())
-        self.assert_status(recipient.post(f"/api/shared-plans/{owner_id}/{plan['id']}/copy", json={"id": copy_id}), 201)
+        self.assert_status(
+            recipient.post(f"/api/shared-plans/{owner_id}/{plan['id']}/copy", json={"id": copy_id}),
+            201,
+        )
         library = recipient.get("/api/library").json
-        copy, = library["plans"]
-        copied_drill, = library["drills"]
+        (copy,) = library["plans"]
+        (copied_drill,) = library["drills"]
         self.assertEqual(copy["id"], copy_id)
         self.assertNotEqual(copied_drill["id"], drill["id"])
         self.assertEqual(copy["activities"][0]["id"], copied_drill["id"])

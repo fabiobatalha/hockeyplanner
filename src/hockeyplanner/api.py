@@ -6,30 +6,76 @@ import time
 from threading import Lock
 from urllib.parse import urlsplit
 
-from flask_babel import gettext
 from flask import Blueprint, Response, abort, g, jsonify, make_response, request
+from flask_babel import gettext
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
-from .accounts import SESSION_AGE, AccountNotFound, Accounts, AdministrationDenied, EmailTaken, IncorrectPassword, UsernameTaken
+from .accounts import (
+    SESSION_AGE,
+    AccountNotFound,
+    Accounts,
+    AdministrationDenied,
+    EmailTaken,
+    IncorrectPassword,
+    UsernameTaken,
+)
 from .database import subscription_today
-from .drill_generation import MAX_IMAGE_BYTES, DrillGenerationError, DrillGenerator, GenerationPaused, image_media_type
+from .drill_generation import (
+    MAX_IMAGE_BYTES,
+    DrillGenerationError,
+    DrillGenerator,
+    GenerationPaused,
+    image_media_type,
+)
 from .email_confirmation import ConfirmationError, EmailConfirmations
 from .email_tasks import EmailDeliveryError, EmailTasks
 from .failed_email import FailedEmails
-from .i18n import language_tag
 from .groups import Groups
-from .library import MODELS, CapacityExceeded, Library, PlanChanged, PlatformDrillNotFound, StationOverlap, valid_id
-from .models import PASSWORD_REQUIREMENTS, AccountDeletion, AccountUpdate, ConfirmEmail, EmailUpdate, ForgotPassword, LibraryImport, Login, PasswordChange, Registration, ResetPassword, PlanCopyRequest, PlanLinkClaim, PlanLinkPreview, PlanShareRequest, TierSelection
+from .i18n import language_tag
+from .library import (
+    MODELS,
+    CapacityExceeded,
+    Library,
+    PlanChanged,
+    PlatformDrillNotFound,
+    StationOverlap,
+    valid_id,
+)
+from .models import (
+    PASSWORD_REQUIREMENTS,
+    AccountDeletion,
+    AccountUpdate,
+    ConfirmEmail,
+    DrillGenerationRequest,
+    EmailUpdate,
+    ForgotPassword,
+    FreePlanLimitUpdate,
+    GroupName,
+    GroupPlanEdit,
+    LibraryImport,
+    Login,
+    PasswordChange,
+    PlanCopyRequest,
+    PlanLinkClaim,
+    PlanLinkPreview,
+    PlanShareRequest,
+    PlatformDrillEdit,
+    PlatformDrillReview,
+    PromotionCreate,
+    PromotionPreview,
+    PromotionSettings,
+    Registration,
+    ResetPassword,
+    SubscriptionExpiration,
+    TierSelection,
+)
 from .password_reset import InvalidPasswordReset, PasswordResets
-from .models import FreePlanLimitUpdate, PlatformDrillEdit, PlatformDrillReview, SubscriptionExpiration
+from .promotions import Promotions, PromotionUnavailable
 from .sharing import ShareNotFound, Sharing
 from .system_health import SystemHealth
 from .worker_health import WorkerHealth
-from .models import DrillGenerationRequest, GroupName, GroupPlanEdit, PromotionCreate, PromotionPreview, PromotionSettings
-from .promotions import Promotions, PromotionUnavailable
-
 
 SESSION_COOKIE = "hockeyplanner_session"
 
@@ -44,7 +90,9 @@ class LoginLimiter:
     def allow(self, address: str) -> bool:
         now = time.monotonic()
         with self.lock:
-            self.attempts = {key: value for key, value in self.attempts.items() if value[0] > now - 60}
+            self.attempts = {
+                key: value for key, value in self.attempts.items() if value[0] > now - 60
+            }
             start, count = self.attempts.get(address, (now, 0))
             self.attempts[address] = (start, count + 1)
             return count < 15
@@ -55,10 +103,21 @@ def session_token() -> str | None:
     return token if re.fullmatch(r"[A-Za-z0-9_-]{43}", token) else None
 
 
-def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmations: EmailConfirmations,
-               resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth, promotions: Promotions,
-               system_health: SystemHealth, drill_generator: DrillGenerator, groups: Groups,
-               failures: FailedEmails, email_tasks: EmailTasks) -> Blueprint:
+def create_api(
+    library: Library,
+    accounts: Accounts,
+    sharing: Sharing,
+    confirmations: EmailConfirmations,
+    resets: PasswordResets,
+    secure_cookies: bool,
+    worker_health: WorkerHealth,
+    promotions: Promotions,
+    system_health: SystemHealth,
+    drill_generator: DrillGenerator,
+    groups: Groups,
+    failures: FailedEmails,
+    email_tasks: EmailTasks,
+) -> Blueprint:
     """Register JSON routes and their access, caching, and error handling policies."""
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
@@ -75,7 +134,9 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     @api.errorhandler(ValueError)
     @api.errorhandler(RecursionError)
     def invalid_data(error):
-        if isinstance(error, ValidationError) and any(item["type"] == "password_policy" for item in error.errors()):
+        if isinstance(error, ValidationError) and any(
+            item["type"] == "password_policy" for item in error.errors()
+        ):
             return jsonify(error=gettext(PASSWORD_REQUIREMENTS)), 400
         return jsonify(error=gettext("Invalid data. Check your input and try again.")), 400
 
@@ -176,7 +237,10 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         groups.share(g.user.id, str(group_id), str(plan_id))
         return "", 204
 
-    @api.route("/groups/<uuid:group_id>/plans/<uuid:owner_id>/<uuid:plan_id>", methods=["GET", "PUT", "DELETE"])
+    @api.route(
+        "/groups/<uuid:group_id>/plans/<uuid:owner_id>/<uuid:plan_id>",
+        methods=["GET", "PUT", "DELETE"],
+    )
     def group_plan(group_id, owner_id, plan_id):
         owner = accounts.internal_id(owner_id)
         if request.method == "GET":
@@ -185,8 +249,13 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
             groups.unshare(g.user.id, str(group_id), owner, str(plan_id))
             return "", 204
         details = GroupPlanEdit.model_validate(request.get_json())
-        body = groups.update_plan(g.user.id, str(group_id), owner, str(plan_id),
-                                  details.plan.model_copy(update={"revision": details.revision}))
+        body = groups.update_plan(
+            g.user.id,
+            str(group_id),
+            owner,
+            str(plan_id),
+            details.plan.model_copy(update={"revision": details.revision}),
+        )
         return Response(body, mimetype="application/json")
 
     @api.errorhandler(PlatformDrillNotFound)
@@ -202,19 +271,44 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         origin = request.headers.get("Origin")
         if request.method in {"POST", "PUT", "DELETE"} and origin:
             parsed = urlsplit(origin)
-            if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() != request.host.lower():
+            if (
+                parsed.scheme not in {"http", "https"}
+                or parsed.netloc.lower() != request.host.lower()
+            ):
                 abort(403, gettext("This request must come from the planner."))
         if request.endpoint not in {
-            "planner_api.login", "planner_api.register", "planner_api.logout",
-            "planner_api.confirm_email", "planner_api.preview_plan_link",
-            "planner_api.forgot_password", "planner_api.reset_password",
+            "planner_api.login",
+            "planner_api.register",
+            "planner_api.logout",
+            "planner_api.confirm_email",
+            "planner_api.preview_plan_link",
+            "planner_api.forgot_password",
+            "planner_api.reset_password",
         }:
             g.user = accounts.get_user(session_token())
             if request.endpoint != "planner_api.account" and g.user is None:
                 abort(401, gettext("Sign in to continue."))
-            if request.endpoint not in {"planner_api.account", "planner_api.update_email", "planner_api.delete_account"} and not g.user.email:
+            if (
+                request.endpoint
+                not in {
+                    "planner_api.account",
+                    "planner_api.update_email",
+                    "planner_api.delete_account",
+                }
+                and not g.user.email
+            ):
                 abort(403, gettext("Add an email address to your account to continue."))
-            if request.endpoint not in {"planner_api.account", "planner_api.update_email", "planner_api.select_tier", "planner_api.preview_promotion", "planner_api.delete_account"} and g.user.tier == "pending":
+            if (
+                request.endpoint
+                not in {
+                    "planner_api.account",
+                    "planner_api.update_email",
+                    "planner_api.select_tier",
+                    "planner_api.preview_promotion",
+                    "planner_api.delete_account",
+                }
+                and g.user.tier == "pending"
+            ):
                 abort(403, gettext("Choose an account plan to continue."))
             if request.path.startswith("/api/admin/") and g.user.role != "poweruser":
                 abort(403, gettext("Poweruser access is required."))
@@ -226,7 +320,12 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
 
     def session_response(token: str | None, body: dict | None = None) -> Response:
         response = jsonify(body) if body is not None else make_response("", 204)
-        options = {"path": "/", "httponly": True, "samesite": "Strict", "secure": secure_cookies or request.is_secure}
+        options = {
+            "path": "/",
+            "httponly": True,
+            "samesite": "Strict",
+            "secure": secure_cookies or request.is_secure,
+        }
         if token:
             response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_AGE, **options)
         else:
@@ -281,7 +380,9 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         try:
             code = PromotionPreview.model_validate(request.get_json()).code
         except ValidationError:
-            raise PromotionUnavailable(gettext("This promotion code is invalid or no longer available for your account.")) from None
+            raise PromotionUnavailable(
+                gettext("This promotion code is invalid or no longer available for your account.")
+            ) from None
         return jsonify(duration_days=promotions.preview(g.user.id, code))
 
     @api.post("/register")
@@ -291,7 +392,14 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         except ValidationError as error:
             if any(item["type"] == "password_policy" for item in error.errors()):
                 raise
-            abort(400, gettext("Use a username of 3–32 letters, numbers, dots, underscores or hyphens and a valid email address. ") + gettext(PASSWORD_REQUIREMENTS))
+            abort(
+                400,
+                gettext(
+                    "Use a username of 3–32 letters, numbers, dots, underscores or hyphens "
+                    "and a valid email address. "
+                )
+                + gettext(PASSWORD_REQUIREMENTS),
+            )
         confirmations.start_registration(details, language_tag())
         return "", 202
 
@@ -303,7 +411,10 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
             return jsonify(registered=False)
         token = accounts.start_session(new_user, session_token())
         user = accounts.get_user(token)
-        return session_response(token, {"registered": True, "return_to": return_to, "tier": user.tier if user else "pending"})
+        return session_response(
+            token,
+            {"registered": True, "return_to": return_to, "tier": user.tier if user else "pending"},
+        )
 
     @api.post("/forgot-password")
     def forgot_password():
@@ -323,7 +434,9 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
             user = accounts.authenticate(Login.model_validate(credential_payload()))
         except ValidationError:
             user = None
-        token = accounts.start_session(user.id, session_token(), user.password_hash) if user else None
+        token = (
+            accounts.start_session(user.id, session_token(), user.password_hash) if user else None
+        )
         if token is None:
             abort(401, gettext("Incorrect username, email, or password."))
         return session_response(token)
@@ -342,18 +455,22 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
             if user.username.casefold() == "admin":
                 continue
             counts = library_counts.get(user.id, {})
-            users.append({
-                **admin_account_payload(user),
-                "counts": {
-                    "drills": counts.get("drills", 0),
-                    "plans": counts.get("plans", 0),
-                    "groups": group_counts.get(user.id, 0),
-                },
-            })
+            users.append(
+                {
+                    **admin_account_payload(user),
+                    "counts": {
+                        "drills": counts.get("drills", 0),
+                        "plans": counts.get("plans", 0),
+                        "groups": group_counts.get(user.id, 0),
+                    },
+                }
+            )
         return jsonify(users=users)
 
     def admin_account_payload(user):
-        days = (user.expires_on - subscription_today()).days if user.expires_on is not None else None
+        days = (
+            (user.expires_on - subscription_today()).days if user.expires_on is not None else None
+        )
         return {**user.public_payload(), "days_until_expiration": days}
 
     @api.get("/admin/workers/health")
@@ -363,8 +480,11 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     @api.get("/admin/system/health")
     def platform_system_health():
         health = system_health.read()
-        health["drill_generation"] = (drill_generator.status() if health["database"]["status"] == "healthy"
-                                      else {"state": "unknown"})
+        health["drill_generation"] = (
+            drill_generator.status()
+            if health["database"]["status"] == "healthy"
+            else {"state": "unknown"}
+        )
         return jsonify(health)
 
     @api.get("/admin/email-failures")
@@ -375,11 +495,15 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     def retry_failed_email(email_id):
         from .subscription_worker import retry_subscription
 
-        failures.retry(str(email_id), email_tasks, {
-            "confirmation": confirmations.retry_delivery,
-            "password_reset": resets.retry_delivery,
-            "subscription": lambda *args: retry_subscription(failures.sessions, *args),
-        })
+        failures.retry(
+            str(email_id),
+            email_tasks,
+            {
+                "confirmation": confirmations.retry_delivery,
+                "password_reset": resets.retry_delivery,
+                "subscription": lambda *args: retry_subscription(failures.sessions, *args),
+            },
+        )
         return "", 202
 
     @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])
@@ -413,20 +537,39 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         else:
             request.max_content_length = 256 * 1024
             details = DrillGenerationRequest.model_validate(request.get_json())
-        if details.draft is not None and not details.prompt and (image is None or details.scope == "description"):
+        if (
+            details.draft is not None
+            and not details.prompt
+            and (image is None or details.scope == "description")
+        ):
             abort(400, gettext("Describe what you want to change."))
         if image is None and details.draft is None and len(details.prompt) < 8:
-            abort(400, gettext("Upload an image or describe the drill in at least eight characters."))
+            abort(
+                400, gettext("Upload an image or describe the drill in at least eight characters.")
+            )
         try:
-            draft = drill_generator.generate(details, language_tag(), sharing.public_platform_drills, image)
+            draft = drill_generator.generate(
+                details, language_tag(), sharing.public_platform_drills, image
+            )
         except GenerationPaused as error:
             if error.reason == "rate_limit":
                 seconds = drill_generator.status().get("retry_after", 1)
-                return (jsonify(error=gettext("AI generation has reached a temporary rate limit."),
-                                code="rate_limit", retry_after=seconds), 429, {"Retry-After": str(seconds)})
+                return (
+                    jsonify(
+                        error=gettext("AI generation has reached a temporary rate limit."),
+                        code="rate_limit",
+                        retry_after=seconds,
+                    ),
+                    429,
+                    {"Retry-After": str(seconds)},
+                )
             if error.reason == "quota":
-                return jsonify(error=gettext("AI generation is paused. Check your OpenAI credits or spending limit."),
-                               code="quota"), 503
+                return jsonify(
+                    error=gettext(
+                        "AI generation is paused. Check your OpenAI credits or spending limit."
+                    ),
+                    code="quota",
+                ), 503
             if error.reason == "busy":
                 abort(503, gettext("A drill is already being generated. Try again shortly."))
             abort(503, gettext("AI drill generation is not configured."))
@@ -439,7 +582,9 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
         if request.method == "GET":
             return jsonify(promotions=promotions.list())
         request.max_content_length = 4096
-        return jsonify(code=promotions.create(PromotionCreate.model_validate(request.get_json()))), 201
+        return jsonify(
+            code=promotions.create(PromotionCreate.model_validate(request.get_json()))
+        ), 201
 
     @api.route("/admin/promotions/<code>", methods=["PUT", "DELETE"])
     def update_promotion(code):
@@ -534,14 +679,19 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     def review_platform_drill(owner_id, drill_id):
         request.max_content_length = 4096
         review = PlatformDrillReview.model_validate(request.get_json())
-        library.review_platform_submission(accounts.internal_id(owner_id), str(drill_id), review.revision, review.approve)
+        library.review_platform_submission(
+            accounts.internal_id(owner_id), str(drill_id), review.revision, review.approve
+        )
         return "", 204
 
     @api.put("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>")
     def edit_platform_drill(owner_id, drill_id):
         edit = PlatformDrillEdit.model_validate(request.get_json())
         revision = library.update_platform_submission(
-            accounts.internal_id(owner_id), str(drill_id), edit.revision, edit.drill,
+            accounts.internal_id(owner_id),
+            str(drill_id),
+            edit.revision,
+            edit.drill,
         )
         return jsonify(revision=revision)
 
@@ -558,15 +708,21 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     def copy_platform_drill(owner_id, drill_id):
         request.max_content_length = 4096
         details = PlanCopyRequest.model_validate(request.get_json())
-        return jsonify(id=library.copy_platform_drill(g.user.id, owner_id, str(drill_id), str(details.id))), 201
+        return jsonify(
+            id=library.copy_platform_drill(g.user.id, owner_id, str(drill_id), str(details.id))
+        ), 201
 
     @api.post("/shared-plans/preview")
     def preview_plan_link():
         request.max_content_length = 4096
         preview = PlanLinkPreview.model_validate(request.get_json())
-        return jsonify(sharing.preview_link(
-            preview.token, str(preview.drill_id) if preview.drill_id else None, include_plan=preview.include_plan,
-        ))
+        return jsonify(
+            sharing.preview_link(
+                preview.token,
+                str(preview.drill_id) if preview.drill_id else None,
+                include_plan=preview.include_plan,
+            )
+        )
 
     @api.post("/shared-plans/claim")
     def claim_plan_link():
@@ -581,7 +737,9 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
 
     @api.get("/shared-plans/<uuid:owner_id>/<uuid:plan_id>/link")
     def read_received_plan_link(owner_id, plan_id):
-        return jsonify(token=sharing.received_link(g.user.id, accounts.internal_id(owner_id), str(plan_id)))
+        return jsonify(
+            token=sharing.received_link(g.user.id, accounts.internal_id(owner_id), str(plan_id))
+        )
 
     @api.delete("/shared-plans/<uuid:owner_id>/<uuid:plan_id>")
     def leave_shared_plan(owner_id, plan_id):
@@ -592,7 +750,11 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
     def copy_shared_plan(owner_id, plan_id):
         request.max_content_length = 4096
         details = PlanCopyRequest.model_validate(request.get_json())
-        return jsonify(plan_id=sharing.copy(g.user.id, accounts.internal_id(owner_id), str(plan_id), str(details.id))), 201
+        return jsonify(
+            plan_id=sharing.copy(
+                g.user.id, accounts.internal_id(owner_id), str(plan_id), str(details.id)
+            )
+        ), 201
 
     @api.route("/<collection>/<record_id>", methods=["PUT", "DELETE"])
     def write_library(collection: str, record_id: str):

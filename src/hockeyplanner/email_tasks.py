@@ -7,7 +7,6 @@ from threading import BoundedSemaphore
 
 from flask_babel import gettext
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -22,8 +21,15 @@ class EmailNotSubmitted(EmailDeliveryError):
 class EmailTasks:
     """Manage bounded background delivery and report send outcomes."""
 
-    def __init__(self, workers: int = 2, capacity: int = 16, record_delivery: Callable[[bool], None] | None = None) -> None:
-        self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="hockeyplanner-email")
+    def __init__(
+        self,
+        workers: int = 2,
+        capacity: int = 16,
+        record_delivery: Callable[[bool], None] | None = None,
+    ) -> None:
+        self.executor = ThreadPoolExecutor(
+            max_workers=workers, thread_name_prefix="hockeyplanner-email"
+        )
         self.slots = BoundedSemaphore(capacity)
         self.record_delivery = record_delivery
 
@@ -34,7 +40,9 @@ class EmailTasks:
             self.executor.submit(self._run, task, args)
         except RuntimeError as error:
             self.slots.release()
-            raise EmailDeliveryError(gettext("Email delivery is unavailable. Try again later.")) from error
+            raise EmailDeliveryError(
+                gettext("Email delivery is unavailable. Try again later.")
+            ) from error
 
     def _run(self, task: Callable, args: tuple) -> None:
         try:

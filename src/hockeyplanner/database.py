@@ -6,12 +6,34 @@ from pathlib import Path
 from time import sleep
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, Index, MetaData, String, Table, UniqueConstraint, create_engine, delete, func, insert, inspect, literal, select, update
+from sqlalchemy import (
+    ForeignKey,
+    Index,
+    MetaData,
+    String,
+    Table,
+    UniqueConstraint,
+    create_engine,
+    delete,
+    func,
+    insert,
+    inspect,
+    literal,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.engine import Connection, Engine, URL
+from sqlalchemy.engine import URL, Connection, Engine
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    Session,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 
 
 class Base(DeclarativeBase):
@@ -22,13 +44,17 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(String().with_variant(String(collation="NOCASE"), "sqlite"), unique=True)
+    username: Mapped[str] = mapped_column(
+        String().with_variant(String(collation="NOCASE"), "sqlite"), unique=True
+    )
     salt: Mapped[bytes]
     password_hash: Mapped[bytes]
     public_identity: Mapped["UserPublicIdentity"] = relationship(cascade="all, delete-orphan")
 
 
-Index("ix_users_username_lower", func.lower(User.username), unique=True).ddl_if(dialect="postgresql")
+Index("ix_users_username_lower", func.lower(User.username), unique=True).ddl_if(
+    dialect="postgresql"
+)
 
 
 class UserPublicIdentity(Base):
@@ -134,7 +160,9 @@ class PromotionRedemption(Base):
 class SubscriptionReminder(Base):
     __tablename__ = "subscription_reminders"
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     expires_on: Mapped[date] = mapped_column(primary_key=True)
 
 
@@ -257,22 +285,34 @@ class PracticeGroup(Base):
 class GroupMember(Base):
     __tablename__ = "group_members"
 
-    group_id: Mapped[str] = mapped_column(ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    group_id: Mapped[str] = mapped_column(
+        ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
 
 
 class GroupInvitation(Base):
     __tablename__ = "group_invitations"
 
-    group_id: Mapped[str] = mapped_column(ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    group_id: Mapped[str] = mapped_column(
+        ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
 
 
 class GroupPlanShare(Base):
     __tablename__ = "group_plan_shares"
 
-    group_id: Mapped[str] = mapped_column(ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True)
-    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    group_id: Mapped[str] = mapped_column(
+        ForeignKey("practice_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
     plan_id: Mapped[str] = mapped_column(primary_key=True)
 
 
@@ -305,7 +345,9 @@ class PlatformDrill(Base):
 class PlatformDrillSubmission(Base):
     __tablename__ = "platform_drill_submissions"
 
-    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     drill_id: Mapped[str] = mapped_column(primary_key=True)
 
 
@@ -315,7 +357,9 @@ class PlatformDrillCopy(Base):
     __tablename__ = "platform_drill_copies"
     __table_args__ = (UniqueConstraint("owner_id", "source_id"),)
 
-    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
     drill_id: Mapped[str] = mapped_column(primary_key=True)
     source_id: Mapped[str]
     author: Mapped[str]
@@ -367,14 +411,18 @@ def lock_postgres(connection: Connection, key: int) -> None:
 
 def conflict_insert(session: Session, model):
     """Create a dialect-specific insert that supports conflict handling."""
-    dialect_insert = postgres_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+    dialect_insert = (
+        postgres_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+    )
     return dialect_insert(model)
 
 
 def database_engine(target: Path | URL) -> Engine:
     if isinstance(target, Path):
         target.parent.mkdir(parents=True, exist_ok=True)
-        return create_engine(URL.create("sqlite", database=str(target)), connect_args={"autocommit": False})
+        return create_engine(
+            URL.create("sqlite", database=str(target)), connect_args={"autocommit": False}
+        )
     return create_engine(target, pool_pre_ping=True, connect_args={"connect_timeout": 5})
 
 
@@ -393,78 +441,166 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
         lock_postgres(connection, 1)
         bootstrap_access = not inspect(connection).has_table("user_access")
         Base.metadata.create_all(connection)
-        missing_identities = connection.scalars(select(User.id).where(
-            ~select(UserPublicIdentity.user_id).where(UserPublicIdentity.user_id == User.id).exists(),
-        ))
+        missing_identities = connection.scalars(
+            select(User.id).where(
+                ~select(UserPublicIdentity.user_id)
+                .where(UserPublicIdentity.user_id == User.id)
+                .exists(),
+            )
+        )
         for batch in missing_identities.partitions(500):
-            connection.execute(insert(UserPublicIdentity.__table__), [{"user_id": user_id} for user_id in batch])
+            connection.execute(
+                insert(UserPublicIdentity.__table__), [{"user_id": user_id} for user_id in batch]
+            )
         if bootstrap_access:
-            first_user = select(User.id, literal("poweruser"), literal(True)).order_by(User.id).limit(1)
-            connection.execute(insert(UserAccess.__table__).from_select(
-                ["user_id", "role", "enabled"], first_user,
-            ))
+            first_user = (
+                select(User.id, literal("poweruser"), literal(True)).order_by(User.id).limit(1)
+            )
+            connection.execute(
+                insert(UserAccess.__table__).from_select(
+                    ["user_id", "role", "enabled"],
+                    first_user,
+                )
+            )
         powerusers = select(UserAccess.user_id).where(UserAccess.role == "poweruser")
-        lifetime_admins = select(User.id).where(func.lower(User.username) == "admin", User.id.in_(powerusers))
-        connection.execute(update(UserAccess).where(
-            UserAccess.user_id.in_(lifetime_admins), UserAccess.enabled.is_(False),
-        ).values(enabled=True))
-        connection.execute(update(UserMembership).where(
-            UserMembership.user_id.in_(powerusers), UserMembership.tier != "full",
-        ).values(tier="full"))
-        connection.execute(insert(UserMembership.__table__).from_select(
-            ["user_id", "tier"],
-            powerusers.add_columns(literal("full")).where(
-                ~select(UserMembership.user_id).where(UserMembership.user_id == UserAccess.user_id).exists(),
-            ),
-        ))
-        connection.execute(delete(MembershipExpiration).where(MembershipExpiration.user_id.in_(lifetime_admins)))
-        connection.execute(insert(MembershipExpiration.__table__).from_select(
-            ["user_id", "expires_on"],
-            select(UserMembership.user_id, literal(default_subscription_expiration())).where(
-                UserMembership.tier == "full",
-                UserMembership.user_id.not_in(lifetime_admins),
-                ~select(MembershipExpiration.user_id).where(
-                    MembershipExpiration.user_id == UserMembership.user_id,
-                ).exists(),
-            ),
-        ))
+        lifetime_admins = select(User.id).where(
+            func.lower(User.username) == "admin", User.id.in_(powerusers)
+        )
+        connection.execute(
+            update(UserAccess)
+            .where(
+                UserAccess.user_id.in_(lifetime_admins),
+                UserAccess.enabled.is_(False),
+            )
+            .values(enabled=True)
+        )
+        connection.execute(
+            update(UserMembership)
+            .where(
+                UserMembership.user_id.in_(powerusers),
+                UserMembership.tier != "full",
+            )
+            .values(tier="full")
+        )
+        connection.execute(
+            insert(UserMembership.__table__).from_select(
+                ["user_id", "tier"],
+                powerusers.add_columns(literal("full")).where(
+                    ~select(UserMembership.user_id)
+                    .where(UserMembership.user_id == UserAccess.user_id)
+                    .exists(),
+                ),
+            )
+        )
+        connection.execute(
+            delete(MembershipExpiration).where(MembershipExpiration.user_id.in_(lifetime_admins))
+        )
+        connection.execute(
+            insert(MembershipExpiration.__table__).from_select(
+                ["user_id", "expires_on"],
+                select(UserMembership.user_id, literal(default_subscription_expiration())).where(
+                    UserMembership.tier == "full",
+                    UserMembership.user_id.not_in(lifetime_admins),
+                    ~select(MembershipExpiration.user_id)
+                    .where(
+                        MembershipExpiration.user_id == UserMembership.user_id,
+                    )
+                    .exists(),
+                ),
+            )
+        )
         if connection.dialect.name == "sqlite" and inspect(connection).has_table("records"):
             previous = Table("records", MetaData(), autoload_with=connection)
             columns = previous.c
             owner = columns.owner_id if "owner_id" in columns else literal(0)
-            connection.execute(insert(LibraryRecord.__table__).from_select(
-                ["revision", "owner_id", "collection", "id", "body"],
-                select(columns.revision, owner, columns.collection, columns.id, columns.body),
-            ))
+            connection.execute(
+                insert(LibraryRecord.__table__).from_select(
+                    ["revision", "owner_id", "collection", "id", "body"],
+                    select(columns.revision, owner, columns.collection, columns.id, columns.body),
+                )
+            )
             previous.drop(connection)
-        editorial_drills = select(PlatformDrill.owner_id, PlatformDrill.drill_id).union(
-            select(PlatformDrillSubmission.owner_id, PlatformDrillSubmission.drill_id)
-        ).subquery()
-        connection.execute(insert(PlatformDrillCopy.__table__).from_select(
-            ["owner_id", "drill_id", "source_id", "author", "source_revision", "revision", "body"],
-            select(editorial_drills.c.owner_id, editorial_drills.c.drill_id, editorial_drills.c.drill_id,
-                   User.username, LibraryRecord.revision, literal(1), LibraryRecord.body)
-            .join(User, User.id == editorial_drills.c.owner_id)
-            .join(LibraryRecord, (LibraryRecord.owner_id == editorial_drills.c.owner_id)
-                  & (LibraryRecord.id == editorial_drills.c.drill_id))
-            .where(LibraryRecord.collection == "drills", LibraryRecord.body.is_not(None),
-                   ~select(PlatformDrillCopy.drill_id).where(
-                       PlatformDrillCopy.owner_id == editorial_drills.c.owner_id,
-                       PlatformDrillCopy.drill_id == editorial_drills.c.drill_id,
-                   ).exists()),
-        ))
-        connection.execute(insert(PublishedPlatformDrill.__table__).from_select(
-            ["owner_public_id", "drill_id", "source_id", "author", "source_revision", "body", "token"],
-            select(UserPublicIdentity.public_id, PlatformDrill.drill_id, PlatformDrillCopy.source_id,
-                   PlatformDrillCopy.author, PlatformDrillCopy.source_revision, PlatformDrillCopy.body, PlatformDrill.token)
-            .select_from(PlatformDrill)
-            .join(UserPublicIdentity, UserPublicIdentity.user_id == PlatformDrill.owner_id)
-            .join(PlatformDrillCopy, (PlatformDrillCopy.owner_id == PlatformDrill.owner_id)
-                  & (PlatformDrillCopy.drill_id == PlatformDrill.drill_id)),
-        ))
-        connection.execute(delete(PlatformDrillCopy).where(select(PlatformDrill.drill_id).where(
-            PlatformDrill.owner_id == PlatformDrillCopy.owner_id,
-            PlatformDrill.drill_id == PlatformDrillCopy.drill_id,
-        ).exists()))
+        editorial_drills = (
+            select(PlatformDrill.owner_id, PlatformDrill.drill_id)
+            .union(select(PlatformDrillSubmission.owner_id, PlatformDrillSubmission.drill_id))
+            .subquery()
+        )
+        connection.execute(
+            insert(PlatformDrillCopy.__table__).from_select(
+                [
+                    "owner_id",
+                    "drill_id",
+                    "source_id",
+                    "author",
+                    "source_revision",
+                    "revision",
+                    "body",
+                ],
+                select(
+                    editorial_drills.c.owner_id,
+                    editorial_drills.c.drill_id,
+                    editorial_drills.c.drill_id,
+                    User.username,
+                    LibraryRecord.revision,
+                    literal(1),
+                    LibraryRecord.body,
+                )
+                .join(User, User.id == editorial_drills.c.owner_id)
+                .join(
+                    LibraryRecord,
+                    (LibraryRecord.owner_id == editorial_drills.c.owner_id)
+                    & (LibraryRecord.id == editorial_drills.c.drill_id),
+                )
+                .where(
+                    LibraryRecord.collection == "drills",
+                    LibraryRecord.body.is_not(None),
+                    ~select(PlatformDrillCopy.drill_id)
+                    .where(
+                        PlatformDrillCopy.owner_id == editorial_drills.c.owner_id,
+                        PlatformDrillCopy.drill_id == editorial_drills.c.drill_id,
+                    )
+                    .exists(),
+                ),
+            )
+        )
+        connection.execute(
+            insert(PublishedPlatformDrill.__table__).from_select(
+                [
+                    "owner_public_id",
+                    "drill_id",
+                    "source_id",
+                    "author",
+                    "source_revision",
+                    "body",
+                    "token",
+                ],
+                select(
+                    UserPublicIdentity.public_id,
+                    PlatformDrill.drill_id,
+                    PlatformDrillCopy.source_id,
+                    PlatformDrillCopy.author,
+                    PlatformDrillCopy.source_revision,
+                    PlatformDrillCopy.body,
+                    PlatformDrill.token,
+                )
+                .select_from(PlatformDrill)
+                .join(UserPublicIdentity, UserPublicIdentity.user_id == PlatformDrill.owner_id)
+                .join(
+                    PlatformDrillCopy,
+                    (PlatformDrillCopy.owner_id == PlatformDrill.owner_id)
+                    & (PlatformDrillCopy.drill_id == PlatformDrill.drill_id),
+                ),
+            )
+        )
+        connection.execute(
+            delete(PlatformDrillCopy).where(
+                select(PlatformDrill.drill_id)
+                .where(
+                    PlatformDrill.owner_id == PlatformDrillCopy.owner_id,
+                    PlatformDrill.drill_id == PlatformDrillCopy.drill_id,
+                )
+                .exists()
+            )
+        )
         connection.execute(delete(PlatformDrill))
     return sessionmaker(engine, expire_on_commit=False)

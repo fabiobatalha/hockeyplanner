@@ -11,7 +11,6 @@ from babel.support import Translations
 from flask import request
 from flask_babel import Domain, get_locale
 
-
 LANGUAGES = {"en": "English", "fr-CA": "Français (Canada)"}
 TRANSLATIONS = Path(__file__).resolve().parent / "translations"
 LOCALE_COOKIE = "hockeyplanner_locale"
@@ -66,7 +65,9 @@ def browser_messages(catalog) -> dict:
     return {
         message.id if isinstance(message.id, str) else message.id[0]: message.string
         for message in catalog
-        if message.id and message.string and not message.fuzzy
+        if message.id
+        and message.string
+        and not message.fuzzy
         and any(path.startswith("web/") for path, _ in message.locations)
     }
 

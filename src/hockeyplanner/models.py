@@ -5,10 +5,20 @@ from typing import Annotated, Literal, Self
 from unicodedata import category
 from uuid import UUID
 
-from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, EmailStr, Field, FiniteFloat, StringConstraints, TypeAdapter, field_validator, model_validator
-
+from pydantic import (
+    AfterValidator,
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    FiniteFloat,
+    StringConstraints,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
-
 
 AccountRole = Literal["user", "poweruser"]
 AccountTier = Literal["pending", "free", "full"]
@@ -22,7 +32,9 @@ PASSWORD_REQUIREMENTS = (
 
 def require_strong_password(value: str) -> str:
     categories = {category(character) for character in value}
-    if not (12 <= len(value) <= 128 and "Lu" in categories and any(c[0] in "PS" for c in categories)):
+    if not (
+        12 <= len(value) <= 128 and "Lu" in categories and any(c[0] in "PS" for c in categories)
+    ):
         raise PydanticCustomError("password_policy", PASSWORD_REQUIREMENTS)
     return value
 
@@ -30,7 +42,9 @@ def require_strong_password(value: str) -> str:
 StrongPassword = Annotated[str, AfterValidator(require_strong_password)]
 
 
-Username = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[a-zA-Z0-9_.-]{3,32}$")]
+Username = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[a-zA-Z0-9_.-]{3,32}$")
+]
 
 
 class PlanShareRequest(BaseModel):
@@ -58,7 +72,9 @@ class Credentials(BaseModel):
 class Registration(Credentials):
     email: EmailStr
     password: StrongPassword
-    return_to: Annotated[str, StringConstraints(pattern=r"^(/share/[A-Za-z0-9_-]{43}|/editor/demo-draft)?$")] = ""
+    return_to: Annotated[
+        str, StringConstraints(pattern=r"^(/share/[A-Za-z0-9_-]{43}|/editor/demo-draft)?$")
+    ] = ""
 
 
 class AdminRecovery(BaseModel):
@@ -71,9 +87,14 @@ class ConfirmEmail(BaseModel):
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 
 
-PromoCodeValue = Annotated[str, StringConstraints(
-    strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{5,31}$",
-)]
+PromoCodeValue = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_upper=True,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{5,31}$",
+    ),
+]
 
 
 class TierSelection(BaseModel):
@@ -104,7 +125,9 @@ username_type = TypeAdapter(Username)
 
 
 class Login(BaseModel):
-    identifier: str = Field(validation_alias=AliasChoices("identifier", "username", "email"), max_length=320)
+    identifier: str = Field(
+        validation_alias=AliasChoices("identifier", "username", "email"), max_length=320
+    )
     password: Password
 
     @field_validator("identifier")
@@ -183,7 +206,10 @@ class AccountProfile(UserProfile):
     lifetime_access: bool = False
 
     def public_payload(self) -> dict:
-        return {**self.model_dump(mode="json", exclude={"id", "public_id"}), "id": str(self.public_id)}
+        return {
+            **self.model_dump(mode="json", exclude={"id", "public_id"}),
+            "id": str(self.public_id),
+        }
 
 
 class Point(BaseModel):
@@ -195,8 +221,22 @@ class Point(BaseModel):
 
 class Marker(Point):
     type: Literal[
-        "player", "cone", "coach", "goal", "goalie", "puck", "pucks", "shot",
-        "order", "referee", "pivot", "start", "end", "jumpBar", "stick", "dive",
+        "player",
+        "cone",
+        "coach",
+        "goal",
+        "goalie",
+        "puck",
+        "pucks",
+        "shot",
+        "order",
+        "referee",
+        "pivot",
+        "start",
+        "end",
+        "jumpBar",
+        "stick",
+        "dive",
     ]
     team: Literal["A", "B"] | None = None
     number: Annotated[int, Field(ge=1, le=9)] | None = None
@@ -210,7 +250,18 @@ class Marker(Point):
 
 
 class Movement(Point):
-    type: Literal["forward", "carry", "stop", "carryStop", "backward", "backwardPuck", "backwardStop", "backwardPuckStop", "pass", "puckDirection"]
+    type: Literal[
+        "forward",
+        "carry",
+        "stop",
+        "carryStop",
+        "backward",
+        "backwardPuck",
+        "backwardStop",
+        "backwardPuckStop",
+        "pass",
+        "puckDirection",
+    ]
     endX: FiniteFloat
     endY: FiniteFloat
     bendX: FiniteFloat | None = None
@@ -239,7 +290,8 @@ def overlapping_stations(items) -> bool:
     return any(
         min(a.x + a.width, b.x + b.width) - max(a.x, b.x) > 1e-7
         and min(a.y + a.height, b.y + b.height) - max(a.y, b.y) > 1e-7
-        for index, a in enumerate(stations) for b in stations[index + 1:]
+        for index, a in enumerate(stations)
+        for b in stations[index + 1 :]
     )
 
 
@@ -291,7 +343,9 @@ class DrillGenerationRequest(BaseModel):
 
 
 class PlanDrill(Drill):
-    duration_minutes: Annotated[int, Field(strict=True, ge=1, le=9_007_199_254_740_991)] | None = None
+    duration_minutes: Annotated[int, Field(strict=True, ge=1, le=9_007_199_254_740_991)] | None = (
+        None
+    )
 
 
 class PracticePlan(BaseModel):

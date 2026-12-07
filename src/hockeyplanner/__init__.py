@@ -18,22 +18,29 @@ from .email_confirmation import EmailConfirmations, smtp_confirmation
 from .email_tasks import EmailTasks
 from .failed_email import FailedEmails
 from .groups import Groups
+from .i18n import (
+    LANGUAGES,
+    PlannerDomain,
+    browser_catalog,
+    language_tag,
+    request_language,
+)
 from .library import Library
-from .i18n import LANGUAGES, PlannerDomain, browser_catalog, language_tag, request_language
 from .pages import create_pages
 from .password_reset import PasswordResets, smtp_password_reset
+from .promotions import Promotions
 from .public_urls import public_base_url
 from .sharing import Sharing
 from .system_health import SystemHealth
 from .worker_health import WorkerHealth
-from .promotions import Promotions
-
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 
 def create_app(
-    data_file: Path | None = None, *, secure_cookies: bool = False,
+    data_file: Path | None = None,
+    *,
+    secure_cookies: bool = False,
     send_confirmation: Callable[[str, str, str], None] = smtp_confirmation,
     send_password_reset: Callable[[str, str], None] = smtp_password_reset,
 ) -> Flask:
@@ -49,7 +56,9 @@ def create_app(
     def public_link_context():
         language = language_tag()
         return {
-            "public_root": public_root, "language": language, "languages": LANGUAGES,
+            "public_root": public_root,
+            "language": language,
+            "languages": LANGUAGES,
             "browser_translations": browser_catalog(language),
         }
 
@@ -65,7 +74,9 @@ def create_app(
         return app.send_static_file(filename)
 
     app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
-    sessions = open_database(data_file or configured_database() or PROJECT_DIR / "data" / "hockeyplanner.sqlite3")
+    sessions = open_database(
+        data_file or configured_database() or PROJECT_DIR / "data" / "hockeyplanner.sqlite3"
+    )
     system_health = SystemHealth(sessions)
     email_tasks = EmailTasks(record_delivery=system_health.record_email)
     failures = FailedEmails(sessions)
@@ -73,13 +84,30 @@ def create_app(
     confirmations.cleanup()
     library, accounts, sharing = Library(sessions), Accounts(sessions), Sharing(sessions)
     groups = Groups(sessions, library)
-    babel = Babel(app, locale_selector=lambda: request_language(accounts.session_locale(session_token())).replace("-", "_"))
+    babel = Babel(
+        app,
+        locale_selector=lambda: request_language(accounts.session_locale(session_token())).replace(
+            "-", "_"
+        ),
+    )
     babel.domain_instance = PlannerDomain()
-    app.register_blueprint(create_api(
-        library, accounts, sharing, confirmations,
-        PasswordResets(sessions, send_password_reset, email_tasks, failures), secure_cookies, WorkerHealth(sessions), Promotions(sessions),
-        system_health, DrillGenerator(sessions), groups, failures, email_tasks,
-    ))
+    app.register_blueprint(
+        create_api(
+            library,
+            accounts,
+            sharing,
+            confirmations,
+            PasswordResets(sessions, send_password_reset, email_tasks, failures),
+            secure_cookies,
+            WorkerHealth(sessions),
+            Promotions(sessions),
+            system_health,
+            DrillGenerator(sessions),
+            groups,
+            failures,
+            email_tasks,
+        )
+    )
 
     app.register_blueprint(create_pages(accounts, library, sharing, groups, public_root))
 
@@ -89,9 +117,15 @@ def create_app(
         server_error = code is not None and 500 <= code < 600
         response = error.get_response()
         if request.path == "/api" or request.path.startswith("/api/"):
-            response.set_data(app.json.dumps({
-                "error": gettext("The server could not complete the request.") if server_error else error.description,
-            }))
+            response.set_data(
+                app.json.dumps(
+                    {
+                        "error": gettext("The server could not complete the request.")
+                        if server_error
+                        else error.description,
+                    }
+                )
+            )
             response.mimetype = "application/json"
         elif not request.path.startswith("/static/") and (server_error or code in (401, 404)):
             if code == 401:
@@ -100,15 +134,30 @@ def create_app(
                 action = (gettext("Sign in"), url_for("pages.login", next=request.path))
             elif code == 404:
                 title = gettext("Page not found")
-                message = error.description if error.description != type(error).description else gettext("This page or shared link may have moved or expired.")
+                message = (
+                    error.description
+                    if error.description != type(error).description
+                    else gettext("This page or shared link may have moved or expired.")
+                )
                 action = (gettext("Back to Hockey Planner"), url_for("pages.index"))
             else:
                 title = gettext("Something went wrong")
                 message = gettext("Hockey Planner couldn’t load this page. Try again in a moment.")
-                action = (gettext("Try again"), "") if request.method == "GET" else (gettext("Back to Hockey Planner"), url_for("pages.index"))
-            response.set_data(render_template(
-                "error.html", page="error", title=title, error=message, status_code=code, action=action,
-            ))
+                action = (
+                    (gettext("Try again"), "")
+                    if request.method == "GET"
+                    else (gettext("Back to Hockey Planner"), url_for("pages.index"))
+                )
+            response.set_data(
+                render_template(
+                    "error.html",
+                    page="error",
+                    title=title,
+                    error=message,
+                    status_code=code,
+                    action=action,
+                )
+            )
             response.mimetype = "text/html"
         response.cache_control.no_store = True
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -123,7 +172,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--data-file", type=Path)
-    parser.add_argument("--secure-cookies", action="store_true", help="Require HTTPS for session cookies.")
+    parser.add_argument(
+        "--secure-cookies", action="store_true", help="Require HTTPS for session cookies."
+    )
     options = parser.parse_args()
 
     try:

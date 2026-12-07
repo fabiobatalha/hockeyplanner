@@ -16,7 +16,9 @@ from .models import PASSWORD_REQUIREMENTS, AdminRecovery
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Reset the Hockey Planner admin account credentials.")
+    parser = argparse.ArgumentParser(
+        description="Reset the Hockey Planner admin account credentials."
+    )
     parser.add_argument("--email", required=True, help="New email address for the admin account.")
     parser.add_argument("--data-file", type=Path, help="Use this SQLite database.")
     options = parser.parse_args()
@@ -26,23 +28,29 @@ def main() -> None:
             simplefilter("error", GetPassWarning)
             password = getpass("New admin password: ")
             confirmation = getpass("Confirm new admin password: ")
-    except (EOFError, GetPassWarning, KeyboardInterrupt):
+    except EOFError, GetPassWarning, KeyboardInterrupt:
         parser.exit(1, "Password entry requires a secure interactive terminal.\n")
     if password != confirmation:
         parser.error("The passwords do not match.")
     try:
         changes = AdminRecovery(email=options.email, password=password)
     except ValidationError:
-        parser.error(f"Provide a valid email address and a strong password. {PASSWORD_REQUIREMENTS}")
+        parser.error(
+            f"Provide a valid email address and a strong password. {PASSWORD_REQUIREMENTS}"
+        )
 
     try:
-        target = options.data_file or configured_database() or PROJECT_DIR / "data" / "hockeyplanner.sqlite3"
+        target = (
+            options.data_file
+            or configured_database()
+            or PROJECT_DIR / "data" / "hockeyplanner.sqlite3"
+        )
         Accounts(open_database(target)).reset_admin_credentials(changes)
     except AccountNotFound:
         parser.exit(1, "The admin account was not found.\n")
     except EmailTaken:
         parser.exit(1, "That email address is already in use.\n")
-    except (OSError, SQLAlchemyError, ValueError):
+    except OSError, SQLAlchemyError, ValueError:
         parser.exit(1, "Could not update the admin account in the configured database.\n")
     print("Admin credentials updated. Previous sessions and recovery links were revoked.")
 

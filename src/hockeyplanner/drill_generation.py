@@ -17,8 +17,15 @@ from pydantic import ValidationError
 from sqlalchemy import delete
 
 from .database import DrillGenerationPause, conflict_insert
-from .models import DrillDraft, DrillGenerationRequest, DrillLevel, Marker, Movement, Station, overlapping_stations
-
+from .models import (
+    DrillDraft,
+    DrillGenerationRequest,
+    DrillLevel,
+    Marker,
+    Movement,
+    Station,
+    overlapping_stations,
+)
 
 logger = logging.getLogger(__name__)
 RINK_SIZES = {"full": (1000, 460), "half": (500, 460), "quarter": (500, 268)}
@@ -41,9 +48,15 @@ class GenerationPaused(Exception):
 
 
 QUOTA_ERRORS = {
-    "insufficient_quota", "credit_balance_exhausted", "billing_not_active", "billing_hard_limit_reached",
-    "usage_limit_exceeded", "organization_usage_limit_exceeded", "project_spend_limit_exceeded",
-    "organization_spend_limit_exceeded", "api_key_spend_limit_exceeded",
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "billing_not_active",
+    "billing_hard_limit_reached",
+    "usage_limit_exceeded",
+    "organization_usage_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "organization_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
 }
 RATE_LIMITS = ("requests", "tokens", "project-tokens")
 DURATION = re.compile(r"(\d+(?:\.\d+)?)(ms|s|m|h|d)")
@@ -62,7 +75,7 @@ def _retry_delay(headers) -> int:
         value = headers.get(f"x-ratelimit-reset-{limit}", "")
         parts = DURATION.findall(value)
         if parts and len(value) <= 40 and "".join(n + unit for n, unit in parts) == value:
-            seconds = {"ms": .001, "s": 1, "m": 60, "h": 3600, "d": 86400}
+            seconds = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400}
             delay = sum(float(n) * seconds[unit] for n, unit in parts)
             delays.append(min(86400, ceil(delay)))
     return max(1, max(delays, default=30))
@@ -73,7 +86,7 @@ def _openai_pause(error):
         payload = json.loads(error.read(65536))
         details = payload.get("error") or {}
         codes = (details.get("code"), details.get("type"))
-    except (AttributeError, ValueError, OSError):
+    except AttributeError, ValueError, OSError:
         codes = ()
     if any(isinstance(code, str) and code in QUOTA_ERRORS for code in codes):
         return GenerationPaused("quota")
@@ -98,13 +111,25 @@ class DrillGenerator:
             if pause.reason == "quota":
                 return {"state": "quota"}
             remaining = ceil(pause.retry_at - time())
-            return {"state": "rate_limit", "retry_after": remaining} if remaining > 0 else {"state": "available"}
+            return (
+                {"state": "rate_limit", "retry_after": remaining}
+                if remaining > 0
+                else {"state": "available"}
+            )
 
     def reset_quota(self) -> None:
         with self.sessions.begin() as session:
-            session.execute(delete(DrillGenerationPause).where(DrillGenerationPause.reason == "quota"))
+            session.execute(
+                delete(DrillGenerationPause).where(DrillGenerationPause.reason == "quota")
+            )
 
-    def generate(self, details: DrillGenerationRequest, language: str, public_drills, image: tuple[str, bytes] | None = None) -> dict:
+    def generate(
+        self,
+        details: DrillGenerationRequest,
+        language: str,
+        public_drills,
+        image: tuple[str, bytes] | None = None,
+    ) -> dict:
         """Check provider availability and return a validated draft for the editor."""
         if not _generation_slot.acquire(blocking=False):
             raise GenerationPaused("busy")
@@ -117,15 +142,23 @@ class DrillGenerator:
             except GenerationPaused as error:
                 fields = {"reason": error.reason, "retry_at": error.retry_at}
                 with self.sessions.begin() as session:
-                    session.execute(conflict_insert(session, DrillGenerationPause).values(id=1, **fields)
-                                    .on_conflict_do_update(index_elements=["id"], set_=fields))
+                    session.execute(
+                        conflict_insert(session, DrillGenerationPause)
+                        .values(id=1, **fields)
+                        .on_conflict_do_update(index_elements=["id"], set_=fields)
+                    )
                 raise
         finally:
             _generation_slot.release()
 
 
 def _object(properties):
-    return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
 
 
 def _schema():
@@ -133,30 +166,49 @@ def _schema():
     nullable_number = {"type": ["number", "null"]}
     levels = {"type": ["integer", "null"], "enum": [*get_args(DrillLevel), None]}
     point = _object({"x": number, "y": number})
-    item = _object({
-        "type": {"type": "string", "enum": [*MARKER_TYPES, *MOVEMENT_TYPES, "station"]},
-        "x": number, "y": number,
-        "team": {"type": ["string", "null"], "enum": ["A", "B", None]},
-        "number": {"type": ["integer", "null"]}, "rotation": nullable_number,
-        "endX": nullable_number, "endY": nullable_number,
-        "bendX": nullable_number, "bendY": nullable_number,
-        "path": {"type": ["array", "null"], "items": point, "maxItems": MAX_PATH_POINTS},
-        "width": nullable_number, "height": nullable_number, "hue": {"type": ["integer", "null"]},
-    })
-    return _object({
-        "title": {"type": "string"}, "description": {"type": "string"},
-        "layout": {"type": "string", "enum": list(RINK_SIZES)},
-        "min_level": levels, "max_level": levels,
-        "items": {"type": "array", "items": item, "minItems": 1, "maxItems": MAX_ITEMS},
-    })
+    item = _object(
+        {
+            "type": {"type": "string", "enum": [*MARKER_TYPES, *MOVEMENT_TYPES, "station"]},
+            "x": number,
+            "y": number,
+            "team": {"type": ["string", "null"], "enum": ["A", "B", None]},
+            "number": {"type": ["integer", "null"]},
+            "rotation": nullable_number,
+            "endX": nullable_number,
+            "endY": nullable_number,
+            "bendX": nullable_number,
+            "bendY": nullable_number,
+            "path": {"type": ["array", "null"], "items": point, "maxItems": MAX_PATH_POINTS},
+            "width": nullable_number,
+            "height": nullable_number,
+            "hue": {"type": ["integer", "null"]},
+        }
+    )
+    return _object(
+        {
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "layout": {"type": "string", "enum": list(RINK_SIZES)},
+            "min_level": levels,
+            "max_level": levels,
+            "items": {"type": "array", "items": item, "minItems": 1, "maxItems": MAX_ITEMS},
+        }
+    )
 
 
 def _load_instructions() -> dict[str, str]:
     path = Path(__file__).with_name("prompts") / "ai_drill_generation_instruction.txt"
-    sections = re.split(r"^\[([^\]\n]+)\]\s*$", path.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    sections = re.split(
+        r"^\[([^\]\n]+)\]\s*$", path.read_text(encoding="utf-8"), flags=re.MULTILINE
+    )
     prompts = {name: text.strip() for name, text in zip(sections[1::2], sections[2::2])}
     required = {"General", "Image reference", "Draft revision", "Description-only revision"}
-    if sections[0].strip() or len(sections[1::2]) != len(required) or prompts.keys() != required or not all(prompts.values()):
+    if (
+        sections[0].strip()
+        or len(sections[1::2]) != len(required)
+        or prompts.keys() != required
+        or not all(prompts.values())
+    ):
         raise ValueError(f"Expected one nonempty block for each section in {path.name}.")
     return prompts
 
@@ -184,25 +236,42 @@ def reference_drills(prompt: str, public_drills: list[dict]) -> list[dict]:
 
     def relevance(entry):
         drill = entry["drill"]
-        words = set(re.findall(r"\w+", f'{drill["title"]} {drill["description"]}'.casefold()))
-        levels = {f"u{level}" for level in get_args(DrillLevel)
-                  if (drill.get("min_level") or 0) <= level <= (drill.get("max_level") or 0)}
+        words = set(re.findall(r"\w+", f"{drill['title']} {drill['description']}".casefold()))
+        levels = {
+            f"u{level}"
+            for level in get_args(DrillLevel)
+            if (drill.get("min_level") or 0) <= level <= (drill.get("max_level") or 0)
+        }
         return len(query & words) + 3 * len(query & levels) + 3 * (drill.get("layout") in query)
 
-    return [{
-        **{field: drill[field] for field in ("title", "layout", "min_level", "max_level") if field in drill},
-        "description": drill["description"][:2400],
-        "items": [dict(item, path=item["path"][::max(1, len(item["path"]) // 8)][:8])
-                  if item.get("path") else item for item in drill["items"][:18]],
-    } for entry in sorted(public_drills, key=relevance, reverse=True)[:3] for drill in (entry["drill"],)]
+    return [
+        {
+            **{
+                field: drill[field]
+                for field in ("title", "layout", "min_level", "max_level")
+                if field in drill
+            },
+            "description": drill["description"][:2400],
+            "items": [
+                dict(item, path=item["path"][:: max(1, len(item["path"]) // 8)][:8])
+                if item.get("path")
+                else item
+                for item in drill["items"][:18]
+            ],
+        }
+        for entry in sorted(public_drills, key=relevance, reverse=True)[:3]
+        for drill in (entry["drill"],)
+    ]
 
 
 def _validated_draft(payload):
     if not isinstance(payload, dict):
         raise ValueError("Expected a drill object.")
     cleaned = dict(payload)
-    cleaned["items"] = [{key: value for key, value in item.items() if value is not None}
-                        for item in payload["items"]]
+    cleaned["items"] = [
+        {key: value for key, value in item.items() if value is not None}
+        for item in payload["items"]
+    ]
     drill = DrillDraft.model_validate(cleaned)
     drill.title = drill.title.strip()
     drill.description = drill.description.strip()
@@ -222,9 +291,13 @@ def _validated_draft(payload):
             points.append(end)
             if item.path is not None:
                 path = [(point.x, point.y) for point in item.path]
-                if (item.bendX is not None or not 2 <= len(path) <= MAX_PATH_POINTS
-                        or path[0] != points[0] or path[-1] != end
-                        or any(a == b for a, b in zip(path, path[1:]))):
+                if (
+                    item.bendX is not None
+                    or not 2 <= len(path) <= MAX_PATH_POINTS
+                    or path[0] != points[0]
+                    or path[-1] != end
+                    or any(a == b for a, b in zip(path, path[1:]))
+                ):
                     raise ValueError("Invalid freehand movement.")
                 points.extend(path)
             elif item.bendX is not None:
@@ -238,16 +311,34 @@ def _validated_draft(payload):
     return drill.model_dump(mode="json", exclude_none=True, exclude={"id"})
 
 
-def generate_drill(details: DrillGenerationRequest, language: str, public_drills: list[dict],
-                   image: tuple[str, bytes] | None = None) -> dict:
+def generate_drill(
+    details: DrillGenerationRequest,
+    language: str,
+    public_drills: list[dict],
+    image: tuple[str, bytes] | None = None,
+) -> dict:
     """Request a structured draft and validate it before exposing it to the editor."""
     key = configured_key()
     try:
-        current = (details.draft.model_dump(mode="json", exclude_none=True,
-                                            include={"title", "description", "layout", "items", "min_level", "max_level"})
-                   if details.draft is not None else None)
-        query = details.prompt if current is None else f'{details.prompt} {current["title"]} {current["description"][:600]}'
-        context = {"request": details.prompt, "language": language, "public_examples": reference_drills(query, public_drills)}
+        current = (
+            details.draft.model_dump(
+                mode="json",
+                exclude_none=True,
+                include={"title", "description", "layout", "items", "min_level", "max_level"},
+            )
+            if details.draft is not None
+            else None
+        )
+        query = (
+            details.prompt
+            if current is None
+            else f"{details.prompt} {current['title']} {current['description'][:600]}"
+        )
+        context = {
+            "request": details.prompt,
+            "language": language,
+            "public_examples": reference_drills(query, public_drills),
+        }
         instructions = INSTRUCTIONS["General"]
         schema = _schema()
         if current is not None:
@@ -262,24 +353,51 @@ def generate_drill(details: DrillGenerationRequest, language: str, public_drills
             "store": False,
             "instructions": instructions,
             "input": text,
-            "text": {"format": {"type": "json_schema", "name": "hockey_drill", "strict": True, "schema": schema}},
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "hockey_drill",
+                    "strict": True,
+                    "schema": schema,
+                }
+            },
             "max_output_tokens": 9000,
         }
         if image:
             media_type, data = image
             body["instructions"] += "\n" + INSTRUCTIONS["Image reference"]
-            body["input"] = [{"role": "user", "content": [
-                {"type": "input_text", "text": text},
-                {"type": "input_image", "detail": "high",
-                 "image_url": f"data:{media_type};base64,{b64encode(data).decode('ascii')}"},
-            ]}]
-        request = Request("https://api.openai.com/v1/responses", data=json.dumps(body).encode(), headers={
-            "Content-Type": "application/json", "Authorization": f"Bearer {key}",
-        })
+            body["input"] = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "input_text", "text": text},
+                        {
+                            "type": "input_image",
+                            "detail": "high",
+                            "image_url": (
+                                f"data:{media_type};base64,{b64encode(data).decode('ascii')}"
+                            ),
+                        },
+                    ],
+                }
+            ]
+        request = Request(
+            "https://api.openai.com/v1/responses",
+            data=json.dumps(body).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {key}",
+            },
+        )
         with urlopen(request, timeout=45) as response:
             result = json.load(response)
-        output = "".join(part["text"] for item in result["output"] if item["type"] == "message"
-                         for part in item["content"] if part["type"] == "output_text")
+        output = "".join(
+            part["text"]
+            for item in result["output"]
+            if item["type"] == "message"
+            for part in item["content"]
+            if part["type"] == "output_text"
+        )
         if result.get("status") != "completed" or not output:
             raise ValueError("Model did not complete a drill.")
         payload = json.loads(output)
