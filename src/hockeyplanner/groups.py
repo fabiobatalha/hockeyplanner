@@ -1,3 +1,5 @@
+"""Manage group membership, invitations, and collaborative practice plans."""
+
 import json
 from uuid import uuid4
 
@@ -10,12 +12,15 @@ from .sharing import ShareNotFound, find_plan, resolved_plan
 
 
 class Groups:
+    """Enforce owner and member permissions for collaborative practice planning."""
+
     def __init__(self, sessions, library):
         self.sessions = sessions
         self.library = library
 
     @staticmethod
     def _group(session, user_id, group_id, *, edit=False, owner_only=False):
+        """Load a group and verify ownership or accepted membership as required."""
         query = select(PracticeGroup).where(PracticeGroup.id == group_id)
         group = session.scalar(query.with_for_update() if edit else query)
         if group is None or (group.owner_id != user_id and (
@@ -36,6 +41,7 @@ class Groups:
             return session.scalar(select(func.count()).select_from(PracticeGroup).where(self._participating(user_id)))
 
     def counts_by_participant(self) -> dict[int, int]:
+        """Count owned and joined groups without counting pending invitations."""
         participants = select(PracticeGroup.owner_id.label("user_id"), PracticeGroup.id).union(
             select(GroupMember.user_id, GroupMember.group_id)
         ).subquery()
@@ -65,6 +71,7 @@ class Groups:
             return [{"id": group_id, "name": name, "inviter": inviter} for group_id, name, inviter in rows]
 
     def answer_invitation(self, user_id, group_id, accept):
+        """Consume a pending invitation and create membership only on acceptance."""
         with self.sessions.begin() as session:
             group = session.get(PracticeGroup, group_id, with_for_update=True)
             invitation = session.get(GroupInvitation, (group_id, user_id)) if group else None
@@ -168,6 +175,7 @@ class Groups:
                     "share_token": link.token if link else None}
 
     def update_plan(self, user_id, group_id, owner_id, plan_id, plan):
+        """Save an authorized group edit in the plan owner's library."""
         with self.sessions.begin() as session:
             self._group(session, user_id, group_id, edit=True)
             lock_library(session, owner_id)

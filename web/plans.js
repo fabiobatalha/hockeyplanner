@@ -198,13 +198,11 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
   }
 
   function availableDrills() {
-    const platforms = getPlatforms()
-    const ownedPlatformIds = new Set(platforms.filter(drill => drill.platformSource.ownerId === accountId).map(drill => drill.id))
     const entries = new Map(getActivities().map(drill => [drill.id, {
-      drill, source: ownedPlatformIds.has(drill.id) ? gettext('Platform Drill') : gettext('My drill'),
+      drill, source: gettext('My drill'),
     }]))
-    for (const drill of platforms) {
-      if (drill.platformSource.ownerId !== accountId) entries.set(platformKey(drill.platformSource), { drill, source: gettext('Platform Drill') })
+    for (const drill of getPlatforms()) {
+      entries.set(platformKey(drill.platformSource), { drill, source: gettext('Platform Drill') })
     }
     for (const { drill, sharedSource } of sharedDrills) {
       entries.set(sharedKey(sharedSource), { drill, sharedSource, source: gettext('Shared by %(owner)s', { owner: sharedSource.owner }) })

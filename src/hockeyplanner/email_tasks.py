@@ -1,3 +1,5 @@
+"""Run email delivery tasks outside the HTTP request."""
+
 import logging
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +20,8 @@ class EmailNotSubmitted(EmailDeliveryError):
 
 
 class EmailTasks:
+    """Manage bounded background delivery and report send outcomes."""
+
     def __init__(self, workers: int = 2, capacity: int = 16, record_delivery: Callable[[bool], None] | None = None) -> None:
         self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="hockeyplanner-email")
         self.slots = BoundedSemaphore(capacity)

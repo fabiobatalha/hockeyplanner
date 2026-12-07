@@ -1,3 +1,5 @@
+"""Expose the JSON API and enforce session and administrator access."""
+
 import json
 import re
 import time
@@ -33,6 +35,8 @@ SESSION_COOKIE = "hockeyplanner_session"
 
 
 class LoginLimiter:
+    """Track login attempts within the configured rate-limit window."""
+
     def __init__(self) -> None:
         self.lock = Lock()
         self.attempts = {}
@@ -55,6 +59,7 @@ def create_api(library: Library, accounts: Accounts, sharing: Sharing, confirmat
                resets: PasswordResets, secure_cookies: bool, worker_health: WorkerHealth, promotions: Promotions,
                system_health: SystemHealth, drill_generator: DrillGenerator, groups: Groups,
                failures: FailedEmails, email_tasks: EmailTasks) -> Blueprint:
+    """Register JSON routes and their access, caching, and error handling policies."""
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
 

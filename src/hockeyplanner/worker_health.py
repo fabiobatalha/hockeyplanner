@@ -1,3 +1,5 @@
+"""Persist worker heartbeats and expose their health for administration."""
+
 from datetime import UTC, datetime
 from time import time
 
@@ -17,10 +19,13 @@ def iso_timestamp(value: int | None) -> str | None:
 
 
 class WorkerHealth:
+    """Store worker liveness and scheduling information."""
+
     def __init__(self, sessions) -> None:
         self.sessions = sessions
 
     def heartbeat(self, name: str, *, check_ok: bool | None = None, next_check: int | None = None) -> None:
+        """Update liveness and optionally record an execution result and next check."""
         now = int(time())
         fields = {"last_seen": now}
         if check_ok is not None:
@@ -36,6 +41,7 @@ class WorkerHealth:
                                 .on_conflict_do_update(index_elements=["name"], set_=schedule))
 
     def read(self) -> dict:
+        """Derive worker health from heartbeat age and reported execution status."""
         with self.sessions() as session:
             rows = {row.name: row for row in session.scalars(
                 select(WorkerHeartbeat).where(WorkerHeartbeat.name.in_(PLATFORM_WORKERS))

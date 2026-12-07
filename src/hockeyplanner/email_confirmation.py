@@ -1,3 +1,5 @@
+"""Deliver verification emails and apply confirmed registrations or address changes."""
+
 import hashlib
 import hmac
 import os
@@ -65,6 +67,7 @@ def smtp_settings() -> tuple[str, str, str, int]:
 
 def send_email(address: str, subject: str, body: str, *, html: str | None = None,
                inline_jpeg: tuple[str, bytes] | None = None) -> None:
+    """Send an SMTP message and distinguish rejection from uncertain submission."""
     try:
         host, sender, mode, port = smtp_settings()
     except EmailDeliveryError as error:
@@ -114,6 +117,8 @@ def code_hash(code: str, salt: bytes) -> bytes:
 
 
 class EmailConfirmations:
+    """Track expiring verification codes and apply changes after confirmation."""
+
     def __init__(self, sessions: sessionmaker[Session], send: Callable[[str, str, str], None], tasks: EmailTasks,
                  failures=None) -> None:
         self.sessions = sessions
@@ -131,6 +136,7 @@ class EmailConfirmations:
 
     @staticmethod
     def request(email: str, *, password_digest: bytes, **fields) -> tuple[EmailConfirmation, str, str]:
+        """Create a pending record and the plaintext token and code needed for delivery."""
         token = secrets.token_urlsafe(32)
         code = f"{secrets.randbelow(1_000_000):06d}"
         salt = secrets.token_bytes(16)
@@ -163,6 +169,7 @@ class EmailConfirmations:
             raise
 
     def retry_delivery(self, email_id, reference, address, language):
+        """Rotate verification credentials and resend an unexpired request."""
         token = secrets.token_urlsafe(32)
         digest = token_hash(token)
         code = f"{secrets.randbelow(1_000_000):06d}"
@@ -190,6 +197,7 @@ class EmailConfirmations:
             public_email_link("")
 
     def start_registration(self, details: Registration, language: str = "en") -> None:
+        """Queue verification for a registration before creating its account."""
         salt = secrets.token_bytes(16)
         pending, token, code = self.request(
             details.email, username=details.username, password_salt=salt,
@@ -207,6 +215,7 @@ class EmailConfirmations:
         self._queue(pending, token, code, language)
 
     def start_change(self, user_id: int, changes: EmailUpdate, language: str = "en") -> None:
+        """Queue verification for a new address while keeping the current one active."""
         with self.sessions.begin() as session:
             self.remove_expired(session)
             user = session.get(User, user_id)
@@ -222,6 +231,7 @@ class EmailConfirmations:
         self._queue(pending, token, code, language)
 
     def confirm(self, confirmation: ConfirmEmail) -> tuple[int | None, str]:
+        """Consume a valid challenge and return the account ID only for a new registration."""
         failure = gettext("This confirmation request is expired or no longer available. Start a new request.")
         with self.sessions.begin() as session:
             self.remove_expired(session)

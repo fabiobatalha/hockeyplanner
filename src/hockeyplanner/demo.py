@@ -1,3 +1,5 @@
+"""Provide the sample drill used by the welcome page and demo editor."""
+
 from flask_babel import gettext
 
 

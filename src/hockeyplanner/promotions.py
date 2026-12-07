@@ -1,3 +1,5 @@
+"""Manage promotional codes and apply time-limited Full Access upgrades."""
+
 from datetime import timedelta
 from secrets import token_hex
 
@@ -17,6 +19,8 @@ class PromotionUnavailable(Exception):
 
 
 class Promotions:
+    """Validate promotional eligibility and track usage by unique account."""
+
     def __init__(self, sessions):
         self.sessions = sessions
 
@@ -97,11 +101,13 @@ class Promotions:
         return promo, membership
 
     def preview(self, user_id, code):
+        """Report the grant duration without consuming a redemption."""
         with self.sessions() as session:
             promo, _ = self._available(session, user_id, code)
             return promo.duration_days
 
     def redeem(self, user_id, code):
+        """Redeem an eligible code atomically and grant time-limited Full Access."""
         with self.sessions.begin() as session:
             lock_library(session, user_id)
             self._lock_code(session, code)

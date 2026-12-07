@@ -1,3 +1,5 @@
+"""Issue, deliver, and consume password reset requests."""
+
 import hmac
 import logging
 import secrets
@@ -41,6 +43,8 @@ def smtp_password_reset(address: str, token: str, *, language: str = "en") -> No
 
 
 class PasswordResets:
+    """Manage expiring password reset tokens and their delivery."""
+
     def __init__(self, sessions: sessionmaker[Session], send: Callable[[str, str], None], tasks: EmailTasks,
                  failures=None) -> None:
         self.sessions = sessions
@@ -49,6 +53,7 @@ class PasswordResets:
         self.failures = failures
 
     def request(self, email: str, language: str = "en") -> None:
+        """Queue a reset for an eligible account without disclosing whether it exists."""
         token = secrets.token_urlsafe(32)
         digest = token_hash(token)
         now = int(time.time())
@@ -113,6 +118,7 @@ class PasswordResets:
             raise
 
     def retry_delivery(self, email_id, reference, address, language):
+        """Replace the reset token and resend while the request is still valid."""
         token = secrets.token_urlsafe(32)
         digest = token_hash(token)
         with self.sessions.begin() as session:
@@ -127,6 +133,7 @@ class PasswordResets:
         return self._deliver(user_id, digest, address, token, language, retry=True)
 
     def reset(self, change: ResetPassword) -> None:
+        """Consume a valid reset and revoke sessions after replacing the password."""
         with self.sessions.begin() as session:
             session.execute(delete(PasswordResetRequest).where(PasswordResetRequest.expires <= int(time.time())))
             digest = token_hash(change.token)

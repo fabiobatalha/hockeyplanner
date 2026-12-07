@@ -1,3 +1,5 @@
+"""Build localized HTML email layouts with inline illustrations."""
+
 from html import escape
 from pathlib import Path
 

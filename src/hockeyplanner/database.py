@@ -1,3 +1,5 @@
+"""Define persistent records and initialize or upgrade the database schema."""
+
 from datetime import UTC, date, datetime, timedelta
 from os import getenv
 from pathlib import Path
@@ -221,6 +223,8 @@ class AccountSession(Base):
 
 
 class LibraryRecord(Base):
+    """Store a versioned library item, with a null body representing a deletion."""
+
     __tablename__ = "library_records"
     __table_args__ = (
         UniqueConstraint("owner_id", "collection", "id"),
@@ -289,6 +293,8 @@ class DrillShareLink(Base):
 
 
 class PlatformDrill(Base):
+    """Represent legacy platform publications for the startup migration."""
+
     __tablename__ = "platform_drills"
 
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
@@ -304,6 +310,8 @@ class PlatformDrillSubmission(Base):
 
 
 class PlatformDrillCopy(Base):
+    """Store an editable submission independent of its original personal drill."""
+
     __tablename__ = "platform_drill_copies"
     __table_args__ = (UniqueConstraint("owner_id", "source_id"),)
 
@@ -317,6 +325,8 @@ class PlatformDrillCopy(Base):
 
 
 class PublishedPlatformDrill(Base):
+    """Store a public drill and its attribution independently of the author account."""
+
     __tablename__ = "published_platform_drills"
     __table_args__ = (UniqueConstraint("owner_public_id", "source_id"),)
 
@@ -356,6 +366,7 @@ def lock_postgres(connection: Connection, key: int) -> None:
 
 
 def conflict_insert(session: Session, model):
+    """Create a dialect-specific insert that supports conflict handling."""
     dialect_insert = postgres_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
     return dialect_insert(model)
 
@@ -368,6 +379,7 @@ def database_engine(target: Path | URL) -> Engine:
 
 
 def open_database(target: Path | URL) -> sessionmaker[Session]:
+    """Initialize the schema, preserve compatible data, and return a session factory."""
     engine = database_engine(target)
     for attempt in range(20):
         try:

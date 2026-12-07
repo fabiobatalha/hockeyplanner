@@ -1,3 +1,5 @@
+"""Render server-side pages and public sharing previews."""
+
 import re
 from os import getenv
 from typing import get_args
@@ -28,6 +30,7 @@ NEXT_PATH = re.compile(
 
 
 def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practice_groups: Groups, public_root: str) -> Blueprint:
+    """Register localized page routes with account-aware access and navigation."""
     pages = Blueprint("pages", __name__)
     tag_manager_id = getenv("HOCKEYPLANNER_GTM_CONTAINER_ID", "").strip()
     if not re.fullmatch(r"GTM-[A-Z0-9]{4,20}", tag_manager_id):
@@ -52,8 +55,9 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
         if page in ("editor", "drills", "public_drills"):
             context["drill_levels"] = get_args(DrillLevel)
         context.setdefault("free_pdf", bool(user and user.tier == "free"))
-        counts = library.counts(user.id) if user and user.email and user.tier != "pending" else {}
+        counts = {}
         if user and user.email and user.tier != "pending":
+            counts = library.counts(user.id)
             counts["groups"] = practice_groups.count(user.id)
         tracked = page in tracked_pages and not request.query_string and not request.view_args
         return render_template(
@@ -78,6 +82,7 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
 
     @pages.get("/sitemap.xml")
     def sitemap():
+        """List stable public pages and the canonical URLs of published drills."""
         urlset = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
         for endpoint in ("index", "demo", "public_drills"):
             location = public_root + url_for(f"pages.{endpoint}").lstrip("/")
@@ -277,6 +282,7 @@ def create_pages(accounts: Accounts, library: Library, sharing: Sharing, practic
     @pages.get("/share/<token>")
     @pages.get("/share/<token>/drill/<uuid:drill_id>")
     def share(token, drill_id=None):
+        """Render a shared preview with indexing and exit navigation based on its origin."""
         if not re.fullmatch(TOKEN, token):
             abort(404)
         title = gettext("Shared Practice Plan")

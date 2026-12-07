@@ -1,3 +1,5 @@
+"""Send subscription expiration reminders and report worker health."""
+
 import logging
 from datetime import date, timedelta
 from time import monotonic, sleep, time
@@ -27,6 +29,7 @@ POLL_SECONDS = 3600
 
 
 def send_due_reminders(sessions, send=send_email, heartbeat=None, record_delivery=None, failures=None, retry=None) -> bool:
+    """Claim and send due reminders, retaining claims for uncertain SMTP outcomes."""
     today = subscription_today()
     account_link = urljoin(public_base_url(), "account")
     with sessions() as session:
@@ -105,11 +108,13 @@ def send_due_reminders(sessions, send=send_email, heartbeat=None, record_deliver
 
 
 def retry_subscription(sessions, _email_id, reference, address, _language):
+    """Retry a reminder only if the same subscription and address remain eligible."""
     user_id, expiration = reference.split(":", 1)
     return send_due_reminders(sessions, retry=(int(user_id), date.fromisoformat(expiration), address))
 
 
 def main() -> None:
+    """Poll for due reminders and publish worker health information."""
     logging.basicConfig(level=logging.INFO)
     database = configured_database()
     if database is None:

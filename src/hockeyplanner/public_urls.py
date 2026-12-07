@@ -1,8 +1,11 @@
+"""Resolve the canonical base URL for externally shared links."""
+
 from os import getenv
 from urllib.parse import urlsplit
 
 
 def public_base_url() -> str:
+    """Validate the configured public base URL and append a trailing slash."""
     url = getenv("HOCKEYPLANNER_PUBLIC_URL", "https://hockeyplanner.ca").strip().rstrip("/")
     parts = urlsplit(url)
     if (

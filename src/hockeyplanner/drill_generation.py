@@ -1,3 +1,5 @@
+"""Generate and validate editable hockey drills with the configured AI service."""
+
 import json
 import logging
 import os
@@ -81,6 +83,8 @@ def _openai_pause(error):
 
 
 class DrillGenerator:
+    """Coordinate AI generation requests with persistent provider pause state."""
+
     def __init__(self, sessions):
         self.sessions = sessions
 
@@ -101,6 +105,7 @@ class DrillGenerator:
             session.execute(delete(DrillGenerationPause).where(DrillGenerationPause.reason == "quota"))
 
     def generate(self, details: DrillGenerationRequest, language: str, public_drills, image: tuple[str, bytes] | None = None) -> dict:
+        """Check provider availability and return a validated draft for the editor."""
         if not _generation_slot.acquire(blocking=False):
             raise GenerationPaused("busy")
         try:
@@ -174,6 +179,7 @@ def configured_key() -> str:
 
 
 def reference_drills(prompt: str, public_drills: list[dict]) -> list[dict]:
+    """Select relevant published drills and their descriptions for generation context."""
     query = set(re.findall(r"\w+", prompt.casefold()))
 
     def relevance(entry):
@@ -234,6 +240,7 @@ def _validated_draft(payload):
 
 def generate_drill(details: DrillGenerationRequest, language: str, public_drills: list[dict],
                    image: tuple[str, bytes] | None = None) -> dict:
+    """Request a structured draft and validate it before exposing it to the editor."""
     key = configured_key()
     try:
         current = (details.draft.model_dump(mode="json", exclude_none=True,

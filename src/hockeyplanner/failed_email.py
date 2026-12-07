@@ -1,3 +1,5 @@
+"""Record delivery failures and coordinate eligible retries."""
+
 import logging
 from time import time
 from uuid import uuid4
@@ -15,10 +17,13 @@ logger = logging.getLogger(__name__)
 
 
 class FailedEmails:
+    """Track failures without storing email bodies or plaintext credentials."""
+
     def __init__(self, sessions):
         self.sessions = sessions
 
     def record(self, kind, address, reference, language, expires, error):
+        """Record a failure and distinguish confirmed rejection from uncertain delivery."""
         try:
             with self.sessions.begin() as session:
                 session.execute(delete(FailedEmail).where(
@@ -42,6 +47,7 @@ class FailedEmails:
             logger.warning("Could not clear failed email (%s).", type(error).__name__)
 
     def list(self):
+        """Return recent failures, pruning old entries and marking interrupted retries uncertain."""
         now = int(time())
         with self.sessions.begin() as session:
             session.execute(delete(FailedEmail).where(FailedEmail.occurred_at < now - 30 * 86400))
@@ -56,6 +62,7 @@ class FailedEmails:
             } for row in rows]
 
     def retry(self, email_id, tasks, handlers):
+        """Atomically claim an eligible failure before scheduling a new delivery attempt."""
         now = int(time())
         with self.sessions.begin() as session:
             result = session.execute(update(FailedEmail).where(

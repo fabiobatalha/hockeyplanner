@@ -1,3 +1,5 @@
+"""Assemble the Hockey Planner Flask application and run its local server."""
+
 import argparse
 from collections.abc import Callable
 from hashlib import sha256
@@ -35,6 +37,7 @@ def create_app(
     send_confirmation: Callable[[str, str, str], None] = smtp_confirmation,
     send_password_reset: Callable[[str, str], None] = smtp_password_reset,
 ) -> Flask:
+    """Wire application services, localized templates, routes, and versioned assets."""
     web = PROJECT_DIR / "web"
     if not (web / "style.css").is_file():
         raise FileNotFoundError("Web directory not found. Run the editor from the project.")
@@ -115,6 +118,7 @@ def create_app(
 
 
 def main() -> None:
+    """Run the local Flask server with command-line database and binding options."""
     parser = argparse.ArgumentParser(description="Start Hockey Planner.")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", default="127.0.0.1")

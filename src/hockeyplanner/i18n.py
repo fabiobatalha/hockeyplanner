@@ -1,3 +1,5 @@
+"""Resolve the request language and load server and browser translations."""
+
 import json
 from functools import lru_cache
 from io import BytesIO
@@ -16,6 +18,7 @@ LOCALE_COOKIE = "hockeyplanner_locale"
 
 
 def request_language(saved: str | None = None) -> str:
+    """Resolve language from account preference, cookie, or Accept-Language."""
     for choice in (saved, request.cookies.get(LOCALE_COOKIE)):
         if choice in LANGUAGES:
             return choice
@@ -45,6 +48,7 @@ def read_catalog(language: str):
 
 @lru_cache
 def translations(language: str):
+    """Load compiled messages or compile the versioned catalog in memory."""
     if language == "en":
         return Translations()
     directory = locale_directory(language)
@@ -58,6 +62,7 @@ def translations(language: str):
 
 
 def browser_messages(catalog) -> dict:
+    """Extract translated messages used by JavaScript based on source references."""
     return {
         message.id if isinstance(message.id, str) else message.id[0]: message.string
         for message in catalog

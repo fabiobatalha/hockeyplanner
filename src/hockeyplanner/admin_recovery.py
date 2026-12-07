@@ -1,3 +1,5 @@
+"""Recover the fallback administrator account from the command line."""
+
 import argparse
 import sys
 from getpass import GetPassWarning, getpass

@@ -1,3 +1,5 @@
+"""Manage read-only shares, public links, and independent copies of practice plans."""
+
 import json
 import secrets
 from uuid import uuid4
@@ -7,7 +9,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from flask_babel import gettext
 
-from .library import check_capacity, lock_library, plan_body, platform_records, public_drill_sources, resolve_platform_drills, with_plan_duration
+from .library import (
+    check_capacity, lock_library, plan_body, platform_records, public_drill_sources, published_platform_drills,
+    resolve_platform_drills, with_plan_duration,
+)
 from .database import DrillShareLink, LibraryRecord, MembershipExpiration, PublishedPlatformDrill, PlanShare, PlanShareLink, User, UserAccess, UserMembership, UserPublicIdentity, conflict_insert, effective_tier, is_lifetime_admin
 
 
@@ -32,6 +37,7 @@ def find_plan(session: Session, owner_id: int, plan_id: str) -> LibraryRecord:
 
 
 def public_drill(drill: dict) -> dict:
+    """Select the drill fields exposed in public previews and exports."""
     fields = ("id", "title", "description", "layout", "items", "duration_minutes", "min_level", "max_level")
     return {key: drill[key] for key in fields if key in drill}
 
@@ -55,6 +61,7 @@ def find_link(session: Session, token: str) -> PlanShareLink:
 
 
 def resolved_plan(session: Session, record: LibraryRecord) -> dict:
+    """Hydrate plan drills from their current sources while retaining saved snapshots as needed."""
     plan = json.loads(record.body)
     saved = plan["activities"]
     current = session.scalars(select(LibraryRecord).where(
@@ -76,6 +83,8 @@ def resolved_plan(session: Session, record: LibraryRecord) -> dict:
 
 
 class Sharing:
+    """Manage direct plan shares and token-based public access."""
+
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self.sessions = sessions
 
@@ -119,6 +128,7 @@ class Sharing:
             return link.token if link else None
 
     def create_link(self, owner_id: int, plan_id: str) -> str:
+        """Return the plan's existing public token or create one."""
         with self.sessions.begin() as session:
             find_plan(session, owner_id, plan_id)
             session.execute(conflict_insert(session, PlanShareLink).values(
@@ -163,13 +173,11 @@ class Sharing:
 
     def public_platform_drills(self) -> list[dict]:
         with self.sessions() as session:
-            rows = session.scalars(select(PublishedPlatformDrill).order_by(
-                PublishedPlatformDrill.source_revision.desc(), PublishedPlatformDrill.drill_id,
-            ))
             return [{"token": row.token, "drill": public_drill(json.loads(row.body)), "author": row.display_author,
-                     "ownerId": str(row.owner_public_id)} for row in rows]
+                     "ownerId": str(row.owner_public_id)} for row in published_platform_drills(session)]
 
     def preview_link(self, token: str, drill_id: str | None = None, *, include_plan: bool = False) -> dict:
+        """Resolve a guest preview and the starting drill for a presentation."""
         with self.sessions() as session:
             if drill_id is not None:
                 standalone = session.scalar(select(DrillShareLink).where(
@@ -204,6 +212,7 @@ class Sharing:
                     "plan": {"name": plan["name"], "activities": activities}}
 
     def claim_link(self, recipient_id: int, token: str) -> None:
+        """Add the linked plan to the recipient's read-only shared plans."""
         with self.sessions.begin() as session:
             lock_library(session, recipient_id)
             link = find_link(session, token)
@@ -229,6 +238,7 @@ class Sharing:
             ]
 
     def copy(self, recipient_id: int, owner_id: int, plan_id: str, copy_id: str) -> str:
+        """Create an independent plan and copies of its personal drills in the recipient's library."""
         if copy_id == plan_id:
             raise ValueError("A copy requires a new plan ID.")
         with self.sessions.begin() as session:

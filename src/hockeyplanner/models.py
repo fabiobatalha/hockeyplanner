@@ -1,3 +1,5 @@
+"""Validate API payloads and describe the drill and practice plan data structures."""
+
 from datetime import date
 from typing import Annotated, Literal, Self
 from unicodedata import category

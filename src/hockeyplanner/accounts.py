@@ -1,3 +1,5 @@
+"""Manage accounts, credentials, sessions, and subscription access."""
+
 import hashlib
 import hmac
 import secrets
@@ -67,6 +69,8 @@ def token_hash(token: str) -> bytes:
 
 
 class Accounts:
+    """Coordinate account lifecycle changes and session invalidation."""
+
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self.sessions = sessions
 
@@ -82,6 +86,7 @@ class Accounts:
         email: str | None = None, tier: AccountTier = "free",
     ) -> int:
         # Never reuse deleted account IDs, including on databases created before account deletion existed.
+        """Create an account and its access records in the caller's transaction."""
         lock_postgres(session.connection(), 2)
         latest_user, latest_retired = session.execute(select(
             select(func.max(User.id)).scalar_subquery(),
@@ -108,6 +113,7 @@ class Accounts:
         return user.id
 
     def select_free_tier(self, user_id: int, *, allow_downgrade: bool = False) -> bool:
+        """Select Free Access without deleting saved drills or practice plans."""
         with self.sessions.begin() as session:
             eligible_tiers = ("pending", "full") if allow_downgrade else ("pending",)
             poweruser = select(UserAccess.user_id).where(
@@ -125,6 +131,7 @@ class Accounts:
             return membership is None or membership.tier == "free"
 
     def authenticate(self, credentials: Login) -> User | None:
+        """Validate credentials by username or email and reject disabled accounts."""
         with self.sessions() as session:
             query = select(User)
             if "@" in credentials.identifier:
@@ -139,6 +146,7 @@ class Accounts:
 
     @staticmethod
     def replace_password(session: Session, user: User, salt: bytes, digest: bytes, *, allow_admin: bool = False) -> None:
+        """Replace the password and revoke existing sessions and reset requests."""
         if user.username.casefold() == "admin" and not allow_admin:
             raise AdministrationDenied(gettext("Only the admin account can change its own password online."))
         user.salt = salt
@@ -147,6 +155,7 @@ class Accounts:
         session.execute(delete(PasswordResetRequest).where(PasswordResetRequest.user_id == user.id))
 
     def change_password(self, user_id: int, changes: PasswordChange) -> str:
+        """Verify the current password and issue a new session after changing it."""
         token = secrets.token_urlsafe(32)
         salt = secrets.token_bytes(16)
         digest = password_hash(changes.new_password, salt)
@@ -174,6 +183,7 @@ class Accounts:
             raise EmailTaken from error
 
     def start_session(self, user_id: int, previous: str | None, expected_digest: bytes | None = None) -> str | None:
+        """Issue a session only if the account and optional credential digest are still valid."""
         token = secrets.token_urlsafe(32)
         now = int(time.time())
         with self.sessions.begin() as session:
@@ -225,6 +235,7 @@ class Accounts:
             ]
 
     def internal_id(self, public_id: UUID) -> int:
+        """Resolve a public account UUID to the database key used by services."""
         with self.sessions() as session:
             user_id = session.scalar(select(UserPublicIdentity.user_id).where(UserPublicIdentity.public_id == public_id))
             if user_id is None:
@@ -246,6 +257,7 @@ class Accounts:
 
     @staticmethod
     def require_account_administrator(session: Session, actor_id: int, user_id: int, *, allow_self=False) -> None:
+        """Check the acting administrator's ability to manage the target account."""
         if actor_id == user_id and not allow_self:
             raise AdministrationDenied(gettext("You cannot change your own account here."))
         # Check authority inside the write transaction to make concurrent role changes safe.
@@ -335,6 +347,7 @@ class Accounts:
 
     @staticmethod
     def purge_user(session: Session, user: User) -> None:
+        """Remove personal content and access records while preserving published platform drills."""
         if user.username.casefold() == "admin":
             raise AdministrationDenied(gettext("The admin account cannot be deleted."))
         user_id = user.id
@@ -363,6 +376,7 @@ class Accounts:
         session.delete(user)
 
     def reset_admin_credentials(self, changes: AdminRecovery) -> None:
+        """Replace the fallback administrator's credentials for console recovery."""
         salt = secrets.token_bytes(16)
         digest = password_hash(changes.password, salt)
         with self.sessions.begin() as session:

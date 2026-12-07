@@ -1,3 +1,5 @@
+"""Report database availability and recent email delivery outcomes."""
+
 import logging
 from time import perf_counter, time
 
@@ -16,10 +18,13 @@ EMAIL_HISTORY_SECONDS = 30 * DAY_SECONDS
 
 
 class SystemHealth:
+    """Probe the database and summarize recent email delivery events."""
+
     def __init__(self, sessions):
         self.sessions = sessions
 
     def record_email(self, succeeded: bool) -> None:
+        """Record delivery outcomes without exposing message content."""
         now = int(time())
         try:
             with self.sessions.begin() as session:
