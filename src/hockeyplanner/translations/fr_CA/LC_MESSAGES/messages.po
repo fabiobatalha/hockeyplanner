@@ -2331,10 +2331,9 @@ msgstr ""
 "Ce navigateur n’a pas pu conserver votre exercice. Activez le stockage du"
 " navigateur et réessayez."
 
-#: web/editor.js:858
-#, python-format
-msgid "%(title)s (copy)"
-msgstr "%(title)s (copie)"
+#: src/hockeyplanner/library.py web/editor.js
+msgid "Copy of :"
+msgstr "Copie de :"
 
 #: web/editor.js:872
 msgid "Enter a name different from the original drill."
@@ -3341,3 +3340,35 @@ msgstr "Impossible de soumettre l’exercice pour validation."
 #: src/hockeyplanner/api.py:426
 msgid "A drill is already being generated. Try again shortly."
 msgstr "La génération d’un exercice est déjà en cours. Réessayez dans un instant."
+
+#: web/drill-motion.js
+msgid "Parallel playback"
+msgstr "Lecture en parallèle"
+
+#: src/hockeyplanner/pages.py src/hockeyplanner/templates/base.html
+msgid "Policies and privacy"
+msgstr "Politiques et confidentialité"
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Privacy policy"
+msgstr "Politique de confidentialité"
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Learn how Hockey Planner collects, uses and protects your personal information."
+msgstr "Découvrez comment Hockey Planner recueille, utilise et protège vos renseignements personnels."
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Download PDF"
+msgstr "Télécharger le PDF"
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Terms of use"
+msgstr "Conditions d’utilisation"
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Review the rules for using Hockey Planner, sharing content and publishing drills."
+msgstr "Consultez les règles d’utilisation de Hockey Planner, de partage de contenu et de publication d’exercices."
+
+#: src/hockeyplanner/templates/register.html
+msgid "Review the terms of use and privacy policy before creating your account."
+msgstr "Consultez les conditions d’utilisation et la politique de confidentialité avant de créer votre compte."

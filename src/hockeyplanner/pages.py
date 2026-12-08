@@ -6,7 +6,17 @@ from typing import get_args
 from urllib.parse import urlsplit
 from xml.etree.ElementTree import Element, SubElement, tostring
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    g,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 from flask_babel import format_date, gettext, ngettext
 
 from .accounts import AccountNotFound, Accounts
@@ -95,7 +105,7 @@ def create_pages(
     def sitemap():
         """List stable public pages and the canonical URLs of published drills."""
         urlset = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-        for endpoint in ("index", "demo", "public_drills"):
+        for endpoint in ("index", "demo", "public_drills", "privacy"):
             location = public_root + url_for(f"pages.{endpoint}").lstrip("/")
             SubElement(SubElement(urlset, "url"), "loc").text = location
         for entry in sharing.public_platform_drills():
@@ -154,6 +164,32 @@ def create_pages(
             drills=sharing.public_platform_drills(),
             free_pdf=True,
         )
+
+    @pages.get("/privacy")
+    def privacy():
+        return render("privacy", gettext("Policies and privacy"))
+
+    def policy_pdf(filename, title):
+        return send_from_directory(
+            current_app.static_folder,
+            filename,
+            as_attachment=True,
+            download_name=f"{title}.pdf",
+        )
+
+    @pages.get("/privacy/politique-de-confidentialite.pdf", defaults={"language": "fr"})
+    @pages.get("/privacy/privacy-policy.pdf", defaults={"language": "en"})
+    def privacy_pdf(language):
+        if language == "en":
+            return policy_pdf("privacy-policy.pdf", "Privacy Policy")
+        return policy_pdf("politique-de-confidentialite.pdf", "Politique de confidentialité")
+
+    @pages.get("/privacy/conditions-utilisation.pdf", defaults={"language": "fr"})
+    @pages.get("/privacy/terms-of-use.pdf", defaults={"language": "en"})
+    def terms_pdf(language):
+        if language == "en":
+            return policy_pdf("terms-of-use.pdf", "Terms of Use")
+        return policy_pdf("conditions-utilisation.pdf", "Conditions d’utilisation")
 
     @pages.get("/editor/demo-draft")
     def demo_draft():

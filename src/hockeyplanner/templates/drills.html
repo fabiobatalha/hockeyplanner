@@ -13,6 +13,8 @@
 
 {% block dialogs %}
 {% include "plan_limit.html" %}
+{% set local_drill_preview_exports = true %}
+{% include "plan_viewer.html" %}
 {% endblock %}
 
 {% block scripts %}

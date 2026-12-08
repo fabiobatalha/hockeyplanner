@@ -6,7 +6,15 @@ const messageDuration = 10000
 const timers = new WeakMap()
 
 export function openTimedDialog(target) {
-  if (!target.open) target.showModal()
+  if (!target.open) {
+    const fullscreen = document.fullscreenElement
+    if (fullscreen && !fullscreen.contains(target)) {
+      const parent = target.parentNode
+      fullscreen.append(target)
+      target.addEventListener('close', () => parent.append(target), { once: true })
+    }
+    target.showModal()
+  }
   clearTimeout(timers.get(target))
   timers.set(target, setTimeout(() => target.close(), messageDuration))
 }

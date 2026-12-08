@@ -31,8 +31,8 @@
           {% endif %}
           {% if editorial %}<a class="button-link" href="{{ url_for('pages.admin_platform_drills') }}">{{ gettext("Drill submissions") }}</a>{% endif %}
           <button id="new" type="button"{% if editorial %} hidden{% endif %}>{{ gettext("Reset sample") if demo else gettext("＋ New") }}</button>
-          <button id="png" type="button"{% if demo or editorial %} hidden{% endif %}>{{ gettext("↓ PNG") }}</button>
           <button id="pdf" type="button"{% if demo or editorial %} hidden{% endif %}>{{ gettext("↓ PDF") }}</button>
+          <button id="png" type="button"{% if demo or editorial %} hidden{% endif %}>{{ gettext("↓ PNG") }}</button>
           {% if demo %}<button id="preview-demo" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
           {% if not demo %}<button id="preview-drill" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
           <button id="save-copy" type="button" {% if editorial or not drill or not drill.id %}hidden{% endif %} disabled>{{ gettext("Save a Copy") }}</button>
@@ -111,6 +111,7 @@
             </div>
           </section>
           <p id="status" class="status" role="status">{{ gettext("Loading the editor…") }}</p>
+          {% include "drill_license.html" %}
         </div>
       </div>
       {% include "editor_mobile.html" %}
@@ -135,6 +136,7 @@
 
 {% block dialogs %}
 {% include "plan_limit.html" %}
+{% set local_drill_preview_exports = not demo and not editorial %}
 {% include "plan_viewer.html" %}
 {% endblock %}
 

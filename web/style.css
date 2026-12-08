@@ -509,7 +509,7 @@ textarea { resize: vertical; }
   padding: .75rem 1rem;
   border-top: 1px solid var(--border);
 }
-.activity > .actions > :is(.primary, .library-download-status) { grid-column: 1 / -1; }
+.activity > .actions > .primary { grid-column: 1 / -1; }
 .public-drill > .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .public-drills-highlight {
   display: grid;
@@ -555,7 +555,6 @@ textarea { resize: vertical; }
       url("library-coaching.webp") right 37% / cover no-repeat;
   }
 }
-.library-download-status:empty { display: none; }
 .drill-type-label {
   display: inline-block;
   margin-bottom: .4rem;
@@ -749,7 +748,7 @@ body:has(.editor-fullscreen) { overflow: hidden; }
   color: white;
 }
 .plan-viewer-header h2 { overflow-wrap: anywhere; }
-.plan-viewer-header button { color: #152741; }
+.plan-viewer-header :is(button, .button-link) { color: #152741; }
 .plan-viewer-header .plan-viewer-exit {
   background: #fff;
   border-color: #fff;
@@ -780,6 +779,14 @@ body:has(.editor-fullscreen) { overflow: hidden; }
   padding: 1.25rem 5% 2rem;
 }
 .plan-viewer-activity h3 { font-size: clamp(1.15rem, 3vw, 1.65rem); overflow-wrap: anywhere; }
+.drill-license { margin-top: .6rem; font-size: .8rem; color: var(--muted); }
+.drill-license a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: inherit;
+  text-underline-offset: .16em;
+}
 .plan-viewer-drill-heading { display: flex; align-items: center; justify-content: center; gap: .5rem .8rem; flex-wrap: wrap; }
 .plan-viewer-duration { padding: .34rem .65rem; border-radius: 999px; background: #e1eeff; color: #17449c; font-weight: 750; white-space: nowrap; }
 .plan-viewer-main { display: grid; align-items: start; gap: .9rem; width: min(100%, 76rem); }
@@ -1415,6 +1422,19 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
   font-size: .875rem;
 }
 .language-picker { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem; }
+.site-footer-privacy { color: inherit; text-underline-offset: .16em; }
+.privacy-page { max-width: 52rem; margin-inline: auto; }
+.privacy-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 1rem 1.75rem;
+  padding: 1.25rem;
+}
+.privacy-download > div { flex: 1 1 24rem; }
+.privacy-download p { color: var(--muted); }
 .language-picker select { padding: .42rem; border: 1px solid var(--border); border-radius: 6px; background: white; color: #152741; }
 .language-picker button { min-height: 2rem; padding: .35rem .6rem; }
 
@@ -1732,6 +1752,28 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 #delete-account-status:empty { display: none; }
 .danger-outline { color: #a12636; border-color: #d6a0a7; }
 .danger-outline:hover:enabled { background: #fff1f3; border-color: #a12636; }
+.drill-unpublish-icon {
+  display: inline-block;
+  position: relative;
+  width: 1.125rem;
+  height: 1.125rem;
+  vertical-align: middle;
+  background: linear-gradient(currentColor, currentColor) center top / .35rem .2rem no-repeat;
+}
+.drill-unpublish-icon::before {
+  content: '';
+  position: absolute;
+  inset: .2rem 0 auto;
+  border-top: 2px solid currentColor;
+}
+.drill-unpublish-icon::after {
+  content: '';
+  position: absolute;
+  inset: .32rem .16rem .06rem;
+  border: 2px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 .18rem .18rem;
+}
 .danger { background: #a12636; color: white; border-color: #a12636; }
 .danger:hover:enabled { background: #831e2e; border-color: #831e2e; }
 

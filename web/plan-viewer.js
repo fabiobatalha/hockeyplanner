@@ -2,6 +2,7 @@ import { gettext, locale } from './i18n.js'
 import { drawItems, drawRink, drawMovementSample, movementLegend, rinkHeight, rinkWidth } from './drawing.js'
 import { renderMarkdown } from './markdown.js'
 import { setupDrillMotion } from './drill-motion.js'
+import { drillLicenseFooter } from './drill-license.js'
 
 const viewer = document.getElementById('plan-viewer')
 const presentation = document.getElementById('plan-presentation')
@@ -11,12 +12,11 @@ const previous = document.getElementById('plan-viewer-prev')
 const next = document.getElementById('plan-viewer-next')
 const position = document.getElementById('plan-viewer-position')
 const fullscreen = document.getElementById('plan-viewer-fullscreen')
-const exit = viewer.querySelector('.plan-viewer-exit')
-const previewExitLabel = exit.textContent
+const enterFullscreenLabel = fullscreen.textContent
 const canEnterFullscreen = Boolean(document.fullscreenEnabled && presentation.requestFullscreen)
 let displayedActivities = []
 let activityIndex = 0
-let presentationWasFullscreen = false
+let closeOnFullscreenExit = false
 let motion = null
 
 export function currentPresentedDrill() {
@@ -25,15 +25,14 @@ export function currentPresentedDrill() {
 
 function updateFullscreenControls() {
   const active = document.fullscreenElement === presentation
-  fullscreen.hidden = !canEnterFullscreen || active
-  exit.textContent = active ? exit.dataset.fullscreenLabel : previewExitLabel
+  fullscreen.hidden = !canEnterFullscreen && !active
+  fullscreen.textContent = active ? fullscreen.dataset.exitLabel : enterFullscreenLabel
   return active
 }
 
 document.addEventListener('fullscreenchange', () => {
-  if (updateFullscreenControls()) presentationWasFullscreen = true
-  else if (presentationWasFullscreen) {
-    presentationWasFullscreen = false
+  if (!updateFullscreenControls() && closeOnFullscreenExit) {
+    closeOnFullscreenExit = false
     if (viewer.open) viewer.close()
   }
 })
@@ -127,7 +126,7 @@ function showActivity(index) {
     body.classList.add('has-notes')
     body.append(notes)
   }
-  section.append(heading, body)
+  section.append(heading, body, drillLicenseFooter())
   viewerActivities.replaceChildren(section)
   viewerActivities.scrollTop = 0
   position.textContent = gettext('%(position)d of %(total)d', { position: index + 1, total: displayedActivities.length })
@@ -148,22 +147,33 @@ presentation.addEventListener('keydown', event => {
   showActivity(activityIndex + (event.key === 'ArrowRight' ? 1 : -1))
 })
 
-async function enterFullscreen() {
+async function enterFullscreen(fromPage = false) {
+  closeOnFullscreenExit = fromPage
   try {
     await presentation.requestFullscreen()
   } catch {
+    closeOnFullscreenExit = false
     // The open dialog still fills the browser viewport.
   }
 }
 
-fullscreen.addEventListener('click', enterFullscreen)
+fullscreen.addEventListener('click', () => {
+  if (document.fullscreenElement === presentation) {
+    document.exitFullscreen().catch(() => {})
+  } else {
+    enterFullscreen()
+  }
+})
 
 export function presentPlan(name, activities, { startIndex = 0, auto = false } = {}) {
   viewerTitle.textContent = name
   displayedActivities = activities
   showActivity(startIndex)
-  if (!viewer.open) viewer.showModal()
+  const fromPage = !viewer.open
+  if (fromPage) viewer.showModal()
   viewerActivities.focus({ preventScroll: true })
   updateFullscreenControls()
-  if (canEnterFullscreen && !auto && !fullscreen.hidden) enterFullscreen()
+  if (canEnterFullscreen && !auto && document.fullscreenElement !== presentation) {
+    enterFullscreen(fromPage)
+  }
 }

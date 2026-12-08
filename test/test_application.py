@@ -890,6 +890,39 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(draft, 200)
         self.assertIn(b"data-restore-demo", draft.data)
 
+    def test_privacy_policy_and_pdf_are_public(self):
+        guest = self.create_app().test_client()
+        self.assertIn(b'class="site-footer-privacy" href="/privacy"', guest.get("/").data)
+        registration = guest.get("/register")
+        self.assert_status(registration, 200)
+        self.assertIn(b'id="registration-policies"', registration.data)
+        self.assertIn(b'href="/privacy" target="_blank" rel="noopener"', registration.data)
+        page = guest.get("/privacy", headers={"Accept-Language": "fr-CA"})
+        self.assert_status(page, 200)
+        html = page.get_data(as_text=True)
+        self.assertIn("Politiques et confidentialité", html)
+        self.assertNotIn("Renseignements liés à votre compte", html)
+        self.assertNotIn("Projet pilote, disponibilité et responsabilité", html)
+        self.assertIn("Conditions d’utilisation", html)
+        english = guest.get("/privacy", headers={"Accept-Language": "en"}).get_data(as_text=True)
+        self.assertIn("Télécharger le PDF", html)
+        self.assertIn("Download PDF", english)
+        for filename, expected_page, other_page in (
+            ("politique-de-confidentialite.pdf", html, english),
+            ("conditions-utilisation.pdf", html, english),
+            ("privacy-policy.pdf", english, html),
+            ("terms-of-use.pdf", english, html),
+        ):
+            path = f"/privacy/{filename}"
+            self.assertIn(f'href="{path}"', expected_page)
+            self.assertNotIn(f'href="{path}"', other_page)
+            pdf = guest.get(path)
+            self.assertEqual(pdf.status_code, 200)
+            self.assertEqual(pdf.mimetype, "application/pdf")
+            self.assertTrue(pdf.headers["Content-Disposition"].startswith("attachment;"))
+            self.assertTrue(pdf.data.startswith(b"%PDF-"))
+        self.assertIn(b"https://hockeyplanner.ca/privacy", guest.get("/sitemap.xml").data)
+
     def test_language_cookie_and_account_preference(self):
         app = self.create_app()
         client = app.test_client()
@@ -1189,7 +1222,11 @@ class LibraryTests(ApplicationTestCase):
         )
         self.assert_status(coach.put(f"/api/drills/{platform_id}", json=submission["drill"]), 403)
         self.assertIn(b'id="activity-count">2</span>', owner.get("/editor").data)
-        self.assertIn(b'id="activity-count">1</span>', coach.get("/drills").data)
+        personal_library = coach.get("/drills")
+        self.assertIn(b'id="activity-count">1</span>', personal_library.data)
+        self.assertIn(b'<dialog id="plan-viewer"', personal_library.data)
+        self.assertIn(b"data-preview-pdf>PDF</button>", personal_library.data)
+        self.assertIn(b"data-preview-png>PNG</button>", personal_library.data)
 
         token = coach.get(f"/api/platform-drills/{owner_id}/{platform_id}/link").json["token"]
         platform = f"/api/platform-drills/{owner_id}/{platform_id}"
@@ -1216,6 +1253,9 @@ class LibraryTests(ApplicationTestCase):
         self.assertNotIn(b"Disallow: /share/", guest.get("/robots.txt").data)
         preview = guest.get(preview_path)
         self.assert_status(preview, 200)
+        self.assertIn(b'href="https://creativecommons.org/licenses/by/4.0/"', preview.data)
+        self.assertIn(b'cc-by-badge.png" width="60" height="21"', preview.data)
+        self.assertIn(b"<span>CC BY 4.0</span>", preview.data)
         self.assertNotIn(b"Original author:", preview.data)
         self.assertIn(b'rel="canonical" href="' + canonical + b'"', preview.data)
         self.assertNotIn(b'id="plan-viewer-exit-link"', preview.data)
@@ -1226,20 +1266,36 @@ class LibraryTests(ApplicationTestCase):
             b'href="/drill-library"',
             library_preview.data,
         )
-        self.assertIn(b'data-fullscreen-label="Exit Fullscreen">Exit preview', library_preview.data)
+        self.assertIn(
+            b'data-exit-label="Exit Fullscreen" hidden>Enter Fullscreen', library_preview.data
+        )
+        self.assertIn(b'href="/drill-library">Exit preview', library_preview.data)
         self.assertIn(b'rel="canonical" href="' + canonical + b'"', library_preview.data)
         account_preview = coach.get(preview_path + "?from_library=account")
         self.assert_status(account_preview, 200)
+        self.assertEqual(account_preview.data.count(b"data-preview-copy"), 2)
+        self.assertIn(b"data-preview-pdf>PDF</button>", account_preview.data)
+        self.assertIn(b"data-preview-png>PNG</button>", account_preview.data)
+        self.assertNotIn(b"data-preview-copy", preview.data)
+        self.assertIn(f'href="/login?next={preview_path}"'.encode(), preview.data)
         self.assertIn(
             b'id="plan-viewer-exit-link" class="button-link plan-viewer-exit" href="/drills"',
             account_preview.data,
         )
         self.assertIn(
-            b'href="/drill-library" data-fullscreen-label=',
+            b'href="/drill-library">Exit preview',
             guest.get(preview_path + "?from_library=account").data,
         )
         editor = owner.get(f"/editor/{original['id']}")
+        self.assertIn(b"<span>CC BY 4.0</span>", editor.data)
+        self.assertLess(editor.data.index(b'id="pdf"'), editor.data.index(b'id="png"'))
+        self.assertLess(
+            editor.data.index(b"data-preview-pdf"), editor.data.index(b"data-preview-png")
+        )
         self.assertIn(b'<button type="submit" class="plan-viewer-exit"', editor.data)
+        self.assertIn(b"data-preview-pdf>PDF</button>", editor.data)
+        self.assertIn(b"data-preview-png>PNG</button>", editor.data)
+        self.assertNotIn(b"data-preview-copy", editor.data)
         self.assertNotIn(b'id="plan-viewer-exit-link"', editor.data)
         self.assertNotIn("X-Robots-Tag", preview.headers)
         self.assertIn(b"data-free-pdf", preview.data)
@@ -1248,6 +1304,7 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(coach.post(platform + "/copy", json={"id": copy_id}), 201)
         (copy,) = coach.get("/api/library").json["drills"]
         self.assertEqual(copy["id"], copy_id)
+        self.assertEqual(copy["title"], f"Copy of : {original['title']}")
         self.assertNotIn("platformSource", copy)
         self.assert_status(
             coach.put(f"/api/drills/{copy_id}", json=copy | {"title": "My drill"}), 204
@@ -1433,6 +1490,7 @@ class LibraryTests(ApplicationTestCase):
         library = recipient.get("/api/library").json
         (copy,) = library["plans"]
         (copied_drill,) = library["drills"]
+        self.assertEqual(copied_drill["title"], "Copy of : Updated drill")
         self.assertEqual(copy["id"], copy_id)
         self.assertNotEqual(copied_drill["id"], drill["id"])
         self.assertEqual(copy["activities"][0]["id"], copied_drill["id"])

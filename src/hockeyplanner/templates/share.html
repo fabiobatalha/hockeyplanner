@@ -10,7 +10,11 @@
       <a class="button-link" href="{{ url_for('pages.public_drills') }}">{{ gettext("Public Drill Library") }}</a>
       {% endif %}
       <button id="fullscreen-plan-link" type="button">{{ gettext("View Fullscreen") }}</button>
-      <button id="print-plan-link" type="button">{{ gettext('Print Drill PDF') if print_drill or shared.standalone else gettext('Print PDF') }}</button>
+      {% if print_drill or shared.standalone %}
+      {% include "drill_preview_actions.html" %}
+      {% else %}
+      <button id="print-plan-link" type="button">{{ gettext("Print PDF") }}</button>
+      {% endif %}
       {% if not shared.standalone %}
         {% if user and user.email and user.tier != 'pending' %}
         <button id="accept-plan-link" type="button" class="primary">{{ gettext("Accept shared plan") }}</button>
@@ -39,6 +43,7 @@
               {% if drill.description|trim %}
               <div class="formatted-description">{{ drill.description }}</div>
               {% endif %}
+              {% include "drill_license.html" %}
             </div>
           </div>
         </li>
@@ -49,11 +54,12 @@
     <p id="plan-invite-status" class="status" role="status">{{ error or "" }}</p>
   </section>
 </section>
-{% if shared %}<script id="shared-preview" type="application/json" data-print-drill="{{ 'true' if print_drill else 'false' }}">{{ shared|tojson }}</script>{% endif %}
+{% if shared %}<script id="shared-preview" type="application/json">{{ shared|tojson }}</script>{% endif %}
 {% endblock %}
 
 {% block dialogs %}
 {% include "plan_viewer.html" %}
+{% if shared.platform and user and user.email and user.tier != 'pending' %}{% include "plan_limit.html" %}{% endif %}
 {% if shared and not shared.standalone %}{% include "plan_pdf_format.html" %}{% endif %}
 {% endblock %}
 

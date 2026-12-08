@@ -7,7 +7,7 @@ const carryMovements = new Set(['carry', 'carryStop', 'backwardPuck', 'backwardP
 const playbackSpeeds = [.25, .5, .75, 1, 1.25, 1.5, 2]
 const speedFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 
-export function motionTimeline(items) {
+function motionTimeline(items) {
   const markers = items.filter(item => item.type === 'order' && Number.isInteger(item.number))
   if (!markers.length) return []
   const tracks = []
@@ -32,13 +32,12 @@ export function motionTimeline(items) {
     tracks.push({ type: item.type, segments, length, duration, step: Infinity, puck })
   }
   assignSteps(tracks, markers)
-  // Stable sorting preserves the drawing order when steps match or are absent.
-  tracks.sort((a, b) => a.step === b.step ? 0 : a.step - b.step)
+  tracks.sort((a, b) => a.step - b.step)
   const phases = []
   for (const track of tracks) {
     if (!Number.isFinite(track.step)) continue
     const previous = phases.at(-1)
-    if (Number.isFinite(track.step) && previous?.step === track.step) {
+    if (previous?.step === track.step) {
       previous.tracks.push(track)
       previous.duration = Math.max(previous.duration, track.duration)
     } else {
@@ -51,6 +50,27 @@ export function motionTimeline(items) {
     }
   }
   return phases
+}
+
+export function motionTimelines(items) {
+  const stations = items.filter(item => item.type === 'station')
+  const zones = stations.map(() => [])
+  const outside = []
+  for (const item of items) {
+    if (item.type !== 'order' && !Object.hasOwn(movements, item.type)) continue
+    // A movement belongs to the station where it starts, even if it crosses a boundary.
+    const { x, y } = item.path?.[0] ?? item
+    const zone = stations.findIndex(station => x >= station.x && x <= station.x + station.width
+      && y >= station.y && y <= station.y + station.height)
+    const zoneItems = zones[zone] ?? outside
+    zoneItems.push(item)
+  }
+  return [...zones, outside].map(motionTimeline).filter(phases => phases.length)
+}
+
+function timelineDuration(phases) {
+  const last = phases.at(-1)
+  return last.start + last.duration
 }
 
 function assignSteps(tracks, markers) {
@@ -135,9 +155,10 @@ function paintIndicator(ctx, track, progress) {
 }
 
 export function setupDrillMotion(diagram, items) {
-  const phases = motionTimeline(items)
-  if (!phases.length) return null
-  const total = phases.at(-1).start + phases.at(-1).duration
+  const timelines = motionTimelines(items)
+  if (!timelines.length) return null
+  const parallel = timelines.length > 1
+  const total = Math.max(...timelines.map(timelineDuration))
   const context = diagram.getContext('2d')
   const background = document.createElement('canvas')
   background.width = diagram.width
@@ -197,7 +218,8 @@ export function setupDrillMotion(diagram, items) {
   let lastFrame = null
   let lastIndex = 0
   let speedIndex = playbackSpeeds.indexOf(1)
-  status.textContent = gettext('%(position)d of %(total)d', { position: 1, total: phases.length })
+  status.textContent = parallel ? gettext('Parallel playback')
+    : gettext('%(position)d of %(total)d', { position: 1, total: timelines[0].length })
 
   function timestamp(milliseconds) {
     const seconds = Math.floor(milliseconds / 1000)
@@ -244,16 +266,18 @@ export function setupDrillMotion(diagram, items) {
   }
 
   function renderFrame() {
-    const found = phases.findIndex(phase => elapsed < phase.start + phase.duration)
-    const index = found < 0 ? phases.length - 1 : found
-    const phase = phases[index]
     restoreDiagram()
-    for (const track of phase.tracks) {
-      paintIndicator(context, track, Math.min(1, (elapsed - phase.start) / track.duration))
-    }
-    if (index !== lastIndex) {
-      lastIndex = index
-      status.textContent = gettext('%(position)d of %(total)d', { position: index + 1, total: phases.length })
+    for (const phases of timelines) {
+      const found = phases.findIndex(phase => elapsed < phase.start + phase.duration)
+      const index = found < 0 ? phases.length - 1 : found
+      const phase = phases[index]
+      for (const track of phase.tracks) {
+        paintIndicator(context, track, Math.min(1, (elapsed - phase.start) / track.duration))
+      }
+      if (!parallel && index !== lastIndex) {
+        lastIndex = index
+        status.textContent = gettext('%(position)d of %(total)d', { position: index + 1, total: phases.length })
+      }
     }
     updateTimeline()
   }

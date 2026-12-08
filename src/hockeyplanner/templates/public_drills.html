@@ -37,7 +37,7 @@
       </div>
       <div class="actions">
         <a class="button-link" href="{{ url_for('pages.share', token=entry.token, drill_id=entry.drill.id, from_library=1) }}">{{ gettext("Preview") }}</a>
-        <button type="button" class="public-drill-print" hidden>{{ gettext("Print Drill PDF") }}</button>
+        <button type="button" class="public-drill-print" hidden>PDF</button>
       </div>
     </article>
     {% endfor %}

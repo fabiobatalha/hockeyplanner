@@ -4,14 +4,15 @@ import { currentPresentedDrill, presentPlan } from './plan-viewer.js'
 import { activityThumbnail } from './drawing.js'
 import { exportActivity, exportTrainingPlan } from './export.js'
 import { choosePlanPdfFormat } from './plan-pdf-format.js'
-import { claimPlanLink } from './library.js'
+import { claimPlanLink, copyPlatformDrill } from './library.js'
+import { newRecordId } from './record-id.js'
 import { renderMarkdown } from './markdown.js'
 import { appUrl } from './urls.js'
 
 const get = id => document.getElementById(id)
 const preview = get('shared-preview')
-const { plan, token, platform, standalone, author, start_index: startIndex = 0 } = JSON.parse(preview.textContent)
-const printDrill = preview.dataset.printDrill === 'true'
+const { plan, token, platform, platformSource, author, start_index: startIndex = 0 } = JSON.parse(preview.textContent)
+const activities = author ? plan.activities.map(drill => ({ ...drill, platformAuthor: author })) : plan.activities
 const accept = get('accept-plan-link')
 const print = get('print-plan-link')
 
@@ -34,7 +35,6 @@ accept?.addEventListener('click', async () => {
 })
 
 get('fullscreen-plan-link').addEventListener('click', () => {
-  const activities = author ? plan.activities.map(drill => ({ ...drill, platformAuthor: author })) : plan.activities
   presentPlan(plan.name, activities, { startIndex })
 })
 
@@ -52,13 +52,43 @@ async function printPdf(button, drill) {
   }
 }
 
-print.addEventListener('click', () => printPdf(print, printDrill || standalone ? plan.activities[startIndex] : null))
+print?.addEventListener('click', () => printPdf(print))
 const viewerPlanPrint = get('print-viewer-plan')
 viewerPlanPrint?.addEventListener('click', () => printPdf(viewerPlanPrint))
 
-const viewerPrint = get('print-viewer-drill')
-viewerPrint?.addEventListener('click', () => {
-  printPdf(viewerPrint, currentPresentedDrill())
-})
+const activeDrill = () => currentPresentedDrill() ?? activities[startIndex]
+for (const button of document.querySelectorAll('[data-preview-pdf]')) {
+  button.addEventListener('click', () => printPdf(button, activeDrill()))
+}
+for (const button of document.querySelectorAll('[data-preview-png]')) {
+  button.addEventListener('click', async () => {
+    button.disabled = true
+    try {
+      await exportActivity(activeDrill(), 'png', undefined, { author })
+    } catch {
+      showActionMessage(gettext('Could not generate the PNG file.'))
+    } finally {
+      button.disabled = false
+    }
+  })
+}
+const copyButtons = document.querySelectorAll('[data-preview-copy]')
+if (copyButtons.length) {
+  const copyId = newRecordId()
+  for (const button of copyButtons) {
+    button.addEventListener('click', async () => {
+      copyButtons.forEach(control => { control.disabled = true })
+      try {
+        await copyPlatformDrill(platformSource, copyId)
+        showActionMessage(gettext('Drill copied to your library.'))
+      } catch (error) {
+        const { showPlanLimit } = await import('./plan-limit.js')
+        if (!showPlanLimit(error)) showActionMessage(error.message)
+      } finally {
+        copyButtons.forEach(control => { control.disabled = false })
+      }
+    })
+  }
+}
 
-presentPlan(plan.name, plan.activities, { startIndex, auto: true })
+presentPlan(plan.name, activities, { startIndex, auto: true })

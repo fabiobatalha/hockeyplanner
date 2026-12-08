@@ -1103,12 +1103,16 @@ if (drillPreview) {
     presentPlan(drill.title, [drill], { auto: true })
   })
 }
+const copyPrefix = gettext('Copy of :')
+function prefixedCopyName(name) {
+  return (copyPrefix + ' ' + name).slice(0, copyName.maxLength).trimEnd()
+}
+
 saveCopy.addEventListener('click', () => {
   if (gesture || savingDrill || !activity.id) return
   const currentName = activity.title.trim()
   const savedName = JSON.parse(baseline).title.trim()
-  copyName.value = currentName && currentName.toLowerCase() !== savedName.toLowerCase()
-    ? currentName : gettext('%(title)s (copy)', { title: (savedName || gettext('Untitled Drill')).slice(0, 110).trimEnd() })
+  copyName.value = prefixedCopyName(currentName || savedName || gettext('Untitled Drill'))
   copyName.setCustomValidity('')
   copyDialog.showModal()
   copyName.select()
@@ -1121,35 +1125,41 @@ copyDialog.addEventListener('cancel', event => {
 get('copy-drill-form').addEventListener('submit', event => {
   event.preventDefault()
   const name = copyName.value.trim()
+  const title = name.startsWith(copyPrefix + ' ') ? name : prefixedCopyName(name)
   const savedName = JSON.parse(baseline).title.trim().toLowerCase()
-  copyName.setCustomValidity(!name || name.toLowerCase() === savedName ? gettext('Enter a name different from the original drill.') : '')
-  if (copyName.reportValidity()) persistDrill(name)
+  copyName.setCustomValidity(!name || name === copyPrefix || title.toLowerCase() === savedName
+    ? gettext('Enter a name different from the original drill.') : '')
+  if (copyName.reportValidity()) persistDrill(title)
 })
 
-for (const format of ['png', 'pdf']) {
-  const button = get(format)
-  button.addEventListener('click', async () => {
-    if (gesture || savingDrill) return
-    activity.description = description.getValue()
-    const snapshot = structuredClone(activity)
-    const saved = Boolean(snapshot.id) && JSON.stringify(snapshot) === baseline
-    const createLink = format === 'pdf' && (freePdf || publicPdfLink?.checked)
-    if (createLink && !saved) {
-      showActionMessage(gettext('Save your changes before exporting with a public QR code.'))
-      return
-    }
-    button.disabled = true
-    try {
-      const token = createLink ? (await drillShareLink(snapshot.id, 'PUT')).token : null
-      await exportActivity(snapshot, format, token)
-      if (format === 'png') showActionMessage(gettext('PNG file ready.'))
-    } catch {
-      if (format === 'pdf') showActionMessage(gettext('Could not generate the PDF.'))
-      else showActionMessage(gettext('Could not generate the PNG file.'))
-    } finally {
-      button.disabled = false
-    }
-  })
+async function exportDrill(button, format) {
+  if (gesture || savingDrill) return
+  activity.description = description.getValue()
+  const snapshot = structuredClone(activity)
+  const saved = Boolean(snapshot.id) && JSON.stringify(snapshot) === baseline
+  const createLink = format === 'pdf' && (freePdf || publicPdfLink?.checked)
+  if (createLink && !saved) {
+    showActionMessage(gettext('Save your changes before exporting with a public QR code.'))
+    return
+  }
+  button.disabled = true
+  try {
+    const token = createLink ? (await drillShareLink(snapshot.id, 'PUT')).token : null
+    await exportActivity(snapshot, format, token)
+    if (format === 'png') showActionMessage(gettext('PNG file ready.'))
+  } catch {
+    showActionMessage(format === 'pdf' ? gettext('Could not generate the PDF.')
+      : gettext('Could not generate the PNG file.'))
+  } finally {
+    button.disabled = false
+  }
+}
+
+for (const format of ['pdf', 'png']) {
+  const buttons = [get(format), ...document.querySelectorAll(`[data-preview-${format}]`)]
+  for (const button of buttons) {
+    button.addEventListener('click', () => exportDrill(button, format))
+  }
 }
 
 load((restoreDemo ? readDemoDraft() : initialDrill) ?? fresh(), sharePlatform?.dataset.publication)

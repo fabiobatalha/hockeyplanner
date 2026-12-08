@@ -2171,9 +2171,8 @@ msgid ""
 " try again."
 msgstr ""
 
-#: web/editor.js:858
-#, python-format
-msgid "%(title)s (copy)"
+#: src/hockeyplanner/library.py web/editor.js
+msgid "Copy of :"
 msgstr ""
 
 #: web/editor.js:872
@@ -3158,4 +3157,36 @@ msgstr ""
 
 #: src/hockeyplanner/api.py:426
 msgid "A drill is already being generated. Try again shortly."
+msgstr ""
+
+#: web/drill-motion.js
+msgid "Parallel playback"
+msgstr ""
+
+#: src/hockeyplanner/pages.py src/hockeyplanner/templates/base.html
+msgid "Policies and privacy"
+msgstr ""
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Privacy policy"
+msgstr ""
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Learn how Hockey Planner collects, uses and protects your personal information."
+msgstr ""
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Download PDF"
+msgstr ""
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Terms of use"
+msgstr ""
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Review the rules for using Hockey Planner, sharing content and publishing drills."
+msgstr ""
+
+#: src/hockeyplanner/templates/register.html
+msgid "Review the terms of use and privacy policy before creating your account."
 msgstr ""

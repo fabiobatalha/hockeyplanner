@@ -25,6 +25,7 @@ from .database import (
 )
 from .library import (
     check_capacity,
+    copied_drill_title,
     lock_library,
     plan_body,
     platform_records,
@@ -293,6 +294,10 @@ class Sharing:
                         "owner_free": False,
                         "standalone": True,
                         "platform": True,
+                        "platformSource": {
+                            "ownerId": str(published.owner_public_id),
+                            "drillId": published.drill_id,
+                        },
                         "plan": {"name": drill["title"], "activities": [drill]},
                     }
             link = find_link(session, token)
@@ -401,7 +406,11 @@ class Sharing:
                     continue
                 source_id = drill["id"]
                 if source_id not in copied:
-                    new_drill = {**drill, "id": str(uuid4())}
+                    new_drill = {
+                        **drill,
+                        "id": str(uuid4()),
+                        "title": copied_drill_title(drill["title"]),
+                    }
                     new_drill.pop("sharedSource", None)
                     new_drill.pop("duration_minutes", None)
                     copied[source_id] = new_drill

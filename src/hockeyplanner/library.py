@@ -144,6 +144,10 @@ def drill_body(drill: Drill) -> str:
     )
 
 
+def copied_drill_title(title: str) -> str:
+    return f"{gettext('Copy of :')} {title}"
+
+
 class CapacityExceeded(Exception):
     def __init__(self, collection: str, limit: int, used: int, requested: int) -> None:
         self.collection = collection
@@ -492,6 +496,7 @@ class Library:
             drill = json.loads(source.body)
             drill.pop("platformSource", None)
             drill["id"] = copy_id
+            drill["title"] = copied_drill_title(drill["title"])
             session.add(
                 LibraryRecord(
                     owner_id=user_id, collection="drills", id=copy_id, body=json.dumps(drill)

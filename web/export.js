@@ -1,8 +1,9 @@
 import { gettext } from './i18n.js'
 import { publicUrl } from './urls.js'
-import { markdownText } from './markdown.js'
+import { drawMarkdownRows, layoutMarkdown } from './markdown-export.js'
 import { width, rinkHeight, rinkWidth, drawRink, drawItems, drawMovementSample, movementLegend } from './drawing.js'
 import { drawQr, makeQr } from './qr.js'
+import { drawDrillLicense } from './drill-license.js'
 
 const portraitLetter = { width: 612, height: 792 }
 
@@ -104,13 +105,14 @@ function signupQr() {
   return document.body.hasAttribute('data-free-pdf') ? makeQr(publicUrl('register').href) : null
 }
 
-function drawPdfFooter(ctx, pageWidth, pageHeight, margin) {
+function drawPdfFooter(ctx, pageWidth, pageHeight, margin, { includeDrillLicense = false } = {}) {
   const y = pageHeight - 45
   ctx.fillStyle = '#c7d5ea'
   ctx.fillRect(margin, y, pageWidth - 2 * margin, 1)
   ctx.fillStyle = '#536783'
   ctx.font = '16px system-ui'
   ctx.fillText('© 2026 Hockey Planner', margin, y + 12)
+  if (includeDrillLicense) drawDrillLicense(ctx, pageWidth - margin, y + 12, 'right')
 }
 
 const legendRowHeight = 32
@@ -157,7 +159,7 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
   const noticeLines = signup && notice ? wrap(measure, notice, width - 160) : []
   const planHeading = planName ? wrap(measure, planName, width) : []
   const attribution = author ? wrap(measure, gettext('Original author: %(username)s', { username: author }), width) : []
-  const lines = activity.description.trim() ? wrap(measure, markdownText(activity.description), width) : []
+  const rows = activity.description.trim() ? layoutMarkdown(measure, activity.description, width) : []
   const visibleHeight = rinkHeight(activity.layout)
   const legend = paper ? movementLegend(activity.items) : []
   const legendHeight = legend.length ? legendHeadingHeight + Math.ceil(legend.length / 2) * legendRowHeight + 14 : 0
@@ -176,9 +178,17 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
     const rinkScale = paper ? Math.max(.3, Math.min(1, (footerTop - rinkTop - 24 - legendHeight) / visibleHeight)) : 1
     const legendTop = rinkTop + visibleHeight * rinkScale + 24
     const top = first ? legendTop + legendHeight : headerTop
-    const available = paper ? Math.max(0, Math.floor((footerTop - top - lineHeight) / lineHeight)) : lines.length
-    const pageLines = lines.slice(index, index + available)
-    const requestedHeight = paper ? pageHeight : top + margin + (pageLines.length ? (pageLines.length + 1) * lineHeight : 0)
+    const available = paper ? footerTop - top - lineHeight : Infinity
+    const pageRows = []
+    let descriptionHeight = 0
+    while (index < rows.length && descriptionHeight + rows[index].height <= available) {
+      const row = rows[index++]
+      descriptionHeight += row.height
+      pageRows.push(row)
+    }
+    const pngFooterHeight = 32
+    const requestedHeight = paper ? pageHeight
+      : top + margin + pngFooterHeight + (pageRows.length ? lineHeight + descriptionHeight : 0)
     const { canvas, ctx } = makeCanvas(pageWidth, requestedHeight)
     if (paper) drawPdfHeader(ctx, logo, pageWidth, margin, pageCodes)
     if (signup) drawFreeNotice(ctx, signup, pageWidth, margin, noticeTop, noticeHeight, pageNoticeLines, platform)
@@ -193,17 +203,16 @@ function* makePages(activity, paper, { logo, planName = '', codes = [], signup, 
       drawDrillRink(ctx, activity, pageWidth / 2, rinkTop, rinkScale)
       if (legend.length) drawMovementLegend(ctx, legend, margin, legendTop)
     }
-    if (pageLines.length) {
+    if (pageRows.length) {
       ctx.font = 'bold 18px system-ui'
       ctx.fillText(first ? gettext('Description') : gettext('Description (continued)'), margin, top)
-      ctx.font = textFont
-      pageLines.forEach((line, i) => ctx.fillText(line, margin, top + (i + 1) * lineHeight))
+      drawMarkdownRows(ctx, pageRows, margin, top + lineHeight, width)
     }
-    if (paper) drawPdfFooter(ctx, pageWidth, pageHeight, margin)
+    if (paper) drawPdfFooter(ctx, pageWidth, pageHeight, margin, { includeDrillLicense: true })
+    else drawDrillLicense(ctx, margin, requestedHeight - pngFooterHeight)
     yield canvas
     first = false
-    index += pageLines.length
-  } while (index < lines.length)
+  } while (index < rows.length)
 }
 
 function encodeCanvas(canvas, mime, quality) {
@@ -295,7 +304,7 @@ function* compactPlanPages(name, activities, { logo, planCode, signup, token }) 
         ? (legendHeadingHeight + Math.ceil(legend.length / 2) * legendRowHeight) * legendScale + 12 : 0
       const hasQr = token && drill.id
       const rinkSpace = hasQr ? width - 138 : width
-      const scale = Math.min(rinkSpace / rinkWidth(drill.layout), (slotHeight - 58 - legendHeight) / rinkHeight(drill.layout))
+      const scale = Math.min(rinkSpace / rinkWidth(drill.layout), (slotHeight - 80 - legendHeight) / rinkHeight(drill.layout))
       ctx.fillStyle = '#152741'
       ctx.font = 'bold 21px system-ui'
       ctx.fillText(drill.title.trim() || gettext('Untitled Drill'), margin, top + 8, width)
@@ -318,6 +327,7 @@ function* compactPlanPages(name, activities, { logo, planCode, signup, token }) 
         drawMovementLegend(ctx, legend, 0, 0)
         ctx.restore()
       }
+      drawDrillLicense(ctx, margin, top + slotHeight - 23)
       if (slot === 0 && index + 1 < activities.length) {
         ctx.fillStyle = '#c7d5ea'
         ctx.fillRect(margin, top + slotHeight - 1, width, 1)

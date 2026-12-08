@@ -5,6 +5,7 @@ import { copyPlatformDrill, deleteRecord, drillShareLink, platformDrillLink, rea
 import { exportActivity } from './export.js'
 import { newRecordId } from './record-id.js'
 import { showPlanLimit } from './plan-limit.js'
+import { currentPresentedDrill, presentPlan } from './plan-viewer.js'
 import { markdownText, renderMarkdown } from './markdown.js'
 import { prepareLibrary } from './library-onboarding.js'
 import { appUrl } from './urls.js'
@@ -47,27 +48,37 @@ function drillDescription(source) {
   return preview
 }
 
-function downloadButton(entry, format, feedback) {
-  const label = format.toUpperCase()
+async function downloadDrill(button, entry, format) {
+  button.disabled = true
+  try {
+    let token
+    if (format === 'pdf') {
+      if (entry.platformSource) token = (await platformDrillLink(entry.platformSource)).token
+      else if (freePdf) token = (await drillShareLink(entry.id, 'PUT')).token
+    }
+    await exportActivity(entry, format, token)
+  } catch {
+    showActionMessage(format === 'pdf' ? gettext('Could not generate the PDF.')
+      : gettext('Could not generate the PNG file.'))
+  } finally {
+    button.disabled = false
+  }
+}
+
+for (const format of ['pdf', 'png']) {
+  const button = document.querySelector(`[data-preview-${format}]`)
+  button.addEventListener('click', () => {
+    const drill = currentPresentedDrill()
+    if (drill) downloadDrill(button, drill, format)
+  })
+}
+
+function pdfButton(entry) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.textContent = '↓ ' + label
-  button.setAttribute('aria-label', gettext('Download %(format)s for %(title)s', { format: label, title: entry.title }))
-  button.addEventListener('click', async () => {
-    button.disabled = true
-    feedback.textContent = ''
-    try {
-      let token
-      if (format === 'pdf' && entry.platformSource) token = (await platformDrillLink(entry.platformSource)).token
-      else if (format === 'pdf' && freePdf) token = (await drillShareLink(entry.id, 'PUT')).token
-      await exportActivity(entry, format, token)
-    } catch {
-      if (format === 'pdf') showActionMessage(gettext('Could not generate the PDF.'))
-      else feedback.textContent = gettext('Could not download the PNG. Try again.')
-    } finally {
-      button.disabled = false
-    }
-  })
+  button.textContent = 'PDF'
+  button.setAttribute('aria-label', gettext('Download %(format)s for %(title)s', { format: 'PDF', title: entry.title }))
+  button.addEventListener('click', () => downloadDrill(button, entry, 'pdf'))
   return button
 }
 
@@ -171,11 +182,14 @@ function refreshLibrary() {
       refreshLibrary()
       search.focus()
     })
-    const feedback = document.createElement('p')
-    feedback.className = 'status library-download-status'
-    feedback.setAttribute('role', 'status')
-    if (own) actions.append(open)
-    else {
+    if (own) {
+      const preview = document.createElement('button')
+      preview.type = 'button'
+      preview.textContent = gettext('Preview')
+      preview.setAttribute('aria-label', gettext('Preview %(title)s', { title: entry.title }))
+      preview.addEventListener('click', () => presentPlan(entry.title, [entry], { auto: true }))
+      actions.append(open, preview, pdfButton(entry), remove)
+    } else {
       const copyId = newRecordId()
       const copy = platformAction(gettext('Copy'), async () => {
         await copyPlatformDrill(platform, copyId)
@@ -193,7 +207,7 @@ function refreshLibrary() {
         location.assign(url)
       })
       preview.setAttribute('aria-label', gettext('Preview %(title)s', { title: entry.title }))
-      actions.append(preview)
+      actions.append(preview, pdfButton(entry))
       if (canUnpublish) {
         const label = gettext('Unpublish drill')
         const unpublish = platformAction(label, async () => {
@@ -207,12 +221,15 @@ function refreshLibrary() {
           showActionMessage(gettext('Drill unpublished.'))
         })
         unpublish.className = 'danger-outline'
+        unpublish.title = label
+        unpublish.setAttribute('aria-label', label)
+        const icon = document.createElement('span')
+        icon.className = 'drill-unpublish-icon'
+        icon.setAttribute('aria-hidden', 'true')
+        unpublish.replaceChildren(icon)
         actions.append(unpublish)
       }
     }
-    actions.append(downloadButton(entry, 'png', feedback), downloadButton(entry, 'pdf', feedback))
-    if (own) actions.append(remove)
-    actions.append(feedback)
     row.append(activityThumbnail(entry), details, actions)
     cards.append(row)
   }

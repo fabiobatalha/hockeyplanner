@@ -59,6 +59,7 @@
   </main>
   <footer class="site-footer">
     <span>© 2026 Hockey Planner</span>
+    <a class="site-footer-privacy" href="{{ url_for('pages.privacy') }}">{{ gettext("Policies and privacy") }}</a>
     <form class="language-picker" method="post" action="{{ url_for('pages.choose_language') }}">
       <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
       <label for="interface-language">{{ gettext('Language') }}</label>
