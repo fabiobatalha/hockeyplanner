@@ -1,0 +1,92 @@
+@page {
+  size: Letter;
+  margin: .66in .63in .63in;
+  font: 9pt Lato, Arial, sans-serif;
+  color: #44536a;
+
+  @top-left {
+    border-bottom: 1px solid #b9c8d9;
+    vertical-align: bottom;
+    padding-bottom: .11in;
+    font-weight: bold;
+    color: #10223d;
+  }
+  @top-right {
+    content: "Version 1.0";
+    border-bottom: 1px solid #b9c8d9;
+    vertical-align: bottom;
+    padding-bottom: .11in;
+    font-weight: bold;
+    color: #bd1931;
+  }
+  @bottom-left {
+    content: "Dernière mise à jour : 8 décembre 2026";
+    border-top: 1px solid #b9c8d9;
+    vertical-align: top;
+    padding-top: .11in;
+    font-size: 8pt;
+  }
+  @bottom-center {
+    content: "Hockey Planner";
+    border-top: 1px solid #b9c8d9;
+    vertical-align: top;
+    padding-top: .11in;
+    font-weight: bold;
+    color: #10223d;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " sur " counter(pages);
+    border-top: 1px solid #b9c8d9;
+    vertical-align: top;
+    padding-top: .11in;
+    font-size: 8pt;
+  }
+}
+
+:root { print-color-adjust: exact; }
+body {
+  margin: 0;
+  color: #24344a;
+  font: 10.5pt/1.36 Lato, Arial, sans-serif;
+}
+.privacy-document { font-size: 10.25pt; line-height: 1.33; }
+.document-header {
+  border-bottom: 2px solid #10223d;
+  margin: .22in 0 .17in;
+  padding-bottom: .18in;
+}
+.document-logo {
+  display: block;
+  width: 1.66in;
+  height: auto;
+  margin-bottom: .16in;
+}
+h1, h2 { color: #10223d; }
+h1 {
+  border-left: .06in solid #bd1931;
+  margin: 0;
+  padding-left: .14in;
+  font-size: 26pt;
+  font-weight: 900;
+  letter-spacing: -.035em;
+  line-height: 1.06;
+}
+h2 {
+  margin: .15in 0 .045in;
+  font-size: 12.5pt;
+  font-weight: 900;
+  line-height: 1.2;
+  break-after: avoid;
+}
+.section-number { color: #bd1931; margin-right: .23em; }
+.page-start { break-before: page; padding-top: .15in; }
+.document-meta { margin: .12in 0 0; color: #44536a; font-size: 9.5pt; }
+p { margin: 0 0 .072in; orphans: 3; widows: 3; }
+ul { padding-left: .22in; margin: .035in 0 .10in; }
+li { margin-bottom: .04in; break-inside: avoid; }
+li::marker { color: #bd1931; }
+a { color: #163c7e; text-underline-offset: 2px; }
+
+@media screen {
+  body { max-width: 7.16in; margin: 1rem auto; padding: 0 1rem; }
+}
