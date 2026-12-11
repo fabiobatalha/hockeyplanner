@@ -9,7 +9,7 @@ import { newRecordId } from './record-id.js'
 import { width, height, rinkWidth, rinkHeight, markers, movements, drawRink, drawItem, drawItems, hitsItem, itemPoints, playerTeamColors } from './drawing.js'
 import { setupDescriptionEditor } from './description-editor.js'
 import { exportActivity } from './export.js'
-import { addCurveWaypoint, curveWithWaypoints, itemBounds, movementEnds, resizeMovement, smoothFreehandMovement, stationBetween, stationCorners, stationsOverlap, translateItem } from './editor-geometry.js'
+import { addMovementWaypoint, isStraightMovement, itemBounds, movementEnds, movementWithWaypoints, resizeMovement, smoothFreehandMovement, stationBetween, stationCorners, stationsOverlap, translateItem } from './editor-geometry.js'
 import { setupMobileEditor } from './editor-mobile.js'
 import { setupDrillGeneration } from './editor-ai.js'
 
@@ -227,10 +227,12 @@ function render() {
     ctx.restore()
   }
   const resizable = selectedMovement()
-  const editableCurve = resizable && (resizable.bendX !== undefined || Array.isArray(resizable.waypoints))
   const hasCurvePoints = Boolean(resizable?.waypoints?.length)
-  if (!editableCurve || (curvePointMode === 'remove' && !hasCurvePoints)) curvePointMode = null
-  curvePointButtons.add.hidden = !editableCurve
+  const canAddPoint = resizable && (isStraightMovement(resizable)
+    ? resizable.type !== 'pass' || !hasCurvePoints
+    : resizable.bendX !== undefined || Array.isArray(resizable.waypoints))
+  if ((curvePointMode === 'add' && !canAddPoint) || (curvePointMode === 'remove' && !hasCurvePoints)) curvePointMode = null
+  curvePointButtons.add.hidden = !canAddPoint
   curvePointButtons.remove.hidden = !hasCurvePoints
   for (const [mode, button] of Object.entries(curvePointButtons)) {
     button.disabled = !!gesture
@@ -316,7 +318,7 @@ function render() {
   if (selected.size > 1) hint = gettext('%(count)d items selected. Drag any selected item to move the group.', { count: selected.size })
   if (resizable) hint = gettext('Drag a circular handle to change the movement length, or drag the line to move it.')
   if (station) hint = gettext('Drag a corner to resize the station, or drag its border to move it.')
-  if (resizable?.waypoints?.length) hint = gettext('Drag the square points to reshape the curve, or add a control point.')
+  if (resizable?.waypoints?.length) hint = gettext('Drag the square points to reshape the path.')
   if (curvePointMode === 'add') hint = gettext('Choose where to place the new control point.')
   if (curvePointMode === 'remove') hint = gettext('Select the square control point you want to remove.')
   if (players.length) hint += ' ' + gettext('Choose blue or red in the Player tool to change the selected players.')
@@ -469,7 +471,7 @@ rink.addEventListener('pointerdown', event => {
       remember()
       const selectedIndex = selected.values().next().value
       const remaining = resizable.waypoints.filter((_, index) => index !== curvePoint)
-      activity.items[selectedIndex] = curveWithWaypoints(resizable, remaining)
+      activity.items[selectedIndex] = movementWithWaypoints(resizable, remaining)
       curvePointMode = null
       render()
       return
@@ -481,7 +483,7 @@ rink.addEventListener('pointerdown', event => {
       if (endpoint >= 0 || curvePoint >= 0) return
       const before = structuredClone(activity.items)
       const selectedIndex = selected.values().next().value
-      const { item, index } = addCurveWaypoint(resizable, start)
+      const { item, index } = addMovementWaypoint(resizable, start)
       activity.items[selectedIndex] = item
       curvePointMode = null
       gesture = { kind: 'curve-point', start, before, original: item, waypoint: index,
@@ -603,7 +605,7 @@ function updateGesture(event) {
     }
     const waypoints = original.waypoints.map((point, slot) => slot === waypoint ? position : point)
     gesture.moved = inserted || distance(from, position) > .5
-    activity.items[index] = gesture.moved ? curveWithWaypoints(original, waypoints) : original
+    activity.items[index] = gesture.moved ? movementWithWaypoints(original, waypoints) : original
     return
   }
   const { x, y } = selectionOffset(gesture.bounds, p.x - start.x, p.y - start.y)
@@ -918,7 +920,7 @@ const resetDrillGeneration = setupDrillGeneration(drillSnapshot, (draft, parts) 
     }
   }
   if (parts.description) description.setValue(draft.description)
-  if (parts.diagram && !title.value.trim()) {
+  if (!title.value.trim()) {
     title.value = draft.title
     activity.title = draft.title
   }

@@ -135,7 +135,24 @@ export function curveWithWaypoints(original, waypoints) {
   return item
 }
 
-export function addCurveWaypoint(item, point) {
+export function isStraightMovement(item) {
+  return item.pathStyle === 'straight' || (!item.path && item.bendX === undefined)
+}
+
+export function movementWithWaypoints(original, waypoints) {
+  if (!isStraightMovement(original)) return curveWithWaypoints(original, waypoints)
+  const item = { ...original }
+  if (waypoints.length) {
+    const [start, end] = movementEnds(item)
+    return { ...item, pathStyle: 'straight', waypoints, path: [start, ...waypoints, end] }
+  }
+  delete item.pathStyle
+  delete item.waypoints
+  delete item.path
+  return item
+}
+
+export function addMovementWaypoint(item, point) {
   const waypoints = [...(item.waypoints ?? [])]
   let index = 0
   let closest = Infinity
@@ -146,12 +163,12 @@ export function addCurveWaypoint(item, point) {
       const distance = distanceToSegment(point, a, b)
       if (distance < closest) {
         closest = distance
-        index = Math.floor((step - 1) / curveSamples)
+        index = isStraightMovement(item) ? step - 1 : Math.floor((step - 1) / curveSamples)
       }
     }
   }
   waypoints.splice(index, 0, point)
-  return { item: curveWithWaypoints(item, waypoints), index }
+  return { item: movementWithWaypoints(item, waypoints), index }
 }
 
 export function resizeMovement(original, endpoint, position) {
@@ -188,6 +205,7 @@ export function resizeMovement(original, endpoint, position) {
   const [start, end] = ends
   const item = { ...original, x: start.x, y: start.y, endX: end.x, endY: end.y }
   if (original.waypoints) {
+    if (isStraightMovement(original)) return movementWithWaypoints(item, original.waypoints)
     return curveWithWaypoints(item, original.waypoints.map((point, index, points) =>
       transform(point, (index + 1) / (points.length + 1))))
   }

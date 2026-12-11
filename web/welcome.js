@@ -1,8 +1,11 @@
-import { drawItem, drawRink } from './drawing.js'
+const video = document.getElementById('welcome-drill-video')
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-const canvas = document.getElementById('welcome-rink')
-const context = canvas.getContext('2d')
-drawRink(context)
-
-const drill = JSON.parse(document.getElementById('welcome-sample').textContent)
-for (const item of drill.items) drawItem(context, item)
+if (video && !reducedMotion.matches) {
+  const visibility = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return
+    visibility.disconnect()
+    if (!reducedMotion.matches) video.play().catch(() => {})
+  }, { threshold: 0.5 })
+  visibility.observe(video)
+}

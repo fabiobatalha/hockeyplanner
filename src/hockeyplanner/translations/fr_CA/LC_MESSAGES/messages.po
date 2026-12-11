@@ -2961,8 +2961,8 @@ msgid "Add control point"
 msgstr "Ajouter un point de repère"
 
 #: web/editor.js:1
-msgid "Drag the square points to reshape the curve, or add a control point."
-msgstr "Glissez les points carrés pour modifier la courbe ou ajoutez un point de repère."
+msgid "Drag the square points to reshape the path."
+msgstr "Faites glisser les points carrés pour modifier le trajet."
 
 #: web/editor.js:1
 msgid "Choose where to place the new control point."
@@ -3372,3 +3372,7 @@ msgstr "Consultez les règles d’utilisation de Hockey Planner, de partage de c
 #: src/hockeyplanner/templates/register.html
 msgid "Review the terms of use and privacy policy before creating your account."
 msgstr "Consultez les conditions d’utilisation et la politique de confidentialité avant de créer votre compte."
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "Offensive and defensive transition – 1 on 1"
+msgstr "Transition offensive et défensive – 1 contre 1"

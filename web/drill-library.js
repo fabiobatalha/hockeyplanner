@@ -82,6 +82,16 @@ function pdfButton(entry) {
   return button
 }
 
+function setTrashIcon(button, label) {
+  button.className = 'danger-outline'
+  button.title = label
+  button.setAttribute('aria-label', label)
+  const icon = document.createElement('span')
+  icon.className = 'drill-trash-icon'
+  icon.setAttribute('aria-hidden', 'true')
+  button.replaceChildren(icon)
+}
+
 function platformAction(label, handler) {
   const button = document.createElement('button')
   button.type = 'button'
@@ -165,9 +175,8 @@ function refreshLibrary() {
     open.setAttribute('aria-label', gettext('Open %(title)s in the editor', { title: entry.title }))
     open.href = appUrl('editor/' + entry.id)
     const remove = document.createElement('button')
-    remove.className = 'danger-outline'
-    remove.textContent = gettext('Delete')
-    remove.setAttribute('aria-label', gettext('Delete %(title)s', { title: entry.title }))
+    remove.type = 'button'
+    setTrashIcon(remove, gettext('Delete %(title)s', { title: entry.title }))
     remove.addEventListener('click', async () => {
       if (!await confirmAction(gettext('Delete “%(title)s” from the library?', { title: entry.title }), gettext('Delete drill'), true)) return
       remove.disabled = true
@@ -220,13 +229,7 @@ function refreshLibrary() {
           search.focus()
           showActionMessage(gettext('Drill unpublished.'))
         })
-        unpublish.className = 'danger-outline'
-        unpublish.title = label
-        unpublish.setAttribute('aria-label', label)
-        const icon = document.createElement('span')
-        icon.className = 'drill-unpublish-icon'
-        icon.setAttribute('aria-hidden', 'true')
-        unpublish.replaceChildren(icon)
+        setTrashIcon(unpublish, label)
         actions.append(unpublish)
       }
     }

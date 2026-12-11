@@ -266,6 +266,7 @@ class Movement(Point):
     endY: FiniteFloat
     bendX: FiniteFloat | None = None
     bendY: FiniteFloat | None = None
+    pathStyle: Literal["straight"] | None = None
     path: Annotated[list[Point], Field(min_length=2)] | None = None
     waypoints: list[Point] | None = None
 

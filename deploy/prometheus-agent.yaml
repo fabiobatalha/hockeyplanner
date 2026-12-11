@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 15s
+
+scrape_configs:
+  - job_name: hockeyplanner-podman
+    static_configs:
+      - targets: ["127.0.0.1:9882"]
+    metric_relabel_configs:
+      - source_labels: [pod_name]
+        regex: hockeyplanner
+        action: keep
+
+remote_write:
+  - url: https://metric-api.newrelic.com/prometheus/v1/write?prometheus_server=hockeyplanner
+    authorization:
+      credentials_file: /run/secrets/newrelic-ingest-license

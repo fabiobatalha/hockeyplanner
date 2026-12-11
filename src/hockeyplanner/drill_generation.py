@@ -345,8 +345,11 @@ def generate_drill(
             context["current_draft"] = current
             instructions += "\n" + INSTRUCTIONS["Draft revision"]
         if details.scope == "description":
-            schema = _object({"description": {"type": "string"}})
+            fields = {"description": {"type": "string"}}
+            if not current["title"].strip():
+                fields["title"] = {"type": "string"}
             instructions += "\n" + INSTRUCTIONS["Description-only revision"]
+            schema = _object(fields)
         text = json.dumps(context, ensure_ascii=False)
         body = {
             "model": os.getenv("HOCKEYPLANNER_OPENAI_MODEL", "").strip() or "gpt-4.1-mini",
@@ -405,7 +408,13 @@ def generate_drill(
             description = payload["description"]
             if not isinstance(description, str) or not 1 <= len(description.strip()) <= 8000:
                 raise ValueError("Invalid description.")
-            return {**current, "description": description.strip()}
+            title = current["title"]
+            if not title.strip():
+                title = payload["title"]
+                if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
+                    raise ValueError("Invalid title.")
+                title = title.strip()
+            return {**current, "title": title, "description": description.strip()}
         return _validated_draft(payload)
     except HTTPError as error:
         with error:

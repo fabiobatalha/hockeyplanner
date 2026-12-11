@@ -148,7 +148,7 @@ def create_pages(
     def index():
         if g.account:
             return redirect(url_for("pages.editor"))
-        return render("welcome", gettext("Plan your next practice"), sample=sample_drill())
+        return render("welcome", gettext("Plan your next practice"))
 
     @pages.get("/demo")
     def demo():

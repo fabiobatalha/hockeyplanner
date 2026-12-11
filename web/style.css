@@ -1752,7 +1752,7 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 #delete-account-status:empty { display: none; }
 .danger-outline { color: #a12636; border-color: #d6a0a7; }
 .danger-outline:hover:enabled { background: #fff1f3; border-color: #a12636; }
-.drill-unpublish-icon {
+.drill-trash-icon {
   display: inline-block;
   position: relative;
   width: 1.125rem;
@@ -1760,13 +1760,13 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
   vertical-align: middle;
   background: linear-gradient(currentColor, currentColor) center top / .35rem .2rem no-repeat;
 }
-.drill-unpublish-icon::before {
+.drill-trash-icon::before {
   content: '';
   position: absolute;
   inset: .2rem 0 auto;
   border-top: 2px solid currentColor;
 }
-.drill-unpublish-icon::after {
+.drill-trash-icon::after {
   content: '';
   position: absolute;
   inset: .32rem .16rem .06rem;

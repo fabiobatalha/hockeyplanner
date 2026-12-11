@@ -12,6 +12,8 @@ Use equivalent labels for other requested languages. In Déroulement / Execution
 and explain the steps in order. Include Variantes / Variations only if you have a useful variation to propose.
 Always include the other three sections by default, even if the examples use different headings.
 Use title and description independently. Do not repeat the title as a heading in the description.
+When the drill has no title and the schema requests one, propose a concise, specific title in the requested language.
+Keep the coach's existing title when one is provided.
 
 The rink origin is at top left, x increases rightward, and y increases downward.
 Full rink is 1000 × 460, half rink 500 × 460, quarter rink 500 × 268. Half and quarter show
@@ -58,6 +60,7 @@ wording and layout wherever the request does not change them. If the coach suppl
 with no written request, use it as the new reference.
 
 [Description-only revision]
-Revise only the Markdown description so it remains consistent with the current diagram.
+Revise the Markdown description so it remains consistent with the current diagram.
+Propose a title only if the current title is blank and the response schema includes a title.
 Use the existing station items and their order for station labels. Apply the default station-by-station
 format unless the coach requests a different structure.

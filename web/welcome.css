@@ -92,7 +92,7 @@ body[data-page="welcome"] :is(.welcome-features, .welcome-about, .welcome-librar
 }
 .welcome-feature-intro h2 + p { margin-top: 1.1rem; max-width: 27rem; color: #433f51; line-height: 1.65; }
 .welcome-rink { margin: 0; background: #fff; padding: .9rem; border: 1px solid #d8e3ee; border-radius: 14px; box-shadow: 0 12px 28px #172f4e12; }
-.welcome-rink canvas { display: block; width: 100%; height: auto; }
+.welcome-rink video { display: block; width: 100%; max-width: 380px; height: auto; margin-inline: auto; }
 .welcome-rink figcaption { border-top: 1px solid #e0e8f0; margin-top: .7rem; padding-top: .65rem; color: #38516c; font-size: .83rem; font-weight: 700; }
 .welcome-rink figcaption span { display: inline-block; margin-right: .35rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--welcome-blue); }
 .welcome-rink .welcome-button { margin-top: .85rem; }

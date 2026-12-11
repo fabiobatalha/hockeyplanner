@@ -33,8 +33,12 @@
         <p>{{ gettext("Sketch a warm-up, turn it into a full practice, and bring the plan to the rink.") }}</p>
       </div>
       <figure class="welcome-rink">
-        <canvas id="welcome-rink" width="1000" height="460" role="img" aria-label="{{ gettext('Example rink diagram with players, cones and a passing route') }}"></canvas>
-        <figcaption><span aria-hidden="true"></span> {{ gettext("Sample drill · Breakout passing") }}</figcaption>
+        <video id="welcome-drill-video" width="500" height="460"
+               poster="{{ url_for('web_asset', filename='featured-drill.webp') }}"
+               aria-labelledby="welcome-drill-caption" muted loop playsinline controls preload="none">
+          <source src="{{ url_for('web_asset', filename='featured-drill.mp4') }}" type="video/mp4">
+        </video>
+        <figcaption id="welcome-drill-caption"><span aria-hidden="true"></span> {{ gettext("Drill animation") }} · {{ gettext("Offensive and defensive transition – 1 on 1") }}</figcaption>
         <a class="welcome-button" href="{{ url_for('pages.demo') }}">{{ gettext("Try a sample drill") }} <span aria-hidden="true">→</span></a>
       </figure>
     </div>
@@ -91,6 +95,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script id="welcome-sample" type="application/json">{{ sample|tojson }}</script>
 <script type="module" src="{{ url_for('web_asset', filename='welcome.js') }}"></script>
 {% endblock %}
