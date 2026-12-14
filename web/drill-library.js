@@ -14,6 +14,7 @@ import { request } from './http.js'
 
 const get = id => document.getElementById(id)
 const filters = setupDrillFilters(refreshLibrary)
+const search = get('library-search')
 const list = get('activity-list')
 const status = get('library-status')
 const layoutNames = { half: gettext('Half rink'), quarter: gettext('Quarter rink') }

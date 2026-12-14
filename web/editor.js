@@ -1010,7 +1010,7 @@ async function persistDrill(nameForCopy) {
     saved.title = nameForCopy
   } else {
     saved.id ??= (pendingDrillId ??= newRecordId())
-    saved.title = saved.title.trim() || gettext('Untitled Drill')
+    saved.title = saved.title.trim()
   }
   const originalTitle = activity.title
   savingDrill = true
@@ -1075,6 +1075,11 @@ function readDemoDraft() {
 }
 
 save.addEventListener('click', () => {
+  if (!title.value.trim()) {
+    title.value = activity.title = ''
+    title.reportValidity()
+    return
+  }
   if (!demo) {
     persistDrill()
     return

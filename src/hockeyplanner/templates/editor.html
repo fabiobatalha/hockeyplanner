@@ -81,7 +81,7 @@
             <h2 id="details-title">{{ gettext("Drill Details") }}</h2>
             <div class="fields">
               <div class="drill-metadata">
-                <label for="title">{{ gettext("Drill name") }}<input id="title" maxlength="120" placeholder="{{ gettext('e.g. Breakout passing drill') }}"></label>
+                <label for="title">{{ gettext("Drill name") }}<input id="title" required maxlength="120" placeholder="{{ gettext('e.g. Breakout passing drill') }}"></label>
                 <fieldset id="drill-levels" class="drill-levels">
                   <legend>{{ gettext('Drill level') }}</legend>
                   <div class="drill-level-summary">
@@ -111,7 +111,6 @@
             </div>
           </section>
           <p id="status" class="status" role="status">{{ gettext("Loading the editor…") }}</p>
-          {% include "drill_license.html" %}
         </div>
       </div>
       {% include "editor_mobile.html" %}

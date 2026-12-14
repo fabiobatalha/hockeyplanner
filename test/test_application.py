@@ -1287,7 +1287,7 @@ class LibraryTests(ApplicationTestCase):
             guest.get(preview_path + "?from_library=account").data,
         )
         editor = owner.get(f"/editor/{original['id']}")
-        self.assertIn(b"<span>CC BY 4.0</span>", editor.data)
+        self.assertNotIn(b"<span>CC BY 4.0</span>", editor.data)
         self.assertLess(editor.data.index(b'id="pdf"'), editor.data.index(b'id="png"'))
         self.assertLess(
             editor.data.index(b"data-preview-pdf"), editor.data.index(b"data-preview-png")

@@ -320,6 +320,7 @@ class DrillDraft(BaseModel):
 
 class Drill(DrillDraft):
     id: UUID
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class PlatformDrillEdit(BaseModel):

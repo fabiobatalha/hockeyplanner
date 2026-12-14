@@ -11,6 +11,13 @@ from hockeyplanner.public_urls import public_base_url
 
 
 class ValidationTests(unittest.TestCase):
+    def test_saved_drill_requires_a_nonblank_title(self):
+        drill = {"id": uuid4(), "description": "", "items": []}
+        for fields in ({}, {"title": ""}, {"title": "   "}):
+            with self.subTest(fields=fields), self.assertRaises(ValidationError):
+                Drill.model_validate(drill | fields)
+        self.assertEqual(Drill.model_validate(drill | {"title": " Warm-up "}).title, "Warm-up")
+
     def test_drill_level_range_is_optional_and_ordered(self):
         drill = {"id": uuid4(), "title": "Warm-up", "description": "", "items": []}
         self.assertIsNone(Drill.model_validate(drill).min_level)
