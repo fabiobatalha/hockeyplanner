@@ -21,6 +21,7 @@ const layoutNames = { half: gettext('Half rink'), quarter: gettext('Quarter rink
 const drillType = entry => entry.platformSource ? 'platform' : 'personal'
 const typeLabels = { personal: gettext('Personal Drill'), platform: gettext('Platform Drill') }
 const freePdf = document.body.hasAttribute('data-free-pdf')
+const canEditPublished = get('library-page').hasAttribute('data-edit-published')
 const canUnpublish = get('library-page').dataset.accountRole === 'poweruser'
 let activities = []
 let platforms = []
@@ -200,6 +201,12 @@ function refreshLibrary() {
       preview.addEventListener('click', () => presentPlan(entry.title, [entry], { auto: true }))
       actions.append(open, preview, pdfButton(entry), remove)
     } else {
+      if (canEditPublished) {
+        open.href = appUrl('admin/published-drills/' + platform.ownerId + '/' + platform.drillId + '/edit')
+        actions.classList.add('platform-admin-actions')
+        open.textContent = gettext('Edit')
+        actions.append(open)
+      }
       const copyId = newRecordId()
       const copy = platformAction(gettext('Copy'), async () => {
         await copyPlatformDrill(platform, copyId)

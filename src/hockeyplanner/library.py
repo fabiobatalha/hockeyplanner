@@ -3,6 +3,7 @@
 import json
 import secrets
 from datetime import UTC, datetime
+from hashlib import sha256
 from uuid import UUID, uuid4
 
 from flask_babel import gettext
@@ -30,6 +31,7 @@ from .database import (
     effective_tier,
     is_lifetime_admin,
 )
+from .drill_languages import copied_drill, localized_drill, localized_record
 from .models import (
     Drill,
     FreePlanLimitUpdate,
@@ -142,10 +144,6 @@ def drill_body(drill: Drill) -> str:
         exclude_none=True,
         exclude={"platformSource", "sharedSource", "duration_minutes", "platformAuthor"},
     )
-
-
-def copied_drill_title(title: str) -> str:
-    return f"{gettext('Copy of :')} {title}"
 
 
 class CapacityExceeded(Exception):
@@ -272,7 +270,7 @@ class Library:
                 return None
             item = json.loads(body)
             public_drill_sources(session, item["activities"] if collection == "plans" else [item])
-            return item
+            return localized_record(item)
 
     def read(self, owner_id: int) -> dict:
         """Build a library response with normalized references and resolved plan drills."""
@@ -285,7 +283,10 @@ class Library:
             )
             platforms = platform_records(session, include_author=True)
             result["platform_drills"] = [
-                {**drill, "platformSource": {"ownerId": platform_owner, "drillId": drill_id}}
+                {
+                    **localized_drill(drill),
+                    "platformSource": {"ownerId": platform_owner, "drillId": drill_id},
+                }
                 for (platform_owner, drill_id), drill in platforms.items()
             ]
             for drill in platforms.values():
@@ -299,7 +300,7 @@ class Library:
                     )
                 else:
                     public_drill_sources(session, [item])
-                result[record.collection].append(item)
+                result[record.collection].append(localized_record(item))
         return result
 
     @staticmethod
@@ -368,7 +369,7 @@ class Library:
             "username": copy.author,
             "ownerId": str(public_id),
             "revision": copy.revision,
-            "drill": json.loads(copy.body),
+            "drill": localized_drill(json.loads(copy.body)),
         }
 
     def platform_submissions(self) -> list[dict]:
@@ -453,6 +454,35 @@ class Library:
             )
         )
 
+    def published_drill(self, owner_id: UUID, drill_id: str) -> dict:
+        with self.sessions() as session:
+            record = session.get(PublishedPlatformDrill, (owner_id, drill_id))
+            if record is None:
+                raise PlatformDrillNotFound
+            return {
+                "ownerId": str(owner_id),
+                "username": record.author,
+                "revision": sha256(record.body.encode()).hexdigest(),
+                "drill": localized_drill(json.loads(record.body)),
+            }
+
+    def update_published_drill(
+        self, owner_id: UUID, drill_id: str, revision: str, drill: Drill
+    ) -> str:
+        """Update only the published body, retaining attribution, source and share token."""
+        if str(drill.id) != drill_id:
+            raise ValueError("The record ID must match the requested ID.")
+        if overlapping_stations(drill.items):
+            raise StationOverlap(gettext("Practice stations cannot overlap."))
+        with self.sessions.begin() as session:
+            record = session.get(PublishedPlatformDrill, (owner_id, drill_id), with_for_update=True)
+            if record is None:
+                raise PlatformDrillNotFound
+            if sha256(record.body.encode()).hexdigest() != revision:
+                raise PlanChanged(gettext("The published drill changed. Reload it before saving."))
+            record.body = drill_body(drill)
+            return sha256(record.body.encode()).hexdigest()
+
     def platform_link(self, owner_id: UUID, drill_id: str) -> str:
         with self.sessions() as session:
             record = session.get(PublishedPlatformDrill, (owner_id, drill_id))
@@ -495,8 +525,7 @@ class Library:
             check_capacity(session, user_id, "drills", 1)
             drill = json.loads(source.body)
             drill.pop("platformSource", None)
-            drill["id"] = copy_id
-            drill["title"] = copied_drill_title(drill["title"])
+            drill = copied_drill(drill, copy_id)
             session.add(
                 LibraryRecord(
                     owner_id=user_id, collection="drills", id=copy_id, body=json.dumps(drill)
@@ -607,7 +636,7 @@ class Library:
             )
         if collection == "plans" and body is not None:
             session.flush()
-            return json.dumps({**json.loads(body), "revision": record.revision})
+            return json.dumps({**localized_record(json.loads(body)), "revision": record.revision})
         return body
 
     def import_legacy(self, owner_id: int, data: LibraryImport) -> None:

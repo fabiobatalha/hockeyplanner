@@ -44,7 +44,9 @@ export function drillSearch(query) {
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean)
   return (drill, source = '') => {
     if (!terms.length) return true
-    const text = normalize([drill.title, markdownText(drill.description ?? ''), source].join(' '))
+    const versions = drill.translations ? Object.values(drill.translations) : [drill]
+    const text = normalize([source, ...versions.flatMap(version =>
+      [version.title, markdownText(version.description ?? '')])].join(' '))
     return terms.every(term => text.includes(term))
   }
 }

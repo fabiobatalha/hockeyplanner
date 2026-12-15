@@ -9,7 +9,8 @@ import { newRecordId } from './record-id.js'
 import { width, height, rinkWidth, rinkHeight, markers, movements, drawRink, drawItem, drawItems, hitsItem, itemPoints, playerTeamColors } from './drawing.js'
 import { setupDescriptionEditor } from './description-editor.js'
 import { exportActivity } from './export.js'
-import { addMovementWaypoint, isStraightMovement, itemBounds, movementEnds, movementWithWaypoints, resizeMovement, smoothFreehandMovement, stationBetween, stationCorners, stationsOverlap, translateItem } from './editor-geometry.js'
+import { addMovementWaypoint, dividerEnd, flipItems, isStraightMovement, itemBounds, movementEnds, movementWithWaypoints, resizeMovement, smoothFreehandMovement, snapDivider, stationBetween, stationCorners, stationsOverlap, translateItem } from './editor-geometry.js'
+import { languages, preferredLanguage } from './drill-languages.js'
 import { setupMobileEditor } from './editor-mobile.js'
 import { setupDrillGeneration } from './editor-ai.js'
 
@@ -19,7 +20,8 @@ const editorPage = get('editor-page')
 const demo = editorPage.hasAttribute('data-demo')
 const restoreDemo = editorPage.hasAttribute('data-restore-demo')
 const editorialOwner = editorPage.dataset.editorialOwner
-let editorialRevision = Number(editorPage.dataset.editorialRevision)
+const editingPublication = editorPage.hasAttribute('data-editing-publication')
+let editorialRevision = editingPublication ? editorPage.dataset.editorialRevision : Number(editorPage.dataset.editorialRevision)
 const demoDraftKey = 'hockeyplanner.sample-drill'
 const initialDrill = JSON.parse(get('initial-drill').textContent)
 const ctx = rink.getContext('2d')
@@ -55,7 +57,13 @@ const copyDialog = get('copy-drill-dialog')
 const copyName = get('copy-drill-name')
 const copySubmit = get('confirm-copy-drill')
 const copyCancel = get('cancel-copy-drill')
-const fresh = () => ({ id: null, title: '', description: '', layout: 'full', items: [] })
+const languageSelect = get('drill-language')
+const emptyText = () => ({ title: '', description: '' })
+const fresh = () => ({
+  id: null, original_language: preferredLanguage, translations: { [preferredLanguage]: emptyText() },
+  layout: 'full', items: [],
+})
+let activeLanguage = preferredLanguage
 
 let savingDrill = false
 let submittingDrill = false
@@ -114,7 +122,7 @@ for (const button of toolButtons) {
   const color = (markers[id] ?? movements[id])?.[2]
   if (color) icon.style.setProperty('--icon', color)
   if (icon instanceof HTMLCanvasElement) {
-    const item = movements[id] ? { type: id, x: 4, y: 16, endX: 28, endY: 16 } : { type: id, x: 16, y: 16 }
+    const item = movements[id] || id === 'iceDivider' ? { type: id, x: 4, y: 16, endX: 28, endY: 16 } : { type: id, x: 16, y: 16 }
     drawItem(icon.getContext('2d'), item)
   }
   button.addEventListener('click', () => {
@@ -157,9 +165,9 @@ function singleSelectedItem() {
   return selected.size === 1 ? activity.items[selected.values().next().value] : null
 }
 
-function selectedMovement() {
+function selectedLine() {
   const item = singleSelectedItem()
-  return tool === 'select' && item && movements[item.type] ? item : null
+  return tool === 'select' && item && (movements[item.type] || item.type === 'iceDivider') ? item : null
 }
 
 function selectedStation() {
@@ -226,9 +234,9 @@ function render() {
     }
     ctx.restore()
   }
-  const resizable = selectedMovement()
+  const resizable = selectedLine()
   const hasCurvePoints = Boolean(resizable?.waypoints?.length)
-  const canAddPoint = resizable && (isStraightMovement(resizable)
+  const canAddPoint = resizable && resizable.type !== 'iceDivider' && (isStraightMovement(resizable)
     ? resizable.type !== 'pass' || !hasCurvePoints
     : resizable.bendX !== undefined || Array.isArray(resizable.waypoints))
   if ((curvePointMode === 'add' && !canAddPoint) || (curvePointMode === 'remove' && !hasCurvePoints)) curvePointMode = null
@@ -286,7 +294,9 @@ function render() {
   }
   get('undo').disabled = !undo.length || !!gesture
   get('redo').disabled = !redo.length || !!gesture
-  get('remove').disabled = !selected.size || !!gesture
+  const selectionDisabled = !selected.size || !!gesture
+  get('remove').disabled = selectionDisabled
+  get('flip-horizontal').disabled = get('flip-vertical').disabled = selectionDisabled
   const item = singleSelectedItem()
   const players = selectedPlayers()
   playerOptions.hidden = !playerOptionsOpen
@@ -313,10 +323,12 @@ function render() {
   if (shape === 'freehand') hint = gettext('Drag across the rink to draw a freehand path.')
   if (markers[tool]) hint = gettext('Click the rink to place the marker.')
   if (tool === 'order') hint = gettext('Choose a number from 1 to 9, then click the rink to mark the step.')
+  if (tool === 'iceDivider') hint = gettext('Drag horizontally or vertically. The divider snaps to the boards or another divider.')
   if (tool === 'station') hint = gettext('Drag across the rink to draw a practice station.')
   if (tool === 'select') hint = gettext('Click to select, Shift-click to add or remove items, or drag from an empty spot to select an area.')
   if (selected.size > 1) hint = gettext('%(count)d items selected. Drag any selected item to move the group.', { count: selected.size })
   if (resizable) hint = gettext('Drag a circular handle to change the movement length, or drag the line to move it.')
+  if (resizable?.type === 'iceDivider') hint = gettext('Drag either end to adjust the divider, or drag the line to move it.')
   if (station) hint = gettext('Drag a corner to resize the station, or drag its border to move it.')
   if (resizable?.waypoints?.length) hint = gettext('Drag the square points to reshape the path.')
   if (curvePointMode === 'add') hint = gettext('Choose where to place the new control point.')
@@ -397,6 +409,11 @@ function smoothPath(points) {
   return points
 }
 
+function dividerPoint(point, anchor, exclude) {
+  const args = [activity.items, rink.width, rink.height, endpointRadius(12)]
+  return anchor ? dividerEnd(anchor, point, ...args, exclude) : snapDivider(point, ...args)
+}
+
 function movement(start, end, samples) {
   const item = { type: tool, ...start, endX: end.x, endY: end.y }
   if (shape === 'freehand') {
@@ -443,7 +460,8 @@ rink.addEventListener('pointerdown', event => {
   if (event.button !== 0 || gesture) return
   event.preventDefault()
   rink.focus({ preventScroll: true })
-  const start = coordinates(event)
+  const point = coordinates(event)
+  const start = tool === 'iceDivider' ? dividerPoint(point) : point
   if (markers[tool]) {
     if (event.pointerType === 'touch') {
       gesture = { kind: 'marker', preview: createMarker(start), pointer: event.pointerId }
@@ -457,7 +475,7 @@ rink.addEventListener('pointerdown', event => {
   }
   if (tool === 'select') {
     const tolerance = Math.max(8, 7 * rinkWidth(activity.layout) / rink.getBoundingClientRect().width)
-    const resizable = selectedMovement()
+    const resizable = selectedLine()
     const handleSize = event.pointerType === 'touch' ? 21 : 13
     const curvePoint = resizable && !event.shiftKey ? hitCurvePoint(resizable, start, handleSize) : -1
     const endpoint = resizable && !event.shiftKey ? hitEndpoint(resizable, start, handleSize) : -1
@@ -563,6 +581,11 @@ function updateGesture(event) {
     return
   }
   if (gesture.kind === 'draw') {
+    if (tool === 'iceDivider') {
+      const end = dividerPoint(p, start)
+      gesture.preview = { type: tool, ...start, endX: end.x, endY: end.y }
+      return
+    }
     if (shape !== 'freehand' || distance(gesture.samples.at(-1), p) >= 6) gesture.samples.push(p)
     gesture.preview = movement(start, p, gesture.samples)
     return
@@ -588,9 +611,13 @@ function updateGesture(event) {
     const original = before[index]
     const ends = movementEnds(original)
     const moving = ends[endpoint]
-    const position = {
+    let position = {
       x: Math.max(0, Math.min(rink.width, moving.x + p.x - start.x)),
       y: Math.max(0, Math.min(rink.height, moving.y + p.y - start.y)),
+    }
+    if (original.type === 'iceDivider') {
+      if (distance(start, p) <= .5) position = moving
+      else position = dividerPoint(position, ends[1 - endpoint], index)
     }
     gesture.moved = distance(moving, position) > .5 && distance(ends[1 - endpoint], position) >= 8
     activity.items[index] = gesture.moved ? resizeMovement(original, endpoint, position) : original
@@ -618,7 +645,7 @@ function updateGesture(event) {
 
 rink.addEventListener('pointermove', event => {
   if (!gesture) {
-    const resizable = selectedMovement()
+    const resizable = selectedLine()
     const point = resizable && !curvePointMode ? coordinates(event) : null
     rink.classList.toggle('resize-endpoint', Boolean(point
       && (hitEndpoint(resizable, point) >= 0 || hitCurvePoint(resizable, point) >= 0)))
@@ -652,7 +679,7 @@ rink.addEventListener('pointerup', event => {
     : preview && Math.hypot(preview.endX - preview.x, preview.endY - preview.y)
   if (length >= 8) {
     remember()
-    activity.items.push(shape === 'freehand' ? smoothFreehandMovement(preview, gesture.samples) : preview)
+    activity.items.push(preview.path ? smoothFreehandMovement(preview, gesture.samples) : preview)
   }
   if (gesture.moved) remember(before)
   if (gesture.shift && !gesture.area && gesture.hit >= 0) {
@@ -761,6 +788,22 @@ for (const button of teamButtons) {
 get('undo').addEventListener('click', () => restore(undo, redo))
 get('redo').addEventListener('click', () => restore(redo, undo))
 get('remove').addEventListener('click', removeSelected)
+
+function flipSelection(horizontal) {
+  if (gesture || !selected.size) return
+  const indices = [...selected]
+  const flipped = flipItems(indices.map(index => activity.items[index]), horizontal)
+  if (!checkStations(flipped, selected)) {
+    reportStationOverlap()
+    return
+  }
+  remember()
+  indices.forEach((index, i) => { activity.items[index] = flipped[i] })
+  render()
+}
+
+get('flip-horizontal').addEventListener('click', () => flipSelection(true))
+get('flip-vertical').addEventListener('click', () => flipSelection(false))
 for (const button of document.querySelectorAll('[data-rotation]')) {
   button.addEventListener('click', () => {
     const item = singleSelectedItem()
@@ -854,7 +897,78 @@ document.addEventListener('keydown', event => {
   }
 })
 
-title.addEventListener('input', () => { activity.title = title.value })
+function captureText() {
+  activity.translations[activeLanguage] = { title: title.value, description: description.getValue() }
+}
+
+function renderLanguages() {
+  const original = activity.original_language
+  languageSelect.replaceChildren()
+  for (const [code, name] of Object.entries(languages)) {
+    const label = code === original ? gettext('%(language)s (original)', { language: name })
+      : activity.translations[code] ? name : gettext('Add %(language)s', { language: name })
+    languageSelect.add(new Option(label, code))
+  }
+  languageSelect.value = activeLanguage
+  get('translation-actions').hidden = activeLanguage === original
+}
+
+function showLanguage(code) {
+  activeLanguage = code
+  const text = activity.translations[code]
+  title.value = text.title
+  description.setValue(text.description ?? '')
+  title.lang = get('description-editor').lang = get('description').lang = code
+  renderLanguages()
+}
+
+languageSelect.addEventListener('change', () => {
+  captureText()
+  const code = languageSelect.value
+  if (!activity.translations[code]) {
+    const current = activity.translations[activeLanguage]
+    if (!activity.id && !current.title.trim() && !current.description.trim()) {
+      delete activity.translations[activeLanguage]
+      activity.original_language = code
+    }
+    activity.translations[code] = emptyText()
+  }
+  resetDrillGeneration?.()
+  showLanguage(code)
+  title.focus()
+})
+
+get('make-original').addEventListener('click', () => {
+  activity.original_language = activeLanguage
+  renderLanguages()
+})
+
+get('remove-translation').addEventListener('click', async () => {
+  if (activeLanguage === activity.original_language) return
+  if (!await confirmAction(gettext('Remove this translation?'), gettext('Remove translation'), true)) return
+  delete activity.translations[activeLanguage]
+  resetDrillGeneration?.()
+  showLanguage(activity.original_language)
+})
+
+function validTranslations() {
+  captureText()
+  for (const [code, text] of Object.entries(activity.translations)) {
+    if (text.title.trim()) continue
+    if (activeLanguage !== code) {
+      resetDrillGeneration?.()
+      showLanguage(code)
+    }
+    const sheet = get('mobile-editor-sheet')
+    if (editorPage.classList.contains('mobile-layout') && !sheet.open) {
+      document.querySelector('[data-editor-panel="drill-details-panel"]').click()
+    }
+    title.value = text.title = ''
+    title.reportValidity()
+    return false
+  }
+  return true
+}
 function renderLevels() {
   const active = activity.min_level != null && activity.max_level != null
   const low = active ? levels.indexOf(activity.min_level) : 0
@@ -892,7 +1006,7 @@ clearLevels.addEventListener('click', () => {
 })
 
 function hasUnsavedChanges() {
-  activity.description = description.getValue()
+  captureText()
   return JSON.stringify(activity) !== baseline
 }
 
@@ -903,7 +1017,14 @@ function drillSnapshot() {
   })
 }
 
-const resetDrillGeneration = setupDrillGeneration(drillSnapshot, (draft, parts) => {
+function drillTexts() {
+  return structuredClone({
+    ...activity.translations,
+    [activeLanguage]: { title: title.value, description: description.getValue() },
+  })
+}
+
+const resetDrillGeneration = setupDrillGeneration(drillSnapshot, drillTexts, (draft, parts) => {
   if (gesture || savingDrill || submittingDrill) return false
   if (parts.diagram) {
     remember()
@@ -920,9 +1041,17 @@ const resetDrillGeneration = setupDrillGeneration(drillSnapshot, (draft, parts) 
     }
   }
   if (parts.description) description.setValue(draft.description)
-  if (!title.value.trim()) {
-    title.value = draft.title
-    activity.title = draft.title
+  if ((parts.description || parts.diagram) && !title.value.trim()) title.value = draft.title
+  if (parts.translation) {
+    captureText()
+    const { language, title: translatedTitle, description: translatedDescription } = parts.translation
+    const existing = activity.translations[language]
+    activity.translations[language] = {
+      title: existing?.title.trim() ? existing.title : translatedTitle,
+      description: translatedDescription,
+    }
+    if (!parts.description && !parts.diagram) showLanguage(language)
+    else renderLanguages()
   }
   render()
   return true
@@ -932,16 +1061,26 @@ function confirmDiscard() {
   return confirmAction(gettext('Discard unsaved changes?'), gettext('Discard changes'), true)
 }
 
-function load(next, publicationStatus = '') {
+function load(next, publicationStatus = '', selectedLanguage = preferredLanguage) {
   pendingDrillId = undefined
   pendingCopyId = undefined
   if (publicPdfLink) publicPdfLink.checked = false
   publication = publicationStatus
   activity = structuredClone(next)
+  if (!activity.translations) {
+    // The sample drill is already localized by the server.
+    activity.original_language = preferredLanguage
+    activity.translations = { [preferredLanguage]: { title: activity.title, description: activity.description } }
+  }
+  delete activity.title
+  delete activity.description
+  for (const [code, text] of Object.entries(activity.translations)) {
+    activity.translations[code] = { title: text.title, description: text.description ?? '' }
+  }
+  showLanguage(activity.translations[selectedLanguage] ? selectedLanguage : activity.original_language)
+  captureText()
   baseline = JSON.stringify(activity)
-  title.value = activity.title
   renderLevels()
-  description.setValue(activity.description)
   undo.length = redo.length = 0
   selected.clear()
   tool = 'select'
@@ -965,7 +1104,8 @@ get('new').addEventListener('click', async () => {
 })
 
 function updateSaveControls() {
-  if (!demo) save.textContent = editorialOwner ? gettext('Save editorial copy')
+  if (!demo) save.textContent = editingPublication ? gettext('Update platform drill')
+    : editorialOwner ? gettext('Save editorial copy')
     : activity.id ? gettext('Update Drill') : gettext('Save Drill')
   save.disabled = saveCopy.disabled = !libraryReady || savingDrill || submittingDrill
   saveCopy.hidden = Boolean(editorialOwner) || !activity.id
@@ -1003,22 +1143,21 @@ async function persistDrill(nameForCopy) {
   if (gesture || savingDrill || submittingDrill || !libraryReady) return
   const makingCopy = nameForCopy !== undefined
   const newRecord = makingCopy || !activity.id
-  activity.description = description.getValue()
   const saved = structuredClone(activity)
-  if (makingCopy) {
-    saved.id = pendingCopyId ??= newRecordId()
-    saved.title = nameForCopy
-  } else {
-    saved.id ??= (pendingDrillId ??= newRecordId())
-    saved.title = saved.title.trim()
+  const language = activeLanguage
+  for (const [code, text] of Object.entries(saved.translations)) {
+    text.title = text.title.trim()
+    if (makingCopy) text.title = code === language ? nameForCopy : prefixedCopyName(text.title, code)
   }
-  const originalTitle = activity.title
+  if (makingCopy) saved.id = pendingCopyId ??= newRecordId()
+  else saved.id ??= (pendingDrillId ??= newRecordId())
   savingDrill = true
   updateSaveControls()
   copySubmit.disabled = copyCancel.disabled = copyName.disabled = true
   try {
     if (editorialOwner) {
-      const result = await request('admin/platform-drills/' + editorialOwner + '/' + saved.id,
+      const endpoint = editingPublication ? 'admin/published-drills/' : 'admin/platform-drills/'
+      const result = await request(endpoint + editorialOwner + '/' + saved.id,
         'PUT', { drill: saved, revision: editorialRevision })
       editorialRevision = result.revision
     } else await saveRecord('drills', saved)
@@ -1026,17 +1165,24 @@ async function persistDrill(nameForCopy) {
     const count = get('activity-count')
     if (newRecord) count.textContent = Number(count.textContent) + 1
     if (makingCopy) {
-      load(saved)
+      load(saved, '', language)
       copyDialog.close()
     } else {
       activity.id = saved.id
-      if (activity.title === originalTitle) activity.title = title.value = saved.title
+      captureText()
+      for (const [code, text] of Object.entries(activity.translations)) {
+        if (text.title.trim() === saved.translations[code]?.title) {
+          text.title = text.title.trim()
+          if (code === activeLanguage) title.value = text.title
+        }
+      }
       baseline = JSON.stringify(saved)
     }
     if (!editorialOwner) history.replaceState(history.state, '', appUrl('editor/' + saved.id))
     status('')
-    showActionMessage(editorialOwner ? gettext('Editorial copy saved.')
-      : makingCopy ? gettext('Saved a copy as “%(title)s”.', { title: saved.title })
+    showActionMessage(editingPublication ? gettext('Platform drill updated.')
+      : editorialOwner ? gettext('Editorial copy saved.')
+      : makingCopy ? gettext('Saved a copy as “%(title)s”.', { title: saved.translations[language].title })
       : newRecord ? gettext('Drill saved to the library.') : gettext('Drill updated.'))
   } catch (error) {
     if (!showPlanLimit(error)) showActionMessage(error.message || gettext('Could not save the drill. Try again.'))
@@ -1058,9 +1204,15 @@ function clearDemoDraft() {
 function readDemoDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(demoDraftKey))
+    if (draft?.translations?.[draft.original_language] && Array.isArray(draft.items)
+        && ['full', 'half', 'quarter'].includes(draft.layout)
+        && Object.entries(draft.translations).every(([code, text]) =>
+          Object.hasOwn(languages, code) && typeof text.title === 'string' && typeof text.description === 'string')) {
+      return { ...draft, id: null }
+    }
     if (draft && typeof draft.title === 'string' && typeof draft.description === 'string'
         && ['full', 'half', 'quarter'].includes(draft.layout) && Array.isArray(draft.items)) {
-      const restored = { ...fresh(), title: draft.title, description: draft.description, layout: draft.layout, items: draft.items }
+      const restored = { id: null, title: draft.title, description: draft.description, layout: draft.layout, items: draft.items }
       const supported = levels.includes(draft.min_level) && levels.includes(draft.max_level)
       if (supported && draft.min_level <= draft.max_level) {
         restored.min_level = draft.min_level
@@ -1075,17 +1227,12 @@ function readDemoDraft() {
 }
 
 save.addEventListener('click', () => {
-  if (!title.value.trim()) {
-    title.value = activity.title = ''
-    title.reportValidity()
-    return
-  }
+  if (gesture || !validTranslations()) return
+  get('mobile-editor-sheet')?.close()
   if (!demo) {
     persistDrill()
     return
   }
-  if (gesture) return
-  activity.description = description.getValue()
   try {
     localStorage.setItem(demoDraftKey, JSON.stringify(activity))
   } catch {
@@ -1105,21 +1252,21 @@ if (drillPreview) {
       updateFullscreen()
     }
     const { presentPlan } = await import('./plan-viewer.js')
-    activity.description = description.getValue()
-    const drill = { ...structuredClone(activity), title: activity.title.trim() || gettext('Untitled Drill') }
-    presentPlan(drill.title, [drill], { auto: true })
+    captureText()
+    const text = activity.translations[activeLanguage]
+    const drill = { ...structuredClone(activity), ...text, title: text.title.trim() || gettext('Untitled Drill') }
+    presentPlan(drill.title, [drill], { auto: true, language: activeLanguage })
   })
 }
-const copyPrefix = gettext('Copy of :')
-function prefixedCopyName(name) {
-  return (copyPrefix + ' ' + name).slice(0, copyName.maxLength).trimEnd()
+const copyPrefixes = { fr: 'Copie de :', en: 'Copy of :' }
+function prefixedCopyName(name, code = activeLanguage) {
+  return (copyPrefixes[code] + ' ' + name).slice(0, copyName.maxLength).trimEnd()
 }
 
 saveCopy.addEventListener('click', () => {
   if (gesture || savingDrill || !activity.id) return
-  const currentName = activity.title.trim()
-  const savedName = JSON.parse(baseline).title.trim()
-  copyName.value = prefixedCopyName(currentName || savedName || gettext('Untitled Drill'))
+  if (!validTranslations()) return
+  copyName.value = prefixedCopyName(title.value.trim())
   copyName.setCustomValidity('')
   copyDialog.showModal()
   copyName.select()
@@ -1132,8 +1279,9 @@ copyDialog.addEventListener('cancel', event => {
 get('copy-drill-form').addEventListener('submit', event => {
   event.preventDefault()
   const name = copyName.value.trim()
+  const copyPrefix = copyPrefixes[activeLanguage]
   const title = name.startsWith(copyPrefix + ' ') ? name : prefixedCopyName(name)
-  const savedName = JSON.parse(baseline).title.trim().toLowerCase()
+  const savedName = JSON.parse(baseline).translations[activeLanguage]?.title.trim().toLowerCase()
   copyName.setCustomValidity(!name || name === copyPrefix || title.toLowerCase() === savedName
     ? gettext('Enter a name different from the original drill.') : '')
   if (copyName.reportValidity()) persistDrill(title)
@@ -1141,9 +1289,14 @@ get('copy-drill-form').addEventListener('submit', event => {
 
 async function exportDrill(button, format) {
   if (gesture || savingDrill) return
-  activity.description = description.getValue()
+  captureText()
   const snapshot = structuredClone(activity)
   const saved = Boolean(snapshot.id) && JSON.stringify(snapshot) === baseline
+  Object.assign(snapshot, snapshot.translations[activeLanguage])
+  if (get('plan-viewer').open) {
+    const { currentPresentedDrill } = await import('./plan-viewer.js')
+    Object.assign(snapshot, currentPresentedDrill())
+  }
   const createLink = format === 'pdf' && (freePdf || publicPdfLink?.checked)
   if (createLink && !saved) {
     showActionMessage(gettext('Save your changes before exporting with a public QR code.'))

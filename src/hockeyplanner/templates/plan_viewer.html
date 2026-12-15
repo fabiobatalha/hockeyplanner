@@ -3,6 +3,10 @@
       <header class="plan-viewer-header">
         <h2 id="plan-viewer-title"></h2>
         <form method="dialog" class="actions">
+          <select id="viewer-language" aria-label="{{ gettext('Drill language') }}" hidden>
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+          </select>
           {% if local_drill_preview_exports or (shared and (print_drill or shared.standalone)) %}
           {% include "drill_preview_actions.html" %}
           {% endif %}

@@ -44,7 +44,7 @@ async function printPdf(button, drill) {
   button.disabled = true
   try {
     if (drill) await exportActivity(drill, 'pdf', token, { platform, author })
-    else await exportTrainingPlan(plan.name, plan.activities, token, { compact: format === 'compact' })
+    else await exportTrainingPlan(plan.name, plan.activities, token, format)
   } catch {
     showActionMessage(gettext('Could not generate the PDF.'))
   } finally {

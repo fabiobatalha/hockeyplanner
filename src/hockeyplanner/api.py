@@ -66,6 +66,7 @@ from .models import (
     PromotionCreate,
     PromotionPreview,
     PromotionSettings,
+    PublishedDrillEdit,
     Registration,
     ResetPassword,
     SubscriptionExpiration,
@@ -508,16 +509,14 @@ def create_api(
 
     @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])
     def drill_generation_status():
-        if not g.user.lifetime_access:
-            abort(403, gettext("Administrator access is required."))
         if request.method == "DELETE":
+            if not g.user.lifetime_access:
+                abort(403, gettext("Administrator access is required."))
             drill_generator.reset_quota()
         return jsonify(drill_generator.status())
 
     @api.post("/admin/drills/generate")
     def generate_drill_draft():
-        if not g.user.lifetime_access:
-            abort(403, gettext("Administrator access is required."))
         image = None
         if request.mimetype == "multipart/form-data":
             request.max_content_length = MAX_IMAGE_BYTES + 256 * 1024
@@ -538,18 +537,21 @@ def create_api(
             request.max_content_length = 256 * 1024
             details = DrillGenerationRequest.model_validate(request.get_json())
         if (
-            details.draft is not None
+            details.scope != "translate"
+            and details.draft is not None
             and not details.prompt
             and (image is None or details.scope == "description")
         ):
             abort(400, gettext("Describe what you want to change."))
+        if image and details.scope == "translate":
+            abort(400)
         if image is None and details.draft is None and len(details.prompt) < 8:
             abort(
                 400, gettext("Upload an image or describe the drill in at least eight characters.")
             )
         try:
             draft = drill_generator.generate(
-                details, language_tag(), sharing.public_platform_drills, image
+                details, details.language or language_tag(), sharing.public_platform_drills, image
             )
         except GenerationPaused as error:
             if error.reason == "rate_limit":
@@ -692,6 +694,16 @@ def create_api(
             str(drill_id),
             edit.revision,
             edit.drill,
+        )
+        return jsonify(revision=revision)
+
+    @api.put("/admin/published-drills/<uuid:owner_id>/<uuid:drill_id>")
+    def edit_published_drill(owner_id, drill_id):
+        if not g.user.lifetime_access:
+            abort(403, gettext("Administrator access is required."))
+        edit = PublishedDrillEdit.model_validate(request.get_json())
+        revision = library.update_published_drill(
+            owner_id, str(drill_id), edit.revision, edit.drill
         )
         return jsonify(revision=revision)
 

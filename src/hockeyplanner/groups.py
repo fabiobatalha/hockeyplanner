@@ -18,6 +18,7 @@ from .database import (
     UserPublicIdentity,
     conflict_insert,
 )
+from .drill_languages import localized_record
 from .library import lock_library
 from .sharing import ShareNotFound, find_plan, resolved_plan
 
@@ -260,7 +261,7 @@ class Groups:
             record = self._shared_plan(session, group_id, owner_id, plan_id)
             link = session.get(PlanShareLink, (owner_id, plan_id))
             return {
-                **resolved_plan(session, record),
+                **localized_record(resolved_plan(session, record)),
                 "revision": record.revision,
                 "share_token": link.token if link else None,
             }

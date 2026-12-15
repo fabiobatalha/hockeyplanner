@@ -21,6 +21,7 @@ from .models import (
     DrillDraft,
     DrillGenerationRequest,
     DrillLevel,
+    IceDivider,
     Marker,
     Movement,
     Station,
@@ -138,7 +139,8 @@ class DrillGenerator:
             if state["state"] != "available":
                 raise GenerationPaused(state["state"])
             try:
-                return generate_drill(details, language, public_drills(), image)
+                examples = [] if details.scope == "translate" else public_drills()
+                return generate_drill(details, language, examples, image)
             except GenerationPaused as error:
                 fields = {"reason": error.reason, "retry_at": error.retry_at}
                 with self.sessions.begin() as session:
@@ -168,7 +170,10 @@ def _schema():
     point = _object({"x": number, "y": number})
     item = _object(
         {
-            "type": {"type": "string", "enum": [*MARKER_TYPES, *MOVEMENT_TYPES, "station"]},
+            "type": {
+                "type": "string",
+                "enum": [*MARKER_TYPES, *MOVEMENT_TYPES, "station", "iceDivider"],
+            },
             "x": number,
             "y": number,
             "team": {"type": ["string", "null"], "enum": ["A", "B", None]},
@@ -202,7 +207,15 @@ def _load_instructions() -> dict[str, str]:
         r"^\[([^\]\n]+)\]\s*$", path.read_text(encoding="utf-8"), flags=re.MULTILINE
     )
     prompts = {name: text.strip() for name, text in zip(sections[1::2], sections[2::2])}
-    required = {"General", "Image reference", "Draft revision", "Description-only revision"}
+    required = {
+        "General",
+        "Descriptions",
+        "Image reference",
+        "Draft revision",
+        "Description-only revision",
+        "Translation",
+        "Bilingual",
+    }
     if (
         sections[0].strip()
         or len(sections[1::2]) != len(required)
@@ -286,6 +299,8 @@ def _validated_draft(payload):
         points = [(item.x, item.y)]
         if isinstance(item, Station):
             points.append((item.x + item.width, item.y + item.height))
+        if isinstance(item, IceDivider):
+            points.append((item.endX, item.endY))
         if isinstance(item, Movement):
             end = (item.endX, item.endY)
             points.append(end)
@@ -339,7 +354,7 @@ def generate_drill(
             "language": language,
             "public_examples": reference_drills(query, public_drills),
         }
-        instructions = INSTRUCTIONS["General"]
+        instructions = INSTRUCTIONS["General"] + "\n" + INSTRUCTIONS["Descriptions"]
         schema = _schema()
         if current is not None:
             context["current_draft"] = current
@@ -350,6 +365,21 @@ def generate_drill(
                 fields["title"] = {"type": "string"}
             instructions += "\n" + INSTRUCTIONS["Description-only revision"]
             schema = _object(fields)
+        target = "en" if language == "fr" else "fr"
+        translated_text = _object({"title": {"type": "string"}, "description": {"type": "string"}})
+        if details.scope == "translate":
+            instructions = INSTRUCTIONS["Translation"]
+            context = {
+                "source_language": language,
+                "target_language": target,
+                "title": current["title"],
+                "description": current["description"],
+            }
+            schema = translated_text
+        elif details.bilingual:
+            context["target_language"] = target
+            instructions += "\n" + INSTRUCTIONS["Bilingual"]
+            schema = _object({**schema["properties"], "translation": translated_text})
         text = json.dumps(context, ensure_ascii=False)
         body = {
             "model": os.getenv("HOCKEYPLANNER_OPENAI_MODEL", "").strip() or "gpt-4.1-mini",
@@ -404,6 +434,23 @@ def generate_drill(
         if result.get("status") != "completed" or not output:
             raise ValueError("Model did not complete a drill.")
         payload = json.loads(output)
+        if not isinstance(payload, dict):
+            raise ValueError("Expected an object.")
+        translation = None
+        if details.scope == "translate" or details.bilingual:
+            text = payload if details.scope == "translate" else payload.pop("translation")
+            if not isinstance(text, dict) or any(
+                not isinstance(text[field], str) or not 1 <= len(text[field].strip()) <= limit
+                for field, limit in (("title", 120), ("description", 8000))
+            ):
+                raise ValueError("Invalid translated drill text.")
+            translation = {
+                "language": target,
+                "title": text["title"].strip(),
+                "description": text["description"].strip(),
+            }
+        if details.scope == "translate":
+            return {**current, "translation": translation}
         if details.scope == "description":
             description = payload["description"]
             if not isinstance(description, str) or not 1 <= len(description.strip()) <= 8000:
@@ -414,8 +461,12 @@ def generate_drill(
                 if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
                     raise ValueError("Invalid title.")
                 title = title.strip()
-            return {**current, "title": title, "description": description.strip()}
-        return _validated_draft(payload)
+            draft = {**current, "title": title, "description": description.strip()}
+        else:
+            draft = _validated_draft(payload)
+        if translation:
+            draft["translation"] = translation
+        return draft
     except HTTPError as error:
         with error:
             paused = _openai_pause(error)

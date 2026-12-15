@@ -283,7 +283,7 @@ def create_pages(
             gettext("Drill Editor"),
             drill=drill,
             publication=publication,
-            ai_drill_available=bool(configured_key()) if g.account.lifetime_access else False,
+            ai_drill_available=bool(configured_key()),
         )
 
     @pages.get("/drills")
@@ -381,6 +381,26 @@ def create_pages(
             "admin_platform_drills",
             gettext("Drill submissions"),
             submissions=library.platform_submissions(),
+        )
+
+    @pages.get("/admin/published-drills/<uuid:owner_id>/<uuid:drill_id>/edit")
+    def edit_published_drill(owner_id, drill_id):
+        denied = require_poweruser()
+        if denied is not None:
+            return denied
+        if not g.account.lifetime_access:
+            abort(403, gettext("Administrator access is required."))
+        try:
+            publication = library.published_drill(owner_id, str(drill_id))
+        except PlatformDrillNotFound:
+            abort(404)
+        return render(
+            "editor",
+            gettext("Edit platform drill"),
+            drill=publication["drill"],
+            editorial=publication,
+            editing_publication=True,
+            ai_drill_available=bool(configured_key()),
         )
 
     @pages.get("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>/edit")

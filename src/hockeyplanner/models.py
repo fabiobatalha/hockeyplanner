@@ -20,6 +20,8 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from .drill_languages import upgrade_drill
+
 AccountRole = Literal["user", "poweruser"]
 AccountTier = Literal["pending", "free", "full"]
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
@@ -241,6 +243,7 @@ class Marker(Point):
     team: Literal["A", "B"] | None = None
     number: Annotated[int, Field(ge=1, le=9)] | None = None
     rotation: FiniteFloat | None = None
+    mirrored: bool | None = None
 
     @model_validator(mode="after")
     def require_step_number(self) -> Self:
@@ -279,6 +282,22 @@ class Movement(Point):
         return self
 
 
+class IceDivider(Point):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    type: Literal["iceDivider"]
+    endX: FiniteFloat
+    endY: FiniteFloat
+
+    @model_validator(mode="after")
+    def require_axis_aligned_segment(self) -> Self:
+        if self.x == self.endX and self.y == self.endY:
+            raise ValueError("An ice divider requires two distinct endpoints.")
+        if self.x != self.endX and self.y != self.endY:
+            raise ValueError("An ice divider must be horizontal or vertical.")
+        return self
+
+
 class Station(Point):
     type: Literal["station"]
     width: Annotated[FiniteFloat, Field(gt=0)]
@@ -296,15 +315,13 @@ def overlapping_stations(items) -> bool:
     )
 
 
-RinkItem = Annotated[Marker | Movement | Station, Field(discriminator="type")]
+RinkItem = Annotated[Marker | Movement | Station | IceDivider, Field(discriminator="type")]
 DrillLevel = Literal[7, 9, 11, 13, 15, 18]
 
 
-class DrillDraft(BaseModel):
+class DrillDiagram(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    title: str
-    description: str
     layout: Literal["full", "half", "quarter"] = "full"
     items: list[RinkItem]
     min_level: DrillLevel | None = None
@@ -318,9 +335,39 @@ class DrillDraft(BaseModel):
         return self
 
 
-class Drill(DrillDraft):
-    id: UUID
+class DrillDraft(DrillDiagram):
+    title: str
+    description: str
+
+
+DrillLanguage = Literal["en", "fr"]
+
+
+class DrillText(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    description: str = ""
+
+
+class Drill(DrillDiagram):
+    id: UUID
+    original_language: DrillLanguage
+    translations: dict[DrillLanguage, DrillText]
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_text(cls, value):
+        if not isinstance(value, dict):
+            return value
+        data = upgrade_drill(value)
+        return {k: v for k, v in data.items() if k not in ("title", "description")}
+
+    @model_validator(mode="after")
+    def require_original(self) -> Self:
+        if self.original_language not in self.translations:
+            raise ValueError("The original language requires a translation.")
+        return self
 
 
 class PlatformDrillEdit(BaseModel):
@@ -330,15 +377,34 @@ class PlatformDrillEdit(BaseModel):
     drill: Drill
 
 
+class PublishedDrillEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    drill: Drill
+
+
 class DrillGenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     prompt: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2500)] = ""
+    language: DrillLanguage | None = None
     draft: DrillDraft | None = None
-    scope: Literal["all", "description"] = "all"
+    scope: Literal["all", "description", "translate"] = "all"
+    bilingual: bool = False
 
     @model_validator(mode="after")
-    def require_draft_for_description(self) -> Self:
+    def validate_generation_mode(self) -> Self:
+        if self.bilingual and not self.language:
+            raise ValueError("Bilingual generation requires a primary language.")
+        if self.scope == "translate" and (
+            not self.language
+            or not self.draft
+            or not self.draft.description.strip()
+            or self.bilingual
+            or self.prompt
+        ):
+            raise ValueError("Translation requires a source language and description.")
         if self.scope == "description" and self.draft is None:
             raise ValueError("Description-only revisions require a draft.")
         return self

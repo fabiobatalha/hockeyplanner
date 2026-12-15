@@ -3376,3 +3376,107 @@ msgstr "Consultez les conditions d’utilisation et la politique de confidential
 #: src/hockeyplanner/templates/welcome.html
 msgid "Offensive and defensive transition – 1 on 1"
 msgstr "Transition offensive et défensive – 1 contre 1"
+
+#: src/hockeyplanner/templates/editor.html
+msgid "Drill language"
+msgstr "Langue de l’exercice"
+
+#: src/hockeyplanner/templates/editor.html
+msgid "Make original"
+msgstr "Définir comme langue originale"
+
+#: src/hockeyplanner/templates/editor.html web/editor.js
+msgid "Remove translation"
+msgstr "Supprimer la traduction"
+
+#: web/editor.js
+msgid "Remove this translation?"
+msgstr "Supprimer cette traduction ?"
+
+#: web/editor.js
+msgid "%(language)s (original)"
+msgstr "%(language)s (langue originale)"
+
+#: web/editor.js
+msgid "Add %(language)s"
+msgstr "Ajouter %(language)s"
+
+#: web/drill-languages.js
+msgid "French"
+msgstr "Français"
+
+#: web/drill-languages.js
+msgid "English"
+msgstr "Anglais"
+
+#: src/hockeyplanner/templates/editor_ai.html
+msgid "Description languages"
+msgstr "Langues de la description"
+
+#: web/editor-ai.js
+msgid "French and English"
+msgstr "Français et anglais"
+
+#: web/editor-ai.js
+msgid "Translate %(source)s → %(target)s"
+msgstr "Traduire · %(source)s → %(target)s"
+
+#: web/editor-ai.js
+msgid "Translate description"
+msgstr "Traduire la description"
+
+#: web/editor-ai.js
+msgid "Translating description…"
+msgstr "Traduction de la description…"
+
+#: web/editor-ai.js
+msgid "Replace %(language)s"
+msgstr "Remplacer · %(language)s"
+
+#: web/editor-ai.js
+msgid "The drill changed. Generate a new preview."
+msgstr "L’exercice a changé. Générez un nouvel aperçu."
+
+#: src/hockeyplanner/pages.py
+msgid "Edit platform drill"
+msgstr "Modifier l’exercice de la plateforme"
+
+#: src/hockeyplanner/templates/editor.html
+msgid "Saving updates the public drill and all linked plans."
+msgstr "L’enregistrement met à jour l’exercice public et tous les plans liés."
+
+#: web/editor.js
+msgid "Update platform drill"
+msgstr "Mettre à jour l’exercice de la plateforme"
+
+#: web/editor.js
+msgid "Platform drill updated."
+msgstr "Exercice de la plateforme mis à jour."
+
+#: src/hockeyplanner/library.py
+msgid "The published drill changed. Reload it before saving."
+msgstr "L’exercice publié a été modifié. Rechargez-le avant d’enregistrer."
+
+#: web/drill-library.js
+msgid "Edit"
+msgstr "Modifier"
+
+#: src/hockeyplanner/templates/editor_tools.html
+msgid "Ice divider"
+msgstr "Barrage de glace"
+
+#: web/editor.js
+msgid "Drag horizontally or vertically. The divider snaps to the boards or another divider."
+msgstr "Glissez à l’horizontale ou à la verticale. Le barrage s’accroche à la bande ou à un autre barrage."
+
+#: web/editor.js
+msgid "Drag either end to adjust the divider, or drag the line to move it."
+msgstr "Faites glisser une extrémité pour ajuster le barrage ou la ligne pour le déplacer."
+
+#: src/hockeyplanner/templates/editor.html
+msgid "Flip selection horizontally"
+msgstr "Retourner la sélection horizontalement"
+
+#: src/hockeyplanner/templates/editor.html
+msgid "Flip selection vertically"
+msgstr "Retourner la sélection verticalement"

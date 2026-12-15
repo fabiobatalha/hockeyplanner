@@ -23,9 +23,9 @@ from .database import (
     effective_tier,
     is_lifetime_admin,
 )
+from .drill_languages import copied_drill, localized_drill, localized_record
 from .library import (
     check_capacity,
-    copied_drill_title,
     lock_library,
     plan_body,
     platform_records,
@@ -64,6 +64,8 @@ def public_drill(drill: dict) -> dict:
     """Select the drill fields exposed in public previews and exports."""
     fields = (
         "id",
+        "original_language",
+        "translations",
         "title",
         "description",
         "layout",
@@ -72,6 +74,7 @@ def public_drill(drill: dict) -> dict:
         "min_level",
         "max_level",
     )
+    drill = localized_drill(drill)
     return {key: drill[key] for key in fields if key in drill}
 
 
@@ -363,7 +366,7 @@ class Sharing:
                 {
                     "owner_id": str(public_id),
                     "owner": username,
-                    "plan": resolved_plan(session, record),
+                    "plan": localized_record(resolved_plan(session, record)),
                 }
                 for record, username, public_id in matches
             ]
@@ -406,11 +409,7 @@ class Sharing:
                     continue
                 source_id = drill["id"]
                 if source_id not in copied:
-                    new_drill = {
-                        **drill,
-                        "id": str(uuid4()),
-                        "title": copied_drill_title(drill["title"]),
-                    }
+                    new_drill = copied_drill(drill, str(uuid4()))
                     new_drill.pop("sharedSource", None)
                     new_drill.pop("duration_minutes", None)
                     copied[source_id] = new_drill

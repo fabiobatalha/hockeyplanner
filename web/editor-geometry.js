@@ -1,4 +1,4 @@
-import { itemPoints } from './drawing.js'
+import { asymmetricMarkers, height, itemPoints, width } from './drawing.js'
 
 export function itemBounds(items) {
   const bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
@@ -11,6 +11,37 @@ export function itemBounds(items) {
     }
   }
   return bounds
+}
+
+// Reflect the entire selection about its shared bounding box, including path controls.
+export function flipItems(items, horizontal) {
+  const { left, right, top, bottom } = itemBounds(items)
+  const axis = horizontal ? 'x' : 'y'
+  const sum = horizontal ? left + right : top + bottom
+  const end = horizontal ? 'endX' : 'endY'
+  const bend = horizontal ? 'bendX' : 'bendY'
+  const reflect = point => ({ ...point, [axis]: sum - point[axis] })
+  return items.map(original => {
+    const item = reflect(original)
+    if (item.type === 'station') {
+      item[axis] -= horizontal ? item.width : item.height
+    } else if (item[end] !== undefined) {
+      item[end] = sum - original[end]
+      if (item[bend] !== undefined) item[bend] = sum - original[bend]
+      if (item.path) item.path = original.path.map(reflect)
+      if (item.waypoints) item.waypoints = original.waypoints.map(reflect)
+    } else if (asymmetricMarkers.has(item.type) || ['goal', 'jumpBar'].includes(item.type)) {
+      // A reflection reverses rotation. Asymmetric symbols also need a local mirror.
+      const rotation = (horizontal ? 0 : 180) - (original.rotation ?? 0)
+      item.rotation = (rotation % 360 + 360) % 360
+      if (!item.rotation) delete item.rotation
+      if (asymmetricMarkers.has(item.type)) {
+        if (item.mirrored) delete item.mirrored
+        else item.mirrored = true
+      }
+    }
+    return item
+  })
 }
 
 export function translateItem(original, x, y) {
@@ -53,13 +84,89 @@ export function stationsOverlap(a, b) {
 
 const curveSamples = 12
 
-function distanceToSegment(point, start, end) {
+function closestOnSegment(point, start, end) {
   const dx = end.x - start.x
   const dy = end.y - start.y
   const lengthSquared = dx * dx + dy * dy
   const projection = lengthSquared ? ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared : 0
   const t = Math.max(0, Math.min(1, projection))
-  return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy)
+  return { x: start.x + t * dx, y: start.y + t * dy }
+}
+
+function distanceToSegment(point, start, end) {
+  const closest = closestOnSegment(point, start, end)
+  return Math.hypot(point.x - closest.x, point.y - closest.y)
+}
+
+// The full rink has rounded boards. Half and quarter views also have straight cut edges.
+const boardRadius = 90
+const cornerCenter = 3 + boardRadius
+
+export function snapDivider(point, items, visibleWidth, visibleHeight, tolerance) {
+  let closest = point
+  let gap = tolerance
+  const consider = candidate => {
+    const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y)
+    if (distance <= gap && candidate.x <= visibleWidth && candidate.y <= visibleHeight) {
+      gap = distance
+      closest = candidate
+    }
+  }
+  const radius = boardRadius
+  const inset = cornerCenter
+  const cx = Math.max(inset, Math.min(width - inset, point.x))
+  const cy = Math.max(inset, Math.min(height - inset, point.y))
+  const dx = point.x - cx
+  const dy = point.y - cy
+  const length = Math.hypot(dx, dy)
+  if (length) {
+    const board = { x: cx + radius * dx / length, y: cy + radius * dy / length }
+    if (length > radius) return board
+    consider(board)
+  }
+  if (visibleWidth < width) consider({ x: visibleWidth, y: point.y })
+  if (visibleHeight < height) consider({ x: point.x, y: visibleHeight })
+  items.forEach(item => {
+    if (item.type !== 'iceDivider') return
+    const [start, end] = movementEnds(item)
+    const projected = closestOnSegment(point, start, end)
+    const nearEnd = [start, end].find(p => Math.hypot(p.x - point.x, p.y - point.y) <= tolerance / 2)
+    consider(nearEnd ?? projected)
+  })
+  return closest
+}
+
+// Snap along the dominant axis so a nearby board or divider cannot tilt the line.
+export function dividerEnd(anchor, point, items, visibleWidth, visibleHeight, tolerance, exclude = -1) {
+  const horizontal = Math.abs(point.x - anchor.x) >= Math.abs(point.y - anchor.y)
+  const axis = horizontal ? 'x' : 'y'
+  const fixed = horizontal ? 'y' : 'x'
+  const span = horizontal ? width : height
+  const crossSpan = horizontal ? height : width
+  const limit = horizontal ? visibleWidth : visibleHeight
+  const offset = Math.max(0, cornerCenter - Math.min(anchor[fixed], crossSpan - anchor[fixed]))
+  const low = cornerCenter - Math.sqrt(Math.max(0, boardRadius ** 2 - offset ** 2))
+  const high = Math.min(limit, span - low)
+  const value = Math.max(low, Math.min(high, point[axis]))
+  let closest = value
+  let gap = tolerance
+  function consider(candidate) {
+    const distance = Math.abs(candidate - value)
+    if (candidate >= low && candidate <= high && distance <= gap) {
+      closest = candidate
+      gap = distance
+    }
+  }
+  consider(low)
+  consider(high)
+  items.forEach((item, index) => {
+    if (index === exclude || item.type !== 'iceDivider') return
+    const [a, b] = movementEnds(item)
+    if (anchor[fixed] < Math.min(a[fixed], b[fixed]) || anchor[fixed] > Math.max(a[fixed], b[fixed])) return
+    consider(a[axis])
+    consider(b[axis])
+  })
+  return { [axis]: closest, [fixed]: anchor[fixed] }
 }
 
 export function smoothFreehandMovement(item, samples) {

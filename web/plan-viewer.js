@@ -1,3 +1,4 @@
+import { inLanguage, preferredLanguage } from './drill-languages.js'
 import { gettext, locale } from './i18n.js'
 import { drawItems, drawRink, drawMovementSample, movementLegend, rinkHeight, rinkWidth } from './drawing.js'
 import { renderMarkdown } from './markdown.js'
@@ -6,6 +7,7 @@ import { drillLicenseFooter } from './drill-license.js'
 
 const viewer = document.getElementById('plan-viewer')
 const presentation = document.getElementById('plan-presentation')
+const languageSelect = document.getElementById('viewer-language')
 const viewerTitle = document.getElementById('plan-viewer-title')
 const viewerActivities = document.getElementById('plan-viewer-activities')
 const previous = document.getElementById('plan-viewer-prev')
@@ -15,6 +17,7 @@ const fullscreen = document.getElementById('plan-viewer-fullscreen')
 const enterFullscreenLabel = fullscreen.textContent
 const canEnterFullscreen = Boolean(document.fullscreenEnabled && presentation.requestFullscreen)
 let displayedActivities = []
+let singleDrill = false
 let activityIndex = 0
 let closeOnFullscreenExit = false
 let motion = null
@@ -80,6 +83,7 @@ function showActivity(index) {
   const title = document.createElement('h3')
   title.textContent = activity.title
   heading.append(title)
+  if (singleDrill) viewerTitle.textContent = activity.title
   if (activity.platformAuthor) {
     const author = document.createElement('p')
     author.textContent = gettext('Original author: %(username)s', { username: activity.platformAuthor })
@@ -141,7 +145,7 @@ function showActivity(index) {
 previous.addEventListener('click', () => showActivity(activityIndex - 1))
 next.addEventListener('click', () => showActivity(activityIndex + 1))
 presentation.addEventListener('keydown', event => {
-  if (event.target.closest('#plan-pdf-format, input[type="range"]')) return
+  if (event.target.closest('#plan-pdf-format, select, input[type="range"]')) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()
   showActivity(activityIndex + (event.key === 'ArrowRight' ? 1 : -1))
@@ -165,8 +169,16 @@ fullscreen.addEventListener('click', () => {
   }
 })
 
-export function presentPlan(name, activities, { startIndex = 0, auto = false } = {}) {
+languageSelect.addEventListener('change', () => {
+  displayedActivities = displayedActivities.map(drill => inLanguage(drill, languageSelect.value))
+  showActivity(activityIndex)
+})
+
+export function presentPlan(name, activities, { startIndex = 0, auto = false, language = preferredLanguage } = {}) {
   viewerTitle.textContent = name
+  singleDrill = activities.length === 1 && name === activities[0].title
+  languageSelect.hidden = !activities.some(drill => Object.keys(drill.translations ?? {}).length > 1)
+  languageSelect.value = language
   displayedActivities = activities
   showActivity(startIndex)
   const fromPage = !viewer.open

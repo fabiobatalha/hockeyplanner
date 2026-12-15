@@ -54,7 +54,82 @@ class ApplicationTestCase(unittest.TestCase):
 
 
 class PageAndAccountTests(ApplicationTestCase):
-    def test_ai_drill_generation_is_admin_only_and_returns_an_unsaved_draft(self):
+    def test_ai_bilingual_descriptions_and_translation(self):
+        from io import BytesIO
+
+        from hockeyplanner.drill_generation import INSTRUCTIONS
+
+        self.account("admin")
+        client = self.create_app().test_client()
+        self.sign_in(client, "admin")
+        path = "/api/admin/drills/generate"
+        source = {
+            "title": "Sortie",
+            "description": "**Étape 1**\n\nPasser.",
+            "layout": "half",
+            "items": [{"type": "cone", "x": 30, "y": 40}],
+        }
+        english = {"title": "Breakout", "description": "**Step 1**\n\nPass."}
+        french = {k: source[k] for k in ("title", "description")}
+
+        def response(data):
+            part = {"type": "output_text", "text": json.dumps(data)}
+            message = {"type": "message", "content": [part]}
+            return BytesIO(json.dumps({"status": "completed", "output": [message]}).encode())
+
+        with (
+            patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
+            patch("hockeyplanner.drill_generation.urlopen") as provider,
+        ):
+            for code, target, current, translated in (
+                ("fr", "en", source, english),
+                ("en", "fr", source | english, french),
+            ):
+                provider.return_value = response(translated)
+                body = {"scope": "translate", "language": code, "draft": current}
+                result = client.post(path, json=body)
+                self.assert_status(result, 200)
+                sent = json.loads(json.loads(provider.call_args.args[0].data)["input"])
+                self.assertEqual(
+                    set(sent), {"source_language", "target_language", "title", "description"}
+                )
+                self.assertEqual(sent["target_language"], target)
+                self.assertEqual(sent["description"], current["description"])
+                self.assertEqual(
+                    result.json["drill"],
+                    current | {"translation": translated | {"language": target}},
+                )
+            for scope, output in (
+                ("description", {"description": "Passer vite."}),
+                ("all", source),
+            ):
+                provider.return_value = response(output | {"translation": english})
+                body = {
+                    "prompt": "Décrire les passes",
+                    "language": "fr",
+                    "bilingual": True,
+                    "scope": scope,
+                    "draft": source,
+                }
+                result = client.post(path, json=body)
+                self.assert_status(result, 200)
+                self.assertEqual(result.json["drill"]["translation"], english | {"language": "en"})
+                self.assertEqual(result.json["drill"]["items"], source["items"])
+                self.assertEqual(result.json["drill"]["description"], output["description"])
+                request_data = json.loads(provider.call_args.args[0].data)
+                self.assertIn(INSTRUCTIONS["Descriptions"], request_data["instructions"])
+                schema = request_data["text"]["format"]["schema"]
+                self.assertIn("translation", schema["required"])
+            provider.return_value = response({"description": " ", "title": "Breakout"})
+            body = {"scope": "translate", "language": "fr", "draft": source}
+            self.assert_status(client.post(path, json=body), 502)
+            provider.reset_mock()
+            body["draft"] = source | {"description": "  "}
+            self.assert_status(client.post(path, json=body), 400)
+            provider.assert_not_called()
+            self.assertEqual(client.get("/api/library").json["drills"], [])
+
+    def test_ai_drill_generation_requires_poweruser_and_returns_an_unsaved_draft(self):
         from base64 import b64decode
         from io import BytesIO
 
@@ -65,15 +140,18 @@ class PageAndAccountTests(ApplicationTestCase):
         self.sign_in(admin, "admin")
         self.sign_in(coach, "coach")
         coach_id = coach.get("/api/account").json["user"]["id"]
-        self.assert_status(
-            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
-            200,
-        )
         path = "/api/admin/drills/generate"
         prompt = {"prompt": "U11 left goal and curved passing drill"}
         self.assert_status(guest.post(path, json=prompt), 401)
         self.assert_status(coach.post(path, json=prompt), 403)
         self.assertNotIn(b'id="open-ai-drill"', coach.get("/editor").data)
+        status = "/api/admin/drills/generation-status"
+        self.assert_status(coach.get(status), 403)
+        self.assert_status(
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            200,
+        )
+        self.assertIn(b'id="open-ai-drill"', coach.get("/editor").data)
         self.assertIn(b'id="open-ai-drill"', admin.get("/editor").data)
         with patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": ""}):
             self.assert_status(admin.post(path, json=prompt), 503)
@@ -148,7 +226,9 @@ class PageAndAccountTests(ApplicationTestCase):
             ) as provider,
         ):
             self.assertIn(b'id="ai-drill-prompt"', admin.get("/editor").data)
-            result = admin.post(path, json=prompt)
+            self.assertIn(b'id="ai-drill-prompt"', coach.get("/editor").data)
+            self.assertEqual(coach.get(status).json["state"], "available")
+            result = coach.post(path, json=prompt)
             self.assert_status(result, 200)
             generated = result.json["drill"]
             self.assertEqual(generated["description"], draft["description"])
@@ -321,6 +401,7 @@ class PageAndAccountTests(ApplicationTestCase):
             self.assertIn(b'id="ai-health-resume"', admin.get("/admin/integrations").data)
             self.assertEqual(admin.post(path, json=prompt).json["code"], "quota")
             self.assertEqual(provider.call_count, 2)
+            self.assertEqual(coach.get(status).json["state"], "quota")
             self.assert_status(coach.delete(status), 403)
             self.assertEqual(admin.delete(status).json["state"], "available")
 
@@ -1158,6 +1239,54 @@ class LibraryTests(ApplicationTestCase):
     def drill(title="Passing drill"):
         return {"id": str(uuid4()), "title": title, "description": "", "items": []}
 
+    def test_drill_translations_in_library_plans_and_shares(self):
+        app = self.create_app()
+        coach_id = self.account("coach")
+        coach = app.test_client()
+        self.sign_in(coach, "coach")
+        drill = {
+            "id": str(uuid4()),
+            "items": [],
+            "original_language": "fr",
+            "translations": {
+                "fr": {"title": "Sortie", "description": "**Glisser**"},
+                "en": {"title": "Breakout", "description": "**Skate**"},
+            },
+        }
+        path = f"/api/drills/{drill['id']}"
+        self.assert_status(coach.put(path, json=drill), 204)
+        (entry,) = coach.get("/api/library").json["drills"]
+        self.assertEqual(entry["title"], "Breakout")
+        self.assertEqual(entry["translations"], drill["translations"])
+        plan = {"id": str(uuid4()), "name": "Practice", "activities": [entry]}
+        result = coach.put(f"/api/plans/{plan['id']}", json=plan)
+        self.assertEqual(result.json["activities"][0]["title"], "Breakout")
+        with self.sessions() as session:
+            for record in session.query(LibraryRecord).filter_by(owner_id=coach_id):
+                data = json.loads(record.body)
+                saved = data["activities"][0] if record.collection == "plans" else data
+                self.assertEqual(saved["translations"], drill["translations"])
+                self.assertNotIn("title", saved)
+                self.assertNotIn("description", saved)
+        coach.post("/language", data={"language": "fr-CA", "next": "/drills"})
+        library = coach.get("/api/library").json
+        self.assertEqual(library["drills"][0]["description"], "**Glisser**")
+        self.assertEqual(library["plans"][0]["activities"][0]["title"], "Sortie")
+        token = coach.put(path + "/link").json["token"]
+        guest = app.test_client()
+        for language, text in drill["translations"].items():
+            preview = guest.post(
+                "/api/shared-plans/preview",
+                json={"token": token, "drill_id": drill["id"]},
+                headers={"Accept-Language": language},
+            )
+            self.assert_status(preview, 200)
+            self.assertEqual(preview.json["plan"]["name"], text["title"])
+        drill["original_language"] = "en"
+        del drill["translations"]["fr"]
+        self.assert_status(coach.put(path, json=drill), 204)
+        self.assertEqual(coach.get("/api/library").json["drills"][0]["title"], "Breakout")
+
     def test_free_drill_limit_allows_updates_at_capacity(self):
         app = self.create_app()
         self.account("admin")
@@ -1198,6 +1327,61 @@ class LibraryTests(ApplicationTestCase):
         response = coach.put(f"/api/plans/{extra_plan['id']}", json=extra_plan)
         self.assert_status(response, 409)
         self.assertEqual(response.json["capacity"]["limit"], 1)
+
+    def test_only_admin_can_update_a_published_drill_in_place(self):
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        original = self.drill("Sortie")
+        path = f"/api/drills/{original['id']}"
+        self.assert_status(coach.put(path, json=original), 204)
+        self.assert_status(coach.post(path + "/platform"), 200)
+        (submission,) = Library(self.sessions).platform_submissions()
+        owner = submission["ownerId"]
+        uid = submission["drill"]["id"]
+        review = f"/api/admin/platform-drills/{owner}/{uid}/review"
+        self.assert_status(
+            admin.post(review, json={"revision": submission["revision"], "approve": True}), 204
+        )
+
+        platform = f"/api/platform-drills/{owner}/{uid}"
+        token = coach.get(platform + "/link").json["token"]
+        self.assert_status(coach.post(platform + "/copy", json={"id": str(uuid4())}), 201)
+        (linked,) = coach.get("/api/library").json["platform_drills"]
+        plan = {"id": str(uuid4()), "name": "Practice", "activities": [linked]}
+        self.assert_status(coach.put(f"/api/plans/{plan['id']}", json=plan), 200)
+        stem = f"/admin/published-drills/{owner}/{uid}"
+        page = admin.get(stem + "/edit")
+        self.assert_status(page, 200)
+        self.assertIn(b"data-editing-publication", page.data)
+        self.assertIn(b"data-edit-published", admin.get("/drills").data)
+        revision = re.search(r'data-editorial-revision="([0-9a-f]+)"', page.text)[1]
+        linked["translations"]["en"] = {"title": "Breakout", "description": "**Skate**"}
+        linked["items"] = [{"type": "cone", "x": 55, "y": 80}]
+        edit = {"revision": revision, "drill": linked}
+        api = "/api" + stem
+        self.assert_status(guest.put(api, json=edit), 401)
+        for role in ("user", "poweruser"):
+            self.assert_status(
+                admin.put(f"/api/admin/users/{owner}", json={"role": role, "enabled": True}), 200
+            )
+            self.assertNotIn(b"data-edit-published", coach.get("/drills").data)
+            self.assert_status(coach.get(stem + "/edit"), 403)
+            self.assert_status(coach.put(api, json=edit), 403)
+        self.assert_status(admin.put(api, json=edit | {"drill": original}), 400)
+        result = admin.put(api, json=edit)
+        self.assert_status(result, 200)
+        self.assertNotEqual(revision, result.json["revision"])
+        self.assert_status(admin.put(api, json=edit), 409)
+        self.assertIn(b"Breakout", guest.get(f"/share/{token}/drill/{uid}").data)
+        data = coach.get("/api/library").json
+        self.assertEqual(data["platform_drills"][0]["platformAuthor"], "coach")
+        self.assertEqual(data["platform_drills"][0]["translations"], linked["translations"])
+        self.assertEqual(data["plans"][0]["activities"][0]["items"], linked["items"])
+        self.assertEqual({d["title"] for d in data["drills"]}, {"Sortie", "Copie de : Sortie"})
 
     def test_platform_drills_are_read_only_and_copies_are_independent(self):
         app = self.create_app()
@@ -1304,10 +1488,14 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(coach.post(platform + "/copy", json={"id": copy_id}), 201)
         (copy,) = coach.get("/api/library").json["drills"]
         self.assertEqual(copy["id"], copy_id)
-        self.assertEqual(copy["title"], f"Copy of : {original['title']}")
+        self.assertEqual(copy["title"], f"Copie de : {original['title']}")
         self.assertNotIn("platformSource", copy)
         self.assert_status(
-            coach.put(f"/api/drills/{copy_id}", json=copy | {"title": "My drill"}), 204
+            coach.put(
+                f"/api/drills/{copy_id}",
+                json=copy | {"translations": {"fr": {"title": "My drill"}}},
+            ),
+            204,
         )
         published = next(
             drill
@@ -1343,7 +1531,7 @@ class LibraryTests(ApplicationTestCase):
         stem = f"/admin/platform-drills/{item['ownerId']}/{item['drill']['id']}"
         edit = {
             "revision": item["revision"],
-            "drill": {**item["drill"], "title": "Editorial revision"},
+            "drill": {**item["drill"], "translations": {"fr": {"title": "Editorial revision"}}},
         }
         self.assert_status(coach.get(stem + "/edit"), 403)
         self.assertIn(b"Original author: coach", admin.get(stem + "/edit").data)
@@ -1434,7 +1622,15 @@ class LibraryTests(ApplicationTestCase):
         self.assertEqual(identity.id, owner_id)
         self.assertEqual(identity.public_id.version, 4)
         self.assertEqual(Accounts(second).list_users()[0].public_id, identity.public_id)
+        with second() as session:
+            for record in session.query(LibraryRecord):
+                stored = json.loads(record.body)
+                drill = stored["activities"][0] if record.collection == "plans" else stored
+                self.assertEqual(drill["original_language"], "fr")
+                self.assertEqual(drill["translations"]["fr"]["title"], original["title"])
+                self.assertNotIn("title", drill)
         data = Library(second).read(coach_id)
+        self.assertEqual(data["platform_drills"][0]["original_language"], "fr")
         source = {"ownerId": str(identity.public_id), "drillId": original["id"]}
         self.assertEqual(data["platform_drills"][0]["platformSource"], source)
         self.assertEqual(data["plans"][0]["activities"][0]["platformSource"], source)
@@ -1490,7 +1686,7 @@ class LibraryTests(ApplicationTestCase):
         library = recipient.get("/api/library").json
         (copy,) = library["plans"]
         (copied_drill,) = library["drills"]
-        self.assertEqual(copied_drill["title"], "Copy of : Updated drill")
+        self.assertEqual(copied_drill["title"], "Copie de : Updated drill")
         self.assertEqual(copy["id"], copy_id)
         self.assertNotEqual(copied_drill["id"], drill["id"])
         self.assertEqual(copy["activities"][0]["id"], copied_drill["id"])

@@ -161,7 +161,7 @@ function renderGroup() {
       if (!format) return
       try {
         const current = await request(path)
-        await exportTrainingPlan(current.name, current.activities, current.share_token, { compact: format === 'compact' })
+        await exportTrainingPlan(current.name, current.activities, current.share_token, format)
       } catch {
         showActionMessage(gettext('Could not generate the PDF.'))
       }

@@ -10,24 +10,28 @@
     <div class="ai-drill-body">
       {% if ai_drill_available %}
       <form id="ai-drill-form" class="ai-drill-form" method="post" enctype="multipart/form-data">
-        <label for="ai-drill-prompt">{{ gettext("What drill do you want to create?") }}</label>
-        <div class="ai-drill-composer">
-          <div id="ai-drill-image-preview" hidden>
-            <img id="ai-drill-uploaded-image" alt="{{ gettext('Reference image') }}">
-            <button id="ai-drill-remove-image" type="button" aria-label="{{ gettext('Remove image') }}" title="{{ gettext('Remove image') }}">×</button>
+        <label for="ai-drill-languages">{{ gettext("Description languages") }}</label>
+        <select id="ai-drill-languages"></select>
+        <div id="ai-generation-settings">
+          <label for="ai-drill-prompt">{{ gettext("What drill do you want to create?") }}</label>
+          <div class="ai-drill-composer">
+            <div id="ai-drill-image-preview" hidden>
+              <img id="ai-drill-uploaded-image" alt="{{ gettext('Reference image') }}">
+              <button id="ai-drill-remove-image" type="button" aria-label="{{ gettext('Remove image') }}" title="{{ gettext('Remove image') }}">×</button>
+            </div>
+            <textarea id="ai-drill-prompt" name="prompt" rows="4" maxlength="2500"
+                      aria-describedby="ai-drill-help"
+                      placeholder="{{ gettext('e.g. Half-ice U11 passing drill with one goalie and three cones') }}"></textarea>
+            <button id="ai-drill-attach-image" type="button">
+              <span aria-hidden="true">+</span> {{ gettext("Attach a reference image") }}
+            </button>
+            <input id="ai-drill-image" name="image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
           </div>
-          <textarea id="ai-drill-prompt" name="prompt" rows="4" maxlength="2500"
-                    aria-describedby="ai-drill-help"
-                    placeholder="{{ gettext('e.g. Half-ice U11 passing drill with one goalie and three cones') }}"></textarea>
-          <button id="ai-drill-attach-image" type="button">
-            <span aria-hidden="true">+</span> {{ gettext("Attach a reference image") }}
-          </button>
-          <input id="ai-drill-image" name="image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <p id="ai-drill-help">{{ gettext("Paste or attach a PNG, JPEG or WebP image up to 8 MB. You can add notes or use the image alone.") }}</p>
+          <label id="ai-drill-revision-options" hidden>
+            <input id="ai-drill-description-only" type="checkbox"> {{ gettext("Improve the description only") }}
+          </label>
         </div>
-        <p id="ai-drill-help">{{ gettext("Paste or attach a PNG, JPEG or WebP image up to 8 MB. You can add notes or use the image alone.") }}</p>
-        <label id="ai-drill-revision-options" hidden>
-          <input id="ai-drill-description-only" type="checkbox"> {{ gettext("Improve the description only") }}
-        </label>
       </form>
       <p id="ai-drill-status" class="ai-drill-status" role="status"></p>
       <form id="ai-drill-review" class="ai-drill-form" method="post" hidden>
@@ -46,10 +50,15 @@
             <div id="ai-drill-description" class="formatted-description"></div>
           </section>
         </div>
+        <section id="ai-translation-preview" class="ai-drill-preview" hidden>
+          <h4 id="ai-translation-title"></h4>
+          <div id="ai-translation-description" class="formatted-description"></div>
+        </section>
         <fieldset class="ai-drill-choices">
           <legend>{{ gettext("Choose what to replace in the editor") }}</legend>
           <label><input name="diagram" type="checkbox" checked> {{ gettext("Rink diagram") }}</label>
-          <label><input name="description" type="checkbox" checked> {{ gettext("Description") }}</label>
+          <label><input name="description" type="checkbox" checked> <span id="ai-description-label">{{ gettext("Description") }}</span></label>
+          <label id="ai-translation-choice" hidden><input name="translation" type="checkbox"> <span id="ai-translation-label"></span></label>
         </fieldset>
         <p class="ai-drill-save-hint">{{ gettext("You can edit the result before saving the drill.") }}</p>
       </form>

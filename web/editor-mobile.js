@@ -16,9 +16,7 @@ export function setupMobileEditor(page, rink, cancelGesture) {
     const action = button.dataset.editorAction
     const original = action === 'select' ? page.querySelector('[data-tool="select"]') : document.getElementById(action)
     button.addEventListener('click', () => {
-      if (action === 'save' && !page.querySelector('#title').value.trim()) {
-        if (!sheet.open) dock.querySelector('[data-editor-panel="drill-details-panel"]').click()
-      } else if (sheet.contains(button)) sheet.close()
+      if (action !== 'save' && sheet.contains(button)) sheet.close()
       original.click()
     })
     return { button, original }

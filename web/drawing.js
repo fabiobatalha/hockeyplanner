@@ -17,6 +17,8 @@ export function rinkHeight(layout) {
 
 export const playerTeamColors = { A: '#174fc9', B: '#bb3345' }
 
+export const asymmetricMarkers = new Set(['stick', 'pivot', 'dive', 'pucks', 'start'])
+
 export const markers = {
   player: [gettext('Player'), 'P', playerTeamColors.A],
   cone: [gettext('Cone'), '▲', '#db561b'],
@@ -139,7 +141,8 @@ function drawMarker(ctx, item) {
   const [, icon, markerColor] = markers[item.type]
   const color = item.type === 'player' && item.team === 'B' ? playerTeamColors.B : markerColor
   ctx.translate(item.x, item.y)
-  ctx.rotate((item.rotation ?? 0) * Math.PI / 180)
+  if (item.type !== 'cone') ctx.rotate((item.rotation ?? 0) * Math.PI / 180)
+  if (item.mirrored && asymmetricMarkers.has(item.type)) ctx.scale(-1, 1)
   ctx.fillStyle = color
   ctx.strokeStyle = color
   ctx.lineWidth = 3
@@ -279,7 +282,7 @@ export function itemPoints(item) {
     }
     return points
   }
-  return movements[item.type] ? [item, { x: item.endX, y: item.endY }] : [item]
+  return movements[item.type] || item.type === 'iceDivider' ? [item, { x: item.endX, y: item.endY }] : [item]
 }
 
 function carriesPuck(item) {
@@ -496,7 +499,7 @@ export function drawItem(ctx, item, selected = false, stationIndex = 0) {
     ctx.strokeStyle = '#4582ed'
     ctx.setLineDash([4, 4])
     ctx.lineWidth = 2
-    if (movements[item.type]) {
+    if (movements[item.type] || item.type === 'iceDivider') {
       traceMovement(ctx, item)
       ctx.lineWidth = 11
       ctx.globalAlpha = .35
@@ -508,7 +511,13 @@ export function drawItem(ctx, item, selected = false, stationIndex = 0) {
     ctx.globalAlpha = 1
     ctx.setLineDash([])
   }
-  if (movements[item.type]) drawMovement(ctx, item)
+  if (item.type === 'iceDivider') {
+    traceMovement(ctx, item)
+    ctx.strokeStyle = '#000'
+    ctx.lineWidth = 6
+    ctx.lineCap = 'round'
+    ctx.stroke()
+  } else if (movements[item.type]) drawMovement(ctx, item)
   else drawMarker(ctx, item)
   ctx.restore()
 }

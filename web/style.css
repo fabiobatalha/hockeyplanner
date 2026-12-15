@@ -218,7 +218,7 @@ h2 { font-size: 1.05rem; letter-spacing: -.015em; }
 .tools h3, legend { color: var(--muted); font-weight: 700; font-size: .875rem; margin: .95rem 0 .4rem; }
 .tool-list { display: grid; gap: .3rem; }
 .markers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#marker-tools > [data-tool="station"] { grid-column: span 2; }
+#marker-tools > :is([data-tool="station"], [data-tool="iceDivider"]) { grid-column: span 2; }
 .tool { display: flex; align-items: center; text-align: left; gap: .4rem; padding: .4rem; background: #f8fafd; }
 .tool:hover:enabled { background: #edf4ff; border-color: #a4bcec; }
 .tool[aria-pressed="true"] { background: #e6efff; border-color: #88adf5; color: #133f9e; }
@@ -241,6 +241,7 @@ legend { padding: 0; }
 .shape input:checked + span { background: white; color: var(--blue); font-weight: 700; box-shadow: 0 1px 3px #18325822; }
 .shape input:focus-visible + span { outline: 3px solid #578bfd; }
 .card-heading { padding: .9rem 1rem; }
+.rink-card .compact svg { display: block; }
 .ice-wrap { padding: clamp(.4rem, 2vw, 1.6rem); background: #e3edf9; border-block: 1px solid var(--border); }
 .rink-surface {
   position: relative;
@@ -389,6 +390,7 @@ body.rink-touch-active, #rink { -webkit-user-select: none; user-select: none; }
 .fields { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); gap: .75rem; margin-top: .75rem; }
 .fields label { display: grid; align-content: start; gap: .35rem; font-size: .875rem; font-weight: 650; }
 .fields :is(input, textarea, select) { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: #f8fafd; color: inherit; padding: .6rem; font: inherit; font-weight: 400; }
+#translation-actions[hidden] { display: none; }
 .drill-metadata { display: grid; align-content: start; gap: .75rem; }
 .drill-levels {
   --level-thumb: 1.375rem;
@@ -510,6 +512,9 @@ textarea { resize: vertical; }
   border-top: 1px solid var(--border);
 }
 .activity > .actions > .primary { grid-column: 1 / -1; }
+.activity > .platform-admin-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.platform-admin-actions > * { grid-column: span 2; }
+.activity > .platform-admin-actions > .primary { grid-column: span 3; }
 .public-drill > .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .public-drills-highlight {
   display: grid;
@@ -566,7 +571,7 @@ textarea { resize: vertical; }
   font-weight: 700;
 }
 .drill-type-label.platform { background: #e5efff; color: #17449c; }
-.drill-card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .4rem; }
+.drill-card-badges { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; margin-bottom: .4rem; }
 .drill-card-badges > span { margin: 0; padding: .2rem .5rem; }
 .library-description { margin-top: .55rem; color: var(--muted); }
 .library-description summary { cursor: pointer; list-style: none; }
@@ -1635,7 +1640,10 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 }
 .ai-drill-header .ai-drill-close:hover { background: #ffffff30; }
 .ai-drill-body { overflow-y: auto; overscroll-behavior: contain; padding: clamp(.9rem, 3vw, 1.5rem); }
-.ai-drill-form:not([hidden]) { display: grid; gap: .75rem; }
+.ai-drill-form:not([hidden]), #ai-generation-settings:not([hidden]) { display: grid; gap: .75rem; }
+#ai-generation-settings > label { font-weight: 750; }
+#ai-drill-languages { width: 100%; min-width: 0; padding: .6rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+#ai-translation-choice[hidden] { display: none; }
 .ai-drill-form > label, .ai-drill-choices legend { font-weight: 750; }
 #ai-drill-help, .ai-drill-save-hint { color: var(--muted); font-size: .9rem; }
 .ai-drill-composer {

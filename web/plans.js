@@ -132,7 +132,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
       print.disabled = true
       try {
         const { token } = shared ? await readReceivedPlanLink(ownerId, plan.id) : await readPlanLink(plan.id)
-        await exportTrainingPlan(plan.name, planActivities(plan, shared), token, { compact: format === 'compact' })
+        await exportTrainingPlan(plan.name, planActivities(plan, shared), token, format)
       } catch {
         showActionMessage(gettext('Could not generate the PDF.'))
       } finally {

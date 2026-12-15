@@ -2,6 +2,12 @@
   <form method="dialog">
     <h2 id="plan-pdf-format-title">{{ gettext("Choose a PDF format") }}</h2>
     <div class="plan-pdf-options">
+      <label>{{ gettext("Drill language") }}
+        <select id="pdf-language">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+      </label>
       <button type="submit" class="primary" value="standard" autofocus>{{ gettext("Standard PDF - with descriptions") }}</button>
       <button type="submit" value="compact">{{ gettext("Compact PDF - without descriptions") }}</button>
       <button type="submit" value="cancel">{{ gettext("Cancel") }}</button>

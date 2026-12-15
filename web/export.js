@@ -1,3 +1,4 @@
+import { inLanguage } from './drill-languages.js'
 import { gettext } from './i18n.js'
 import { publicUrl } from './urls.js'
 import { drawMarkdownRows, layoutMarkdown } from './markdown-export.js'
@@ -338,7 +339,8 @@ function* compactPlanPages(name, activities, { logo, planCode, signup, token }) 
   }
 }
 
-export async function exportTrainingPlan(name, activities, token, { compact = false } = {}) {
+export async function exportTrainingPlan(name, activities, token, { compact = false, language } = {}) {
+  if (language) activities = activities.map(drill => inLanguage(drill, language))
   const logo = await loadPdfLogo()
   const planCode = token ? { code: shareQr(token, 'present'), label: gettext('Scan to view full plan') } : null
   const signup = signupQr()

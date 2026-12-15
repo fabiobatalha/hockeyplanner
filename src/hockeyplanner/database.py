@@ -1,5 +1,6 @@
 """Define persistent records and initialize or upgrade the database schema."""
 
+import json
 from datetime import UTC, date, datetime, timedelta
 from os import getenv
 from pathlib import Path
@@ -603,4 +604,28 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
             )
         )
         connection.execute(delete(PlatformDrill))
+        migrate_drill_languages(connection)
     return sessionmaker(engine, expire_on_commit=False)
+
+
+def migrate_drill_languages(connection: Connection) -> None:
+    """Upgrade legacy JSON in place without changing IDs, revisions or share links."""
+    from .drill_languages import upgrade_drill
+
+    for model in (LibraryRecord, PlatformDrillCopy, PublishedPlatformDrill):
+        table = model.__table__
+        query = select(*table.primary_key, table.c.body).where(
+            table.c.body.not_like('%"original_language"%')
+        )
+        for row in connection.execute(query).mappings():
+            record = json.loads(row["body"])
+            if "activities" in record:
+                updated = {**record, "activities": [upgrade_drill(d) for d in record["activities"]]}
+            else:
+                updated = upgrade_drill(record)
+            if updated != record:
+                connection.execute(
+                    table.update()
+                    .where(*(col == row[col.name] for col in table.primary_key))
+                    .values(body=json.dumps(updated))
+                )

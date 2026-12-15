@@ -1,9 +1,10 @@
+import { languages } from './drill-languages.js'
 import { activityThumbnail, rinkWidth, rinkHeight } from './drawing.js'
 import { request } from './http.js'
 import { gettext, ngettext } from './i18n.js'
 import { renderMarkdown } from './markdown.js'
 
-export function setupDrillGeneration(readEditor, apply) {
+export function setupDrillGeneration(readEditor, readTexts, apply) {
   const get = id => document.getElementById(id)
   const open = get('open-ai-drill')
   if (!open) return
@@ -29,7 +30,11 @@ export function setupDrillGeneration(readEditor, apply) {
   const applyButton = get('ai-drill-apply')
   const showPreview = get('ai-drill-show-preview')
   const descriptionOnly = get('ai-drill-description-only')
-  const { diagram, description } = review.elements
+  const mode = get('ai-drill-languages')
+  const { diagram, description, translation } = review.elements
+  let translated
+  let textsBaseline
+  let translating = false
   let draft
   let editorBaseline
   let contextVersion = 0
@@ -44,7 +49,7 @@ export function setupDrillGeneration(readEditor, apply) {
   const groups = [['title'], ['description'], ['layout', 'items'], ['min_level', 'max_level']]
 
   function currentDraft(editor = readEditor()) {
-    if (!draft) return editor.title.trim() || editor.description.trim() || editor.items.length ? editor : null
+    if (!draft || translating) return editor.title.trim() || editor.description.trim() || editor.items.length ? editor : null
     const latest = { ...draft }
     for (const group of groups) {
       if (group.some(field => JSON.stringify(editor[field]) !== JSON.stringify(editorBaseline[field]))) {
@@ -123,25 +128,52 @@ export function setupDrillGeneration(readEditor, apply) {
     prompt.focus()
   })
 
+  function updateMode() {
+    const translate = Object.hasOwn(languages, mode.value)
+    get('ai-generation-settings').hidden = translate
+    const revising = !!currentDraft()
+    get('ai-drill-revision-options').hidden = !revising
+    get('ai-drill-generate-label').textContent = translate ? gettext('Translate description')
+      : revising ? gettext('Improve drill') : gettext('Generate drill')
+    if (!revising) descriptionOnly.checked = false
+    if (!generating && generationState === 'available') setStatus()
+  }
+
+  mode.addEventListener('change', updateMode)
+
+  function refreshModes() {
+    const previous = mode.value
+    const active = get('drill-language').value
+    mode.replaceChildren(new Option(languages[active], 'single'), new Option(gettext('French and English'), 'both'))
+    for (const [code, text] of Object.entries(readTexts())) {
+      if (!text.description.trim()) continue
+      const target = code === 'fr' ? 'en' : 'fr'
+      mode.add(new Option(gettext('Translate %(source)s → %(target)s', {
+        source: languages[code], target: languages[target],
+      }), code))
+    }
+    if ([...mode.options].some(option => option.value === previous)) mode.value = previous
+    updateMode()
+  }
+
   function showReview(visible) {
     form.hidden = get('ai-drill-prompt-actions').hidden = visible
     review.hidden = get('ai-drill-review-actions').hidden = !visible
     showPreview.hidden = !draft
-    const revising = !!currentDraft()
-    get('ai-drill-revision-options').hidden = !revising
-    get('ai-drill-generate-label').textContent = revising ? gettext('Improve drill') : gettext('Generate drill')
-    if (!revising) descriptionOnly.checked = false
+    if (!visible && dialog.open) refreshModes()
     setStatus()
     if (!visible) updateAvailability()
     if (!dialog.open) return
     dialog.querySelector('.ai-drill-body').scrollTop = 0
-    const focusTarget = visible ? previewTitle : prompt
+    const focusTarget = visible ? previewTitle : get('ai-generation-settings').hidden ? mode : prompt
     focusTarget.focus({ preventScroll: true })
   }
 
   open.addEventListener('click', async () => {
     dialog.showModal()
-    const changed = draft && JSON.stringify(readEditor()) !== JSON.stringify(editorBaseline)
+    const changed = draft && (JSON.stringify(readEditor()) !== JSON.stringify(editorBaseline)
+      || JSON.stringify(readTexts()) !== JSON.stringify(textsBaseline))
+    if (changed && translated) draft = translated = undefined
     showReview(!review.hidden && !changed)
     if (generating || checking) return
     checking = true
@@ -158,44 +190,78 @@ export function setupDrillGeneration(readEditor, apply) {
   })
   get('ai-drill-edit-prompt').addEventListener('click', () => showReview(false))
   showPreview.addEventListener('click', () => showReview(true))
-  review.addEventListener('change', () => {
-    applyButton.disabled = !diagram.checked && !description.checked
-  })
+  function updateApply() {
+    applyButton.disabled = !diagram.checked && !description.checked && !translation.checked
+  }
+  review.addEventListener('change', updateApply)
   form.addEventListener('submit', async event => {
     event.preventDefault()
     if (generate.disabled) return
     const text = prompt.value.trim()
     const editor = readEditor()
     const latest = currentDraft(editor)
-    const scope = latest && descriptionOnly.checked ? 'description' : 'all'
+    const texts = readTexts()
+    const translate = Object.hasOwn(languages, mode.value)
+    const bilingual = mode.value === 'both'
+    const scope = translate ? 'translate' : latest && descriptionOnly.checked ? 'description' : 'all'
     const version = contextVersion
-    if ((!image || scope === 'description') && text.length < (latest ? 1 : 8)) {
+    if (!translate && (!image || scope === 'description') && text.length < (latest ? 1 : 8)) {
       setStatus(latest ? gettext('Describe what you want to change.') :
         gettext('Upload an image or describe the drill in at least eight characters.'), 'error')
       prompt.focus()
       return
     }
-    let body = { prompt: text }
-    if (latest) Object.assign(body, { draft: latest, scope })
-    if (image) {
+    const language = translate ? mode.value : get('drill-language').value
+    let body = { prompt: text, language, bilingual }
+    if (translate) {
+      body = { language, scope, draft: { ...editor, ...texts[language] } }
+    } else if (latest) Object.assign(body, { draft: latest, scope })
+    if (image && !translate) {
       body = new FormData()
       body.append('prompt', text)
+      body.append('language', language)
+      body.append('bilingual', String(bilingual))
       body.append('image', image)
       if (latest) {
         body.append('draft', JSON.stringify(latest))
         body.append('scope', scope)
       }
     }
-    generating = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = descriptionOnly.disabled = true
+    generating = mode.disabled = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = descriptionOnly.disabled = true
     updateAvailability()
-    setStatus(gettext('Generating drill…'), 'loading')
+    setStatus(translate ? gettext('Translating description…') : gettext('Generating drill…'), 'loading')
     try {
-      const { drill } = await request('admin/drills/generate', 'POST', body)
+      const { drill: result } = await request('admin/drills/generate', 'POST', body)
       if (version !== contextVersion) return
+      if (JSON.stringify(readTexts()) !== JSON.stringify(texts) || JSON.stringify(readEditor()) !== JSON.stringify(editor)) {
+        setStatus(gettext('The drill changed. Generate a new preview.'), 'error')
+        return
+      }
+      const { translation: proposed, ...drill } = result
+      translated = proposed
+      translating = translate
+      textsBaseline = texts
+      get('ai-drill-description').lang = language
+      get('ai-drill-description-title').textContent = languages[language]
+      get('ai-description-label').textContent = languages[language]
+      get('ai-translation-preview').hidden = get('ai-translation-choice').hidden = !translated
+      translation.disabled = !translated
+      translation.checked = false
+      if (translated) {
+        const target = translated.language
+        const existing = texts[target]
+        const label = languages[target]
+        get('ai-translation-title').textContent = label + ' · ' + (existing?.title.trim() || translated.title)
+        get('ai-translation-description').lang = target
+        renderMarkdown(translated.description, get('ai-translation-description'))
+        const replacing = !!existing?.description.trim()
+        get('ai-translation-label').textContent = replacing ? gettext('Replace %(language)s', { language: label }) : label
+        translation.checked = !replacing
+      }
       get('ai-drill-diagram').replaceChildren(activityThumbnail(drill, rinkWidth(drill.layout), rinkHeight(drill.layout)))
       renderMarkdown(drill.description, get('ai-drill-description'))
       if (reviewedImageUrl && reviewedImageUrl !== imageUrl) URL.revokeObjectURL(reviewedImageUrl)
-      reviewedImageUrl = imageUrl
+      reviewedImageUrl = translate ? undefined : imageUrl
       reference.hidden = !reviewedImageUrl
       reference.open = false
       if (reviewedImageUrl) reviewImage.src = reviewedImageUrl
@@ -203,10 +269,11 @@ export function setupDrillGeneration(readEditor, apply) {
       draft = drill
       editorBaseline = editor
       previewTitle.textContent = drill.title
-      diagram.disabled = scope === 'description'
+      diagram.disabled = scope !== 'all'
       diagram.checked = !diagram.disabled
-      description.checked = true
-      applyButton.disabled = false
+      description.disabled = translate
+      description.checked = !translate
+      updateApply()
       showReview(true)
     } catch (error) {
       if (version !== contextVersion && error.code !== 'rate_limit' && error.code !== 'quota') return
@@ -216,22 +283,29 @@ export function setupDrillGeneration(readEditor, apply) {
         setStatus(error.message, 'error')
       }
     } finally {
-      generating = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = descriptionOnly.disabled = false
+      generating = mode.disabled = prompt.disabled = attachImage.disabled = removeImage.disabled = showPreview.disabled = descriptionOnly.disabled = false
       updateAvailability()
     }
   })
   review.addEventListener('submit', event => {
     event.preventDefault()
     if (!draft || applyButton.disabled) return
-    if (!apply(draft, { diagram: diagram.checked, description: description.checked })) return
-    draft = editorBaseline = undefined
+    if (!apply(draft, {
+      diagram: diagram.checked, description: description.checked,
+      translation: translation.checked ? translated : undefined,
+    })) return
+    mode.value = 'single'
+    draft = editorBaseline = translated = textsBaseline = undefined
+    translating = false
     showReview(false)
     dialog.close()
   })
 
   return () => {
     contextVersion++
-    draft = editorBaseline = undefined
+    mode.value = 'single'
+    draft = editorBaseline = translated = textsBaseline = undefined
+    translating = false
     prompt.value = ''
     updateImage()
     if (reviewedImageUrl) URL.revokeObjectURL(reviewedImageUrl)
