@@ -1503,7 +1503,10 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 .membership-features { list-style: none; padding: 0; margin: .2rem 0 1rem; line-height: 1.7; }
 .membership-features li { display: flex; gap: .5rem; }
 .membership-features li::before { content: '✓'; color: #175445; font-weight: 750; }
-.membership-option button, .membership-current { margin-top: auto; }
+.membership-choice { color: #1646a4; font-weight: 700; margin-bottom: .4rem; }
+.membership-option:has(.membership-choice) { outline: 2px solid #1646a4; }
+.membership-note { margin-bottom: 1rem; color: var(--muted); font-size: .9rem; }
+.membership-option > .button-link, .membership-option button, .membership-current { margin-top: auto; }
 #choose-full-plan:disabled { opacity: 1; color: #435779; background: #e7edf8; border-color: #c6d4ea; }
 .promotion-form { display: grid; gap: .35rem; margin-top: .5rem; }
 .promotion-form label { font-size: .875rem; font-weight: 700; }
@@ -1546,6 +1549,7 @@ details[open] > .admin-account-summary::after { transform: rotate(90deg); }
 #profile-account-tier { margin-block: .3rem .55rem; color: var(--muted); font-size: .875rem; }
 @media (max-width: 620px) {
   .membership-options { grid-template-columns: 1fr; }
+  .membership-option:has(.membership-choice) { order: -1; }
 }
 
 #plan-limit-dialog {

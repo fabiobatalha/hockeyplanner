@@ -311,7 +311,13 @@ def create_api(
                 and g.user.tier == "pending"
             ):
                 abort(403, gettext("Choose an account plan to continue."))
-            if request.path.startswith("/api/admin/") and g.user.role != "poweruser":
+            if request.endpoint == "planner_api.generate_drill_draft" or (
+                request.endpoint == "planner_api.drill_generation_status"
+                and request.method in {"GET", "HEAD"}
+            ):
+                if not g.user.can_generate_drills:
+                    abort(403, gettext("AI tools require Full Access or a Power User account."))
+            elif request.path.startswith("/api/admin/") and g.user.role != "poweruser":
                 abort(403, gettext("Poweruser access is required."))
 
     @api.after_request

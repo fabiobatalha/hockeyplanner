@@ -129,7 +129,55 @@ class PageAndAccountTests(ApplicationTestCase):
             provider.assert_not_called()
             self.assertEqual(client.get("/api/library").json["drills"], [])
 
-    def test_ai_drill_generation_requires_poweruser_and_returns_an_unsaved_draft(self):
+    def test_full_access_includes_ai_without_admin_permissions(self):
+        from datetime import timedelta
+
+        from hockeyplanner.database import subscription_today
+
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach = app.test_client(), app.test_client()
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        account = "/api/admin/users/" + coach.get("/api/account").json["user"]["id"]
+        generate = "/api/admin/drills/generate"
+        status = "/api/admin/drills/generation-status"
+        prompt = {"prompt": "Half-ice practice drill"}
+        free, full = coach.get("/membership").text.split(
+            'class="card membership-option membership-full"'
+        )
+        self.assertNotIn("Generate drill diagrams", free)
+        self.assertIn("Generate drill diagrams", full)
+        self.assertIn("Translate drill descriptions", full)
+        french = coach.get("/membership", headers={"Accept-Language": "fr-CA"})
+        self.assertIn("Générer des schémas", french.text)
+        self.assertIn("Traduire les descriptions", french.text)
+        with (
+            patch.dict(os.environ, {"HOCKEYPLANNER_OPENAI_API_KEY": "test-key"}),
+            patch(
+                "hockeyplanner.drill_generation.generate_drill",
+                return_value={"title": "Passing", "description": "", "items": []},
+            ) as ai,
+        ):
+            for days in (0, -1):
+                expiration = subscription_today() + timedelta(days=days)
+                changes = {
+                    "role": "user",
+                    "enabled": True,
+                    "tier": "full",
+                    "expires_on": expiration.isoformat(),
+                }
+                self.assert_status(admin.put(account, json=changes), 200)
+                expected = 200 if days == 0 else 403
+                self.assert_status(coach.get(status), expected)
+                self.assert_status(coach.post(generate, json=prompt), expected)
+                self.assertEqual(b'id="ai-drill-prompt"' in coach.get("/editor").data, days == 0)
+                self.assert_status(coach.delete(status), 403)
+                self.assert_status(coach.get("/api/admin/users"), 403)
+            ai.assert_called_once()
+
+    def test_ai_drill_generation_allows_poweruser_and_returns_an_unsaved_draft(self):
         from base64 import b64decode
         from io import BytesIO
 
@@ -1123,6 +1171,12 @@ class PageAndAccountTests(ApplicationTestCase):
         welcome = client.get("/")
         self.assert_status(welcome, 200)
         self.assertIn(b"More Than a Game. A Community.", welcome.data)
+        self.assertIn(b"Let AI help you plan practice.", welcome.data)
+        french = client.get("/", headers={"Accept-Language": "fr-CA"})
+        self.assertIn("Préparez votre entraînement avec l’IA.", french.text)
+        self.assertIn("pour mes M11", french.text)
+        for page in (welcome, french):
+            self.assertNotIn("Power User", page.text)
         self.assertIn(b'data-public-root="https://hockeyplanner.ca/"', welcome.data)
         self.assert_status(client.get("/drills"), 401)
 
@@ -1132,6 +1186,39 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(client.get("/plans"), 200)
         self.assert_status(client.post("/api/logout"), 204)
         self.assert_status(client.get("/drills"), 401)
+
+    def test_public_membership_and_registration_choice(self):
+        deliveries = Queue()
+        client = self.create_app(
+            send_confirmation=lambda address, code, token: deliveries.put((code, token))
+        ).test_client()
+        self.account("admin")
+        self.assertIn('href="/membership">Plans</a>', client.get("/").text)
+        self.assertIn(
+            "Forfaits", client.get("/membership", headers={"Accept-Language": "fr-CA"}).text
+        )
+        page = client.get("/membership")
+        self.assert_status(page, 200)
+        for plan in ("free", "full"):
+            self.assertIn(f"/register?next=/membership?plan%3D{plan}", page.text)
+        self.assertNotIn('id="promotion-form"', page.text)
+        self.assertNotIn("account.js", page.text)
+        self.assert_status(client.get("/plans"), 401)
+        data = {"username": "player", "email": "player@example.com", "password": PASSWORD}
+        self.assert_status(
+            client.post("/api/register", json={**data, "return_to": "/membership?plan=other"}), 400
+        )
+        target = "/membership?plan=full"
+        self.assert_status(client.post("/api/register", json={**data, "return_to": target}), 202)
+        code, token = deliveries.get(timeout=5)
+        result = client.post("/api/confirm-email", json={"token": token, "code": code})
+        self.assertEqual(result.json["return_to"], target)
+        self.assertEqual(result.json["tier"], "pending")
+        selection = client.get(target).text.split('class="card membership-option membership-full"')[
+            1
+        ]
+        self.assertIn("Your selection", selection)
+        self.assertIn('id="promotion-form"', selection)
 
     def test_confirmation_is_queued_and_requires_a_valid_code(self):
         deliveries = Queue()

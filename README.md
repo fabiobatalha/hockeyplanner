@@ -13,9 +13,9 @@ uv sync
 uv run hockeyplanner
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in a modern browser. Create an account with a username, email address, and password. Then choose **Free** on the plan selection page. **Full Access** is listed as coming soon. Free users can select **Upgrade plan** to compare plans. Power users and Full Access subscribers can manage their subscription in **Account Profile**. Switching to Free preserves saved content and applies the Free limits to new drills and plans. Sign in with either your username or your email address. If you have an older account without an email address, sign in with your username and add an email address when prompted. To change your email address later, click your name in the header. In PyCharm, you can also run `src/main.py` with the interpreter from the `.venv` folder.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in a modern browser. Create an account with a username, email address, and password. Then choose **Free** on the plan selection page. **Full Access** includes unlimited drills and practice plans, AI drill generation and bilingual translation. Free users can select **Upgrade plan** to compare plans. Power users and Full Access subscribers can manage their subscription in **Account Profile**. Switching to Free preserves saved content and applies the Free limits to new drills and plans. Sign in with either your username or your email address. If you have an older account without an email address, sign in with your username and add an email address when prompted. To change your email address later, click your name in the header. In PyCharm, you can also run `src/main.py` with the interpreter from the `.venv` folder.
 
-Free accounts can save up to 20 drills and 3 practice plans. All other features are available. Editing a saved item does not use another slot, and deleting an item frees its slot. Copies of shared plans and their drills use slots in the recipient’s library.
+Free accounts can save up to 20 drills and 3 practice plans. Editing a saved item does not use another slot, and deleting an item frees its slot. Copies of shared plans and their drills use slots in the recipient’s library.
 
 ## Run the tests
 
@@ -150,7 +150,7 @@ Open the app at [http://127.0.0.1:8000](http://127.0.0.1:8000). For a LAN-only d
 
 After editing `.env`, run `python3 deploy/configure-secrets.py` again and recreate the pod with `podman kube play --replace --network hockeyplanner deploy/hockeyplanner.yaml`. The configuration script preserves the database passwords on subsequent runs. Keep the PostgreSQL volume when replacing the pod.
 
-To enable **Generate with AI** for all accounts with the `poweruser` role, set `HOCKEYPLANNER_OPENAI_API_KEY` in the deployment environment. Optionally set `HOCKEYPLANNER_OPENAI_MODEL` to a model that supports Structured Outputs and image inputs. The app sends the generation prompt, any attached reference image, and up to three public drill examples to OpenAI. Review and apply the generated diagram or Markdown description in the editor, then save the drill normally.
+To enable **Generate with AI** for Full Access subscribers and Power Users, set `HOCKEYPLANNER_OPENAI_API_KEY` in the deployment environment. Optionally set `HOCKEYPLANNER_OPENAI_MODEL` to a model that supports Structured Outputs and image inputs. The app sends the generation prompt, any attached reference image, and up to three public drill examples to OpenAI. Review and apply the generated diagram or Markdown description in the editor, then save the drill normally.
 
 Under **Description languages**, choose the active language or **French and English**. To keep the diagram, select **Improve the description only**. When a description exists, you can also translate it directly in either direction without writing a prompt. Direct translation sends only the source title, description and language pair to OpenAI. The preview lets you choose which changes to apply. Replacing an existing translation requires selecting its checkbox, and existing titles are preserved.
 

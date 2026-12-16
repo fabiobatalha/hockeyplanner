@@ -5,7 +5,7 @@ import { appUrl } from './urls.js'
 import { addPasswordVisibility, checkNewPassword } from './password-policy.js'
 
 const get = id => document.getElementById(id)
-const registrationReturn = /^(?:\/share\/[A-Za-z0-9_-]{43}|\/editor\/demo-draft)$/
+const registrationReturn = /^(?:\/share\/[A-Za-z0-9_-]{43}|\/editor\/demo-draft|\/membership\?plan=(?:free|full))$/
 
 function handleForm(form, action) {
   const submit = form.querySelector('button[type=submit]')
@@ -60,8 +60,9 @@ function setupEmailConfirmation() {
     form.reset()
     if (result.registered) {
       const returnTo = registrationReturn.test(result.return_to) ? result.return_to : ''
-      const url = appUrl(result.tier === 'full' ? returnTo || 'editor' : 'membership')
-      if (result.tier !== 'full' && returnTo) url.searchParams.set('next', returnTo)
+      const choosePlan = result.tier !== 'full' && !returnTo.startsWith('/membership?')
+      const url = appUrl(choosePlan ? 'membership' : returnTo || 'editor')
+      if (choosePlan && returnTo) url.searchParams.set('next', returnTo)
       navigateWithMessage(url, gettext('Email confirmed. Your account is ready.'))
     } else {
       form.hidden = true

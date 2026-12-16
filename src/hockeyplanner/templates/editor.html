@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block content %}
-    {% set can_generate = user and user.role == 'poweruser' and not demo and not restore_demo and (not editorial or editing_publication) %}
+    {% set can_generate = user and user.can_generate_drills and not demo and not restore_demo and (not editorial or editing_publication) %}
     {% set rink_layout = drill.layout|default('full') if drill else 'full' %}
     {% set rink_width = 500 if rink_layout in ('half', 'quarter') else 1000 %}
     {% set rink_height = 268 if rink_layout == 'quarter' else 460 %}

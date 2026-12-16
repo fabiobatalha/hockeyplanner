@@ -75,7 +75,10 @@ class Registration(Credentials):
     email: EmailStr
     password: StrongPassword
     return_to: Annotated[
-        str, StringConstraints(pattern=r"^(/share/[A-Za-z0-9_-]{43}|/editor/demo-draft)?$")
+        str,
+        StringConstraints(
+            pattern=r"^(/share/[A-Za-z0-9_-]{43}|/editor/demo-draft|/membership\?plan=(free|full))?$"
+        ),
     ] = ""
 
 
@@ -206,6 +209,10 @@ class AccountProfile(UserProfile):
     email: str | None = None
     expires_on: date | None = None
     lifetime_access: bool = False
+
+    @property
+    def can_generate_drills(self) -> bool:
+        return self.role == "poweruser" or self.tier == "full"
 
     def public_payload(self) -> dict:
         return {

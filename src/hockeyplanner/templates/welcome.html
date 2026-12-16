@@ -63,6 +63,22 @@
   </div>
 </section>
 
+<section class="welcome-ai" aria-labelledby="welcome-ai-title">
+  <div class="welcome-wrap welcome-feature-intro">
+    <div>
+      <p class="welcome-kicker">{{ gettext("AI Enhanced") }}</p>
+      <h2 id="welcome-ai-title">{{ gettext("Let AI help you plan practice.") }}</h2>
+      <p>{{ gettext("Describe what you want your team to work on.") }}</p>
+    </div>
+    <div>
+      <blockquote>{{ gettext("“Create a half-ice give-and-go drill for my U11 team, with a shot on goal after the return pass.”") }}</blockquote>
+      <p>{{ gettext("Hockey Planner sketches the drill and writes the instructions in English and French. Review the diagram, adjust the routes and edit the wording before you save.") }}</p>
+      <small>{{ gettext("Included with Full Access.") }}</small>
+      <a class="welcome-button" href="{{ url_for('pages.membership') }}">{{ gettext("Compare plans") }} <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</section>
+
 <section id="drill-library" class="welcome-library" aria-labelledby="welcome-library-title">
   <div class="welcome-wrap">
     <h2 id="welcome-library-title">{{ gettext("Public Drill Library") }}</h2>

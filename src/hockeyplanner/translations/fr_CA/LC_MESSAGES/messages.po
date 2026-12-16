@@ -1284,12 +1284,8 @@ msgid "Back to shared plan"
 msgstr "Retour au plan partagé"
 
 #: src/hockeyplanner/templates/membership.html:8
-msgid ""
-"Both plans include the same coaching tools. The difference is how many "
-"drills and plans you can save."
-msgstr ""
-"Les deux forfaits offrent les mêmes outils. Seul le nombre d’exercices et"
-" de plans que vous pouvez enregistrer varie."
+msgid "Full Access includes unlimited storage for drills and practice plans, plus AI coaching tools."
+msgstr "Le forfait Accès complet vous permet d’enregistrer un nombre illimité d’exercices et de plans d’entraînement et vous donne accès aux outils d’IA."
 
 #: src/hockeyplanner/templates/membership.html:22
 #: src/hockeyplanner/templates/membership.html:37
@@ -1337,8 +1333,8 @@ msgid "Free plan usage"
 msgstr "Utilisation du forfait gratuit"
 
 #: src/hockeyplanner/templates/plan_limit.html:9
-msgid "Full Access will remove these storage limits when it becomes available."
-msgstr "Le forfait Accès complet lèvera ces limites lorsqu’il sera disponible."
+msgid "Full Access removes these limits and includes AI tools for drills."
+msgstr "Le forfait Accès complet lève ces limites et inclut des outils d’IA pour vos exercices."
 
 #: src/hockeyplanner/templates/plan_pdf_format.html:3
 msgid "Choose a PDF format"
@@ -3480,3 +3476,69 @@ msgstr "Retourner la sélection horizontalement"
 #: src/hockeyplanner/templates/editor.html
 msgid "Flip selection vertically"
 msgstr "Retourner la sélection verticalement"
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "AI Enhanced"
+msgstr "Avec l’aide de l’IA"
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "Let AI help you plan practice."
+msgstr "Préparez votre entraînement avec l’IA."
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "Describe what you want your team to work on."
+msgstr "Décrivez ce que vous voulez travailler avec votre équipe."
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "“Create a half-ice give-and-go drill for my U11 team, with a shot on goal after the return pass.”"
+msgstr "« Crée un exercice de passe-et-va sur demi-glace pour mes M11, avec un tir au but après la passe de retour. »"
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "Hockey Planner sketches the drill and writes the instructions in English and French. Review the diagram, adjust the routes and edit the wording before you save."
+msgstr "Hockey Planner trace le schéma de l’exercice et rédige les consignes en français et en anglais. Avant d’enregistrer, vous pouvez revoir le schéma, ajuster les trajectoires et modifier le texte."
+
+#: src/hockeyplanner/templates/welcome.html
+msgid "Included with Full Access."
+msgstr "Inclus dans le forfait Accès complet."
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Generate drill diagrams and coaching notes with AI"
+msgstr "Générer des schémas d’exercices et des consignes avec l’IA"
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Translate drill descriptions between English and French with AI"
+msgstr "Traduire les descriptions d’exercices du français à l’anglais et vice versa avec l’IA"
+
+#: src/hockeyplanner/api.py
+msgid "AI tools require Full Access or a Power User account."
+msgstr "Les outils d’IA nécessitent le forfait Accès complet ou un compte Power User."
+
+msgid "Plans"
+msgstr "Forfaits"
+
+msgid "Set up practice stations and ice dividers"
+msgstr "Aménager des ateliers et placer des barrages sur la glace"
+
+msgid "Create drills in English and French"
+msgstr "Créer des exercices en anglais et en français"
+
+msgid "Play drill animations"
+msgstr "Visionner les animations des exercices"
+
+msgid "Export drills as PDF or PNG and practice plans as PDF"
+msgstr "Exporter les exercices en PDF ou en PNG et les plans d’entraînement en PDF"
+
+msgid "Free drill PDFs include a public QR code."
+msgstr "Les PDF des exercices du forfait gratuit incluent un code QR public."
+
+msgid "Export drill PDFs without a public QR code"
+msgstr "Exporter les exercices en PDF sans code QR public"
+
+msgid "A promotion code is required to activate Full Access."
+msgstr "Un code promotionnel est requis pour activer l’accès complet."
+
+msgid "Get Full Access"
+msgstr "Obtenir l’accès complet"
+
+msgid "Your selection"
+msgstr "Votre choix"

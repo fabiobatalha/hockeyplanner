@@ -35,7 +35,7 @@ UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
     rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?"
     r"|drills|plans|groups|admin(?:/(?:users|workers|system|integrations|limits|promotions"
-    r"|platform-drills))?|account|membership"
+    r"|platform-drills))?|account|membership(?:\?plan=(?:free|full))?"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
@@ -105,7 +105,7 @@ def create_pages(
     def sitemap():
         """List stable public pages and the canonical URLs of published drills."""
         urlset = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-        for endpoint in ("index", "demo", "public_drills", "privacy"):
+        for endpoint in ("index", "demo", "public_drills", "membership", "privacy"):
             location = public_root + url_for(f"pages.{endpoint}").lstrip("/")
             SubElement(SubElement(urlset, "url"), "loc").text = location
         for entry in sharing.public_platform_drills():
@@ -130,7 +130,6 @@ def create_pages(
             "/editor",
             "/forgot-password",
             "/login",
-            "/membership",
             "/plans",
             "/register",
             "/reset-password/",
@@ -323,14 +322,15 @@ def create_pages(
 
     @pages.get("/membership")
     def membership():
-        denied = require_user(selected_plan=False)
-        if denied is not None:
-            return denied
+        if g.account and not g.account.email:
+            return redirect(url_for("pages.account"))
+        pending = g.account and g.account.tier == "pending"
+        plan = request.args.get("plan")
         return render(
             "membership",
-            gettext("Choose your plan")
-            if g.account.tier == "pending"
-            else gettext("Compare plans"),
+            gettext("Choose your plan") if pending else gettext("Compare plans"),
+            preferred_plan=plan if pending and plan in ("free", "full") else None,
+            canonical_url=public_root + "membership",
             next_path=next_path(),
             free_limits=library.free_limits(),
         )

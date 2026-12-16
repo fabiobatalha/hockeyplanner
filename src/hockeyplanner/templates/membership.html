@@ -1,45 +1,71 @@
 {% extends "base.html" %}
 
+{% block styles %}
+{% if not user %}<link rel="stylesheet" href="{{ url_for('web_asset', filename='welcome.css') }}">{% endif %}
+{% endblock %}
+
+{% block header %}
+{% if user %}{{ super() }}{% else %}{% include "welcome_header.html" %}{% endif %}
+{% endblock %}
+
 {% block content %}
+    {% macro shared_features() %}
+            <li>{{ gettext("Draw and edit on the rink") }}</li>
+            <li>{{ gettext("Set up practice stations and ice dividers") }}</li>
+            <li>{{ gettext("Create drills in English and French") }}</li>
+            <li>{{ gettext("Play drill animations") }}</li>
+            <li>{{ gettext("Present plans in fullscreen") }}</li>
+            <li>{{ gettext("Share, receive, and copy practice plans") }}</li>
+            <li>{{ gettext("Export drills as PDF or PNG and practice plans as PDF") }}</li>
+    {% endmacro %}
     <section id="membership-page" aria-labelledby="membership-title">
       <header class="membership-heading">
         <div>
           <h1 id="membership-title" tabindex="-1"> {{ title }}</h1>
-          <p>{{ gettext("Both plans include the same coaching tools. The difference is how many drills and plans you can save.") }}</p>
+          <p>{{ gettext("Full Access includes unlimited storage for drills and practice plans, plus AI coaching tools.") }}</p>
         </div>
-        <div id="membership-account-actions" class="actions" {% if user.tier != "pending" %}hidden{% endif %}>
+        {% if user and user.tier == "pending" %}
+        <div id="membership-account-actions" class="actions">
           {% if user.username|lower != 'admin' %}<button id="membership-delete-account" class="danger-outline" type="button">{{ gettext("Delete my account") }}</button>{% endif %}
         </div>
+        {% endif %}
       </header>
       <div class="membership-options">
         <article class="card membership-option">
+          {% if preferred_plan == "free" %}<p class="membership-choice">{{ gettext("Your selection") }}</p>{% endif %}
           <h2>{{ gettext("Free") }}</h2>
           <dl class="membership-limits">
             <div><dt>{{ gettext("Drills") }}</dt><dd>{{ free_limits["drills"] }}</dd></div>
             <div><dt>{{ gettext("Practice plans") }}</dt><dd>{{ free_limits["plans"] }}</dd></div>
           </dl>
           <ul class="membership-features">
-            <li>{{ gettext("Draw and edit on the rink") }}</li>
-            <li>{{ gettext("Present plans in fullscreen") }}</li>
-            <li>{{ gettext("Share, receive, and copy practice plans") }}</li>
-            <li>{{ gettext("Export drills and plans") }}</li>
+            {{ shared_features() }}
           </ul>
+          <p class="membership-note">{{ gettext("Free drill PDFs include a public QR code.") }}</p>
+          {% if not user %}
+          <a class="button-link primary" href="{{ url_for('pages.register', next='/membership?plan=free') }}">{{ gettext("Get started free") }}</a>
+          {% else %}
           <button id="choose-free-plan" data-next="{{ next_path }}" class="primary" type="button" {% if user.tier != "pending" %}hidden{% endif %}>{{ gettext("Continue with Free") }}</button>
           <p id="current-free-plan" class="membership-current" {% if user.tier != "free" %}hidden{% endif %}>{{ gettext("Current plan") }}</p>
+          {% endif %}
         </article>
         <article class="card membership-option membership-full">
+          {% if preferred_plan == "full" %}<p class="membership-choice">{{ gettext("Your selection") }}</p>{% endif %}
           <h2>{{ gettext("Full Access") }}</h2>
           <dl class="membership-limits">
             <div><dt>{{ gettext("Drills") }}</dt><dd>{{ gettext("Unlimited") }}</dd></div>
             <div><dt>{{ gettext("Practice plans") }}</dt><dd>{{ gettext("Unlimited") }}</dd></div>
           </dl>
           <ul class="membership-features">
-            <li>{{ gettext("Draw and edit on the rink") }}</li>
-            <li>{{ gettext("Present plans in fullscreen") }}</li>
-            <li>{{ gettext("Share, receive, and copy practice plans") }}</li>
-            <li>{{ gettext("Export drills and plans") }}</li>
+            {{ shared_features() }}
+            <li>{{ gettext("Export drill PDFs without a public QR code") }}</li>
+            <li>{{ gettext("Generate drill diagrams and coaching notes with AI") }}</li>
+            <li>{{ gettext("Translate drill descriptions between English and French with AI") }}</li>
           </ul>
-          {% if user.tier != "full" %}
+          {% if not user %}
+          <p class="membership-note">{{ gettext("A promotion code is required to activate Full Access.") }}</p>
+          <a class="button-link primary" href="{{ url_for('pages.register', next='/membership?plan=full') }}">{{ gettext("Get Full Access") }}</a>
+          {% elif user.tier != "full" %}
           <form id="promotion-form" class="promotion-form" method="post">
             <label for="promotion-code">{{ gettext("Promotion code") }}</label>
             <div class="actions">
@@ -49,17 +75,18 @@
             <p id="promotion-status" class="status" role="status"></p>
           </form>
           <button id="choose-full-plan" class="primary" type="button" disabled>{{ gettext("Choose Full Access") }}</button>
+          {% else %}
+          <p id="current-full-plan" class="membership-current">{{ gettext("Current plan") }}</p>
           {% endif %}
-          <p id="current-full-plan" class="membership-current" {% if user.tier != "full" %}hidden{% endif %}>{{ gettext("Current plan") }}</p>
         </article>
       </div>
     </section>
 {% endblock %}
 
 {% block dialogs %}
-{% include "self_delete.html" %}
+{% if user %}{% include "self_delete.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{{ url_for('web_asset', filename='account.js') }}"></script>
+{% if user %}<script type="module" src="{{ url_for('web_asset', filename='account.js') }}"></script>{% endif %}
 {% endblock %}
