@@ -84,7 +84,7 @@
                 <button id="add-curve-point" type="button" aria-pressed="false" hidden>{{ gettext("Add control point") }}</button><button id="remove-curve-point" type="button" aria-pressed="false" hidden>{{ gettext("Remove control point") }}</button><button id="remove" type="button">{{ gettext("Delete") }}</button></div>
             </div>
             <div class="ice-wrap"><div class="rink-surface" style="--rink-width: {{ rink_width }}; --rink-height: {{ rink_height }}"><canvas id="rink" width="{{ rink_width }}" height="{{ rink_height }}" aria-label="{{ gettext('Interactive hockey rink') }}" aria-describedby="hint" tabindex="0"></canvas><span id="marker-rotation" role="group" aria-label="{{ gettext('Marker rotation') }}" hidden><span id="mobile-rotation-label"></span><button type="button" data-rotation="-15" aria-label="{{ gettext('Rotate 15 degrees counterclockwise') }}" title="{{ gettext('Rotate 15° counterclockwise') }}">⟲</button> <button type="button" data-rotation="15" aria-label="{{ gettext('Rotate 15 degrees clockwise') }}" title="{{ gettext('Rotate 15° clockwise') }}">⟳</button></span></div></div>
-            <script>
+            <script nonce="{{ g.script_nonce }}">
               {
                 const surface = document.getElementById('rink').parentElement;
                 surface.style.setProperty('--rink-top', surface.getBoundingClientRect().top + window.scrollY + 'px');

@@ -62,9 +62,9 @@ source. To compile locally, run `uv run --locked python -m hockeyplanner.compile
 - Enter a name and description. Click **Save Drill** to add the drill to the library or update the saved version.
 - Use **PNG** or **PDF** to download the rink diagram with the drill name and description.
 
-The application stores drills and plans in `data/hockeyplanner.sqlite3` on the machine running the server. Data is private to each account and remains available after you close the browser or restart the server. The first account created inherits the existing server library, including practice plans. Create that account on the computer before enabling network access. If you previously saved drills in your browser, open the updated app using the same address and browser profile to import those records into SQLite.
+The application stores drills and plans in `data/hockeyplanner.sqlite3` on the machine running the server. Data is private to each account and remains available after you close the browser or restart the server. The first account created inherits the existing server library, including practice plans. Create that account on the computer before enabling network access. If you previously saved drills in your browser, open the updated app using the same address and browser profile and confirm ownership before importing records into the displayed account. Declining leaves the original browser data intact.
 
-To access the same library from your phone, run `uv run hockeyplanner --host 0.0.0.0` on the computer and open `http://<computer-ip>:8000` on a phone connected to the same network. Sign in with the same account to access your data. The local server uses HTTP. On public networks, serve the application through an HTTPS proxy and start it with `--secure-cookies`.
+To access the same library from your phone, run `uv run hockeyplanner --host 0.0.0.0` on the computer and open `http://<computer-ip>:8000` on a phone connected to the same network. Sign in with the same account to access your data. The local development server uses HTTP. The container listens on 0.0.0.0:8000 and requires HTTPS for cookies, including when a reverse proxy terminates TLS. On public networks, serve the application through an HTTPS proxy and start it with `--secure-cookies`.
 
 ## Browse drills and plans
 
@@ -125,7 +125,7 @@ Keep the `.env` file private. It is excluded from Git.
 
 ## Google Analytics 4
 
-Set `HOCKEYPLANNER_GA_MEASUREMENT_ID` in `.env` to your web stream's Measurement ID (for example, `G-XXXXXXXXXX`), then restart the app. The integration sends page views for sign-in, registration, the blank editor, the library, practice plans, and membership. It skips links with query parameters, individual drill URLs, shared previews, account settings, and email confirmation or password reset pages.
+Set `HOCKEYPLANNER_GA_MEASUREMENT_ID` in `.env` to your web stream's Measurement ID (for example, `G-XXXXXXXXXX`), then restart the app. Analytics runs only for signed-out visitors on the home and membership pages without query parameters or URL fragments.
 
 For Google Tag Manager, set `HOCKEYPLANNER_GTM_CONTAINER_ID` to your `GTM-…` container ID. On the same eligible pages, the app loads that container at the top of the HTML head instead of the direct GA4 integration. Configure and publish the GA4 tag in the container.
 

@@ -1165,6 +1165,36 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(admin.delete(path), 204)
         self.assert_status(admin.delete(path), 404)
 
+    def test_private_pages_and_secure_sessions(self):
+        with patch.dict(os.environ, {"HOCKEYPLANNER_GTM_CONTAINER_ID": "GTM-TEST1234"}):
+            client = self.create_app(secure_cookies=True).test_client()
+        self.account("coach")
+        self.assertTrue(self.sessions.kw["bind"].hide_parameters)
+        for path in ("/", "/membership"):
+            page = client.get(path)
+            self.assertIn("GTM-TEST1234", page.text)
+            self.assertIn("googletagmanager.com", page.headers["Content-Security-Policy"])
+        login = client.post("/api/login", json={"identifier": "coach", "password": PASSWORD})
+        self.assert_status(login, 204)
+        for flag in ("Secure", "HttpOnly", "SameSite=Strict"):
+            self.assertIn(flag, login.headers["Set-Cookie"])
+        for path in ("/editor", "/drills", "/plans", "/account", "/membership"):
+            page = client.get(path)
+            self.assert_status(page, 200)
+            self.assertNotIn("GTM-TEST1234", page.text)
+            policy = page.headers["Content-Security-Policy"]
+            self.assertIn("frame-ancestors 'none'", policy)
+            self.assertNotIn("googletagmanager.com", policy)
+            self.assertEqual(page.headers["X-Content-Type-Options"], "nosniff")
+            if path == "/editor":
+                nonce = re.search(r'<script nonce="([^"]+)"', page.text)[1]
+                self.assertIn(f"'nonce-{nonce}'", policy)
+                self.assertNotIn(nonce, client.get(path).text)
+        logout = client.post("/api/logout")
+        self.assertIn("Secure", logout.headers["Set-Cookie"])
+        for path in ("/login", "/register", "/membership?plan=full", "/?next=/account"):
+            self.assertNotIn("GTM-TEST1234", client.get(path).text)
+
     def test_welcome_page_and_protected_library(self):
         client = self.create_app().test_client()
         self.account("coach")

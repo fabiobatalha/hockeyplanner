@@ -6,7 +6,7 @@ import time
 from threading import Lock
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, g, jsonify, make_response, request
+from flask import Blueprint, Response, abort, current_app, g, jsonify, make_response, request
 from flask_babel import gettext
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
@@ -110,7 +110,6 @@ def create_api(
     sharing: Sharing,
     confirmations: EmailConfirmations,
     resets: PasswordResets,
-    secure_cookies: bool,
     worker_health: WorkerHealth,
     promotions: Promotions,
     system_health: SystemHealth,
@@ -331,7 +330,7 @@ def create_api(
             "path": "/",
             "httponly": True,
             "samesite": "Strict",
-            "secure": secure_cookies or request.is_secure,
+            "secure": current_app.config["SESSION_COOKIE_SECURE"] or request.is_secure,
         }
         if token:
             response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_AGE, **options)

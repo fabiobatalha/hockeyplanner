@@ -422,9 +422,13 @@ def database_engine(target: Path | URL) -> Engine:
     if isinstance(target, Path):
         target.parent.mkdir(parents=True, exist_ok=True)
         return create_engine(
-            URL.create("sqlite", database=str(target)), connect_args={"autocommit": False}
+            URL.create("sqlite", database=str(target)),
+            hide_parameters=True,
+            connect_args={"autocommit": False},
         )
-    return create_engine(target, pool_pre_ping=True, connect_args={"connect_timeout": 5})
+    return create_engine(
+        target, hide_parameters=True, pool_pre_ping=True, connect_args={"connect_timeout": 5}
+    )
 
 
 def open_database(target: Path | URL) -> sessionmaker[Session]:

@@ -3542,3 +3542,12 @@ msgstr "Obtenir l’accès complet"
 
 msgid "Your selection"
 msgstr "Votre choix"
+
+#: web/library.js
+#, python-format
+msgid "Import older drills and plans from this browser into the account %(username)s? Only continue if these records belong to you."
+msgstr "Importer les anciens exercices et plans de ce navigateur dans le compte %(username)s ? Continuez uniquement si ces données vous appartiennent."
+
+#: src/hockeyplanner/templates/editor_ai.html
+msgid "AI requests send drill content and attachments to OpenAI. Leave out personal information, especially players’ names and photos."
+msgstr "Les demandes à l’IA transmettent le contenu des exercices et les pièces jointes à OpenAI. Évitez les renseignements personnels, surtout les noms et les photos des joueurs."

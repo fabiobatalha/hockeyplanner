@@ -55,7 +55,7 @@ def create_pages(
     measurement_id = getenv("HOCKEYPLANNER_GA_MEASUREMENT_ID", "").strip()
     if not re.fullmatch(r"G-[A-Z0-9]{4,20}", measurement_id):
         measurement_id = ""
-    tracked_pages = {"welcome", "login", "register", "editor", "drills", "plans", "membership"}
+    tracked_pages = {"welcome", "membership"}
 
     @pages.before_request
     def load_account():
@@ -64,7 +64,6 @@ def create_pages(
     @pages.after_request
     def private_page(response):
         response.cache_control.no_store = True
-        response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
     def render(page, title, **context):
@@ -76,7 +75,13 @@ def create_pages(
         if user and user.email and user.tier != "pending":
             counts = library.counts(user.id)
             counts["groups"] = practice_groups.count(user.id)
-        tracked = page in tracked_pages and not request.query_string and not request.view_args
+        tracked = (
+            user is None
+            and page in tracked_pages
+            and not request.query_string
+            and not request.view_args
+        )
+        g.allow_analytics = tracked and bool(tag_manager_id or measurement_id)
         return render_template(
             f"{page}.html",
             page=page,
@@ -221,7 +226,7 @@ def create_pages(
             language,
             max_age=365 * 24 * 60 * 60,
             httponly=True,
-            secure=request.is_secure,
+            secure=current_app.config["SESSION_COOKIE_SECURE"] or request.is_secure,
             samesite="Lax",
         )
         return response

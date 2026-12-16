@@ -1,6 +1,7 @@
 import { gettext, ngettext } from './i18n.js'
 import { navigateWithMessage, showActionMessage } from './action-message.js'
 import { request } from './http.js'
+import { clearAccountStorage } from './account-storage.js'
 import { appUrl } from './urls.js'
 import { addPasswordVisibility, checkNewPassword, passwordRequirements } from './password-policy.js'
 
@@ -65,6 +66,7 @@ function setupAccountDeletion() {
     status.textContent = gettext('Deleting your account…')
     try {
       await request('account', 'DELETE', { password: password.value })
+      clearAccountStorage()
       form.reset()
       navigateWithMessage(appUrl('login'), gettext('Your account was permanently deleted.'))
     } catch (error) {

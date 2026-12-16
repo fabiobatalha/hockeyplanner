@@ -10,6 +10,7 @@
     <div class="ai-drill-body">
       {% if ai_drill_available %}
       <form id="ai-drill-form" class="ai-drill-form" method="post" enctype="multipart/form-data">
+        <p id="ai-privacy">{{ gettext("AI requests send drill content and attachments to OpenAI. Leave out personal information, especially players’ names and photos.") }}</p>
         <label for="ai-drill-languages">{{ gettext("Description languages") }}</label>
         <select id="ai-drill-languages"></select>
         <div id="ai-generation-settings">
@@ -20,7 +21,7 @@
               <button id="ai-drill-remove-image" type="button" aria-label="{{ gettext('Remove image') }}" title="{{ gettext('Remove image') }}">×</button>
             </div>
             <textarea id="ai-drill-prompt" name="prompt" rows="4" maxlength="2500"
-                      aria-describedby="ai-drill-help"
+                      aria-describedby="ai-privacy ai-drill-help"
                       placeholder="{{ gettext('e.g. Half-ice U11 passing drill with one goalie and three cones') }}"></textarea>
             <button id="ai-drill-attach-image" type="button">
               <span aria-hidden="true">+</span> {{ gettext("Attach a reference image") }}

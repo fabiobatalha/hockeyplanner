@@ -1,3 +1,4 @@
+import { gettext } from './i18n.js'
 import { request as apiRequest } from './http.js'
 
 async function request(...args) {
@@ -62,6 +63,8 @@ export async function importLegacyLibrary() {
     }
   }
   if (!hasRecords) return
+  const username = document.getElementById('account-name-label')?.textContent
+  if (!username || !confirm(gettext('Import older drills and plans from this browser into the account %(username)s? Only continue if these records belong to you.', { username }))) return
   await request('library/import', 'POST', legacy)
   try {
     localStorage.setItem(migrationKey, 'done')

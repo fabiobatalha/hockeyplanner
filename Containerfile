@@ -23,4 +23,4 @@ USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/account', timeout=3).close()"]
-CMD ["gunicorn", "--bind=0.0.0.0:8000", "--workers=1", "--threads=4", "hockeyplanner:create_app()"]
+CMD ["gunicorn", "--bind=0.0.0.0:8000", "--workers=1", "--threads=4", "hockeyplanner:create_app(secure_cookies=True)"]

@@ -1,6 +1,7 @@
 import { gettext } from './i18n.js'
 import { restoreActionMessage, showActionMessage } from './action-message.js'
 import { request } from './http.js'
+import { clearAccountStorage } from './account-storage.js'
 import { appUrl } from './urls.js'
 
 // Email links sent before the route migration remain valid until their token expires.
@@ -16,6 +17,7 @@ signOut?.addEventListener('click', async () => {
   signOut.disabled = true
   try {
     await request('logout', 'POST')
+    clearAccountStorage()
     location.replace(appUrl('login'))
   } catch {
     signOut.disabled = false

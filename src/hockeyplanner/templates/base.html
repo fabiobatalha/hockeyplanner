@@ -1,15 +1,8 @@
 <!doctype html>
 <html lang="{{ language }}">
 <head>
-{% if tag_manager_id %}
-  <script async src="https://www.googletagmanager.com/gtm.js?id={{ tag_manager_id }}" referrerpolicy="no-referrer"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag('js', new Date());
-  </script>
-{% elif analytics_id %}
-  <script type="module" src="{{ url_for('web_asset', filename='analytics.js') }}" id="google-analytics" data-measurement-id="{{ analytics_id }}"></script>
+{% if tag_manager_id or analytics_id %}
+  <script type="module" src="{{ url_for('web_asset', filename='analytics.js') }}" id="google-analytics" data-measurement-id="{{ analytics_id }}" data-container-id="{{ tag_manager_id }}"></script>
 {% endif %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

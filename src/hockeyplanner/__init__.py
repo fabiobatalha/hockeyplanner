@@ -4,8 +4,9 @@ import argparse
 from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
+from secrets import token_urlsafe
 
-from flask import Flask, render_template, request, url_for
+from flask import Flask, g, render_template, request, url_for
 from flask_babel import Babel, gettext
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
@@ -51,6 +52,42 @@ def create_app(
 
     app = Flask(__name__, static_folder=str(web), static_url_path="/static")
     public_root = public_base_url()
+
+    app.config["SESSION_COOKIE_SECURE"] = secure_cookies
+
+    @app.before_request
+    def script_nonce():
+        g.script_nonce = token_urlsafe(24)
+
+    @app.after_request
+    def security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if response.mimetype == "text/html":
+            scripts = f"script-src 'self' 'nonce-{g.script_nonce}'"
+            connections = "connect-src 'self'"
+            images = "img-src 'self' data: blob:"
+            if g.get("allow_analytics"):
+                scripts += " https://www.googletagmanager.com"
+                google = " https://*.google-analytics.com https://*.analytics.google.com"
+                google += " https://*.googletagmanager.com"
+                connections += google
+                images += google
+            response.headers["Content-Security-Policy"] = "; ".join(
+                [
+                    "default-src 'self'",
+                    "object-src 'none'",
+                    "base-uri 'none'",
+                    "frame-ancestors 'none'",
+                    "form-action 'self'",
+                    "style-src 'self' 'unsafe-inline'",
+                    scripts,
+                    connections,
+                    images,
+                ]
+            )
+        return response
 
     @app.context_processor
     def public_link_context():
@@ -98,7 +135,6 @@ def create_app(
             sharing,
             confirmations,
             PasswordResets(sessions, send_password_reset, email_tasks, failures),
-            secure_cookies,
             WorkerHealth(sessions),
             Promotions(sessions),
             system_health,
@@ -160,7 +196,6 @@ def create_app(
             )
             response.mimetype = "text/html"
         response.cache_control.no_store = True
-        response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
     return app
