@@ -21,6 +21,7 @@
     <p id="registration-policies" class="auth-hint">
       <a href="{{ url_for('pages.privacy') }}" target="_blank" rel="noopener">{{ gettext("Review the terms of use and privacy policy before creating your account.") }}</a>
     </p>
+    {% include "turnstile.html" %}
     <button id="auth-submit" class="primary auth-submit" type="submit" aria-describedby="registration-policies" disabled>{{ gettext("Create account") }}</button>
   </form>
   <div class="auth-card-footer">

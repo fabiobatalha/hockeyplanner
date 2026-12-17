@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .accounts import AccountNotFound, AdministrationDenied
 from .database import (
+    ContentHold,
+    DrillShare,
     DrillShareLink,
     FreePlanLimits,
     GroupPlanShare,
@@ -62,10 +64,41 @@ class StationOverlap(Exception):
     pass
 
 
+def visible_platform():
+    return (
+        ~select(ContentHold.item)
+        .where(
+            ContentHold.kind == "platform",
+            ContentHold.owner == PublishedPlatformDrill.owner_public_id,
+            ContentHold.item == PublishedPlatformDrill.drill_id,
+        )
+        .exists()
+    )
+
+
+def visible_shared_item(kind):
+    return (
+        ~select(ContentHold.item)
+        .where(
+            ContentHold.kind == kind,
+            ContentHold.owner == UserPublicIdentity.public_id,
+            ContentHold.item == LibraryRecord.id,
+        )
+        .exists()
+    )
+
+
+def on_hold(session, owner_id, kind, item):
+    owner = session.get(UserPublicIdentity, owner_id)
+    return owner and session.get(ContentHold, (kind, owner.public_id, item)) is not None
+
+
 def published_platform_drills(session: Session):
     """Read published drills in the stable ordering shared by both libraries."""
     return session.scalars(
-        select(PublishedPlatformDrill).order_by(
+        select(PublishedPlatformDrill)
+        .where(visible_platform())
+        .order_by(
             PublishedPlatformDrill.source_revision.desc(),
             PublishedPlatformDrill.drill_id,
         )
@@ -240,7 +273,7 @@ class Library:
             )
             counts = {collection: count for collection, count in rows}
             counts["platform_drills"] = session.scalar(
-                select(func.count()).select_from(PublishedPlatformDrill)
+                select(func.count()).select_from(PublishedPlatformDrill).where(visible_platform())
             )
             return counts
 
@@ -340,7 +373,7 @@ class Library:
             if access is not None and not access.enabled:
                 raise AccountNotFound
             record = self._drill_record(session, owner_id, drill_id)
-            if record is None:
+            if record is None or on_hold(session, owner_id, "drills", drill_id):
                 raise PlatformDrillNotFound
             if self._published_for_source(session, owner_id, drill_id):
                 return "published"
@@ -486,7 +519,7 @@ class Library:
     def platform_link(self, owner_id: UUID, drill_id: str) -> str:
         with self.sessions() as session:
             record = session.get(PublishedPlatformDrill, (owner_id, drill_id))
-            if record is None:
+            if record is None or session.get(ContentHold, ("platform", owner_id, drill_id)):
                 raise PlatformDrillNotFound
             return record.token
 
@@ -507,7 +540,7 @@ class Library:
         with self.sessions.begin() as session:
             lock_library(session, user_id)
             source = session.get(PublishedPlatformDrill, (owner_id, drill_id))
-            if source is None:
+            if source is None or session.get(ContentHold, ("platform", owner_id, drill_id)):
                 raise PlatformDrillNotFound
             existing = session.scalar(
                 select(LibraryRecord).where(
@@ -628,6 +661,11 @@ class Library:
                     )
                 )
         if collection == "drills" and payload is None:
+            session.execute(
+                delete(DrillShare).where(
+                    DrillShare.owner_id == owner_id, DrillShare.drill_id == record_id
+                )
+            )
             session.execute(
                 delete(DrillShareLink).where(
                     DrillShareLink.owner_id == owner_id,

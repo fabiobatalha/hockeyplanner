@@ -123,6 +123,43 @@ Keep the `.env` file private. It is excluded from Git.
 | `HOCKEYPLANNER_SMTP_PORT` | Defaults to `587` for STARTTLS and `465` for implicit TLS. |
 | `HOCKEYPLANNER_SMTP_USERNAME`, `HOCKEYPLANNER_SMTP_PASSWORD` | Credentials for an authenticated SMTP server. |
 
+## Security reports
+
+Edit `src/hockeyplanner/security.txt` to update the public contact or expiry date.
+The app replaces `{public_root}` with the configured public URL including its trailing
+slash. Rebuild and redeploy the container after editing the file.
+
+The public contact at `/.well-known/security.txt` points to `/security-report` and
+`/security-policy`. Review the contact information and renew the expiry in
+`pages.py` before 2027-11-30. Keep the public URL on HTTPS.
+Only the enabled `admin` account with Power User privileges can open
+`/admin/security-reports`. The app stores messages in the application database
+and queues an alert containing only the dashboard URL to that account’s email
+when available. Only the administrator can view and retry failed security alerts
+under **Administration → Database and email → Failed emails**. Check the inbox
+even if email delivery fails. SMTP operations use a 30-second timeout. A timeout
+or disconnect before submission allows up to three attempts in total. Uncertain
+deliveries cannot be retried from the dashboard. Reports and internal
+notes remain stored until removed by the database operator.
+
+The form uses Turnstile when configured and allows five attempts per client
+address per ten minutes per application process. The proxy may share one address
+across clients. The form, policy and dashboard use noindex and are omitted from
+the sitemap. The contact file remains public.
+
+## Cloudflare Turnstile
+
+In Cloudflare, allow the exact hostname in `HOCKEYPLANNER_PUBLIC_URL` for your widget.
+In the ignored local `.env` file set `HOCKEYPLANNER_TURNSTILE_SITE_KEY` and
+`HOCKEYPLANNER_TURNSTILE_SECRET_KEY` without quotes. Refresh the Podman secrets and recreate
+the pod as described below. Both values empty disables Turnstile for local development.
+Supplying only one value prevents startup. Never put real values in `.env-template`.
+
+Registration and password reset requests require verification. Sign-in requires it after
+three failures within the existing one-minute window per client address and application
+process. Clients behind a reverse proxy may share that address. The server checks the
+widget action and hostname and rejects protected requests if verification is unavailable.
+
 ## Google Analytics 4
 
 Set `HOCKEYPLANNER_GA_MEASUREMENT_ID` in `.env` to your web stream's Measurement ID (for example, `G-XXXXXXXXXX`), then restart the app. Analytics runs only for signed-out visitors on the home and membership pages without query parameters or URL fragments.

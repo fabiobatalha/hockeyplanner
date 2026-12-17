@@ -12,7 +12,7 @@
     color: #10223d;
   }
   @top-right {
-    content: "Version 1.0";
+    content: "Version 1.1";
     border-bottom: 1px solid #b9c8d9;
     vertical-align: bottom;
     padding-bottom: .11in;
@@ -20,7 +20,7 @@
     color: #bd1931;
   }
   @bottom-left {
-    content: "Dernière mise à jour : 8 décembre 2026";
+    content: "Dernière mise à jour : 16 décembre 2026";
     border-top: 1px solid #b9c8d9;
     vertical-align: top;
     padding-top: .11in;

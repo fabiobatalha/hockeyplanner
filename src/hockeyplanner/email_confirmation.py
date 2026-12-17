@@ -37,6 +37,7 @@ from .models import ConfirmEmail, EmailUpdate, Registration
 from .public_urls import public_base_url
 
 CONFIRMATION_AGE = 30 * 60
+SMTP_TIMEOUT_SECONDS = 30
 
 
 class ConfirmationError(Exception):
@@ -135,9 +136,9 @@ def send_email(
             sending = False
             try:
                 client = (
-                    smtplib.SMTP_SSL(host, port, timeout=6, context=context)
+                    smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT_SECONDS, context=context)
                     if mode == "ssl"
-                    else smtplib.SMTP(host, port, timeout=6)
+                    else smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT_SECONDS)
                 )
                 with client:
                     if mode == "starttls":

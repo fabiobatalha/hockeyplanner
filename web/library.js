@@ -85,18 +85,6 @@ export function updateAccount(id, changes) {
   return request('admin/users/' + encodeURIComponent(id), 'PUT', changes)
 }
 
-export function readPlanRecipients(planId) {
-  return request('plans/' + encodeURIComponent(planId) + '/shares')
-}
-
-export function sharePracticePlan(planId, username) {
-  return request('plans/' + encodeURIComponent(planId) + '/shares', 'POST', { username })
-}
-
-export function revokePlanShare(planId, recipientId) {
-  return request('plans/' + encodeURIComponent(planId) + '/shares/' + encodeURIComponent(recipientId), 'DELETE')
-}
-
 export function readSharedPlans() {
   return request('shared-plans')
 }
@@ -119,14 +107,6 @@ export function readPlanLink(planId) {
 
 export function readReceivedPlanLink(ownerId, planId) {
   return request(sharedPlanPath(ownerId, planId) + '/link')
-}
-
-export function createPlanLink(planId) {
-  return request('plans/' + encodeURIComponent(planId) + '/link', 'PUT')
-}
-
-export function disablePlanLink(planId) {
-  return request('plans/' + encodeURIComponent(planId) + '/link', 'DELETE')
 }
 
 export function drillShareLink(drillId, method = 'GET') {

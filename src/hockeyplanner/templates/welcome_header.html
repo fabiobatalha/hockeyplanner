@@ -5,15 +5,12 @@
     </a>
     <nav aria-label="{{ gettext('Explore Hockey Planner') }}">
       <div class="welcome-links">
-        {% if page != 'login' %}<a href="{{ url_for('pages.index') }}">{{ gettext("Home") }}</a>{% endif %}
         <a href="{{ url_for('pages.public_drills') }}"{% if page == 'public_drills' %} aria-current="page"{% endif %}>{{ gettext("Drill Library") }}</a>
         <a href="{{ url_for('pages.membership') }}"{% if page == 'membership' %} aria-current="page"{% endif %}>{{ gettext("Plans") }}</a>
         <a href="{{ url_for('pages.index') if page != 'welcome' else '' }}#about">{{ gettext("About us") }}</a>
       </div>
-      {% if page == 'login' %}
-      <a class="welcome-back-home" href="{{ url_for('pages.index') }}"><span aria-hidden="true">←</span> {{ gettext("Home") }}</a>
-      {% else %}
-      <a class="welcome-sign-in" href="{{ url_for('pages.login', next='/membership' if page == 'membership' else next_path or None) }}">{{ gettext("Sign in") }} <span aria-hidden="true">↗</span></a>
+      {% if page != 'login' %}
+      <a class="welcome-sign-in" href="{{ url_for('pages.login', next=next_path or None) }}">{{ gettext("Sign in") }} <span aria-hidden="true">↗</span></a>
       {% if page in ('welcome', 'public_drills', 'membership') %}
       <a class="welcome-register" href="{{ url_for('pages.register', next='/membership?plan=free') }}">{{ gettext("Get started free") }}</a>
       {% endif %}

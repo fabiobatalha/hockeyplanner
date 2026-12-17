@@ -182,8 +182,16 @@ class AccountUpdate(BaseModel):
 
     role: AccountRole
     enabled: bool
+    revoke_public_links: bool = False
+    revoke_shares: bool = False
     tier: Literal["free", "full"] | None = None
     expires_on: Annotated[date, Field(strict=False)] | None = None
+
+    @model_validator(mode="after")
+    def validate_suspension(self) -> Self:
+        if self.enabled and (self.revoke_public_links or self.revoke_shares):
+            raise ValueError("Revocation requires suspension.")
+        return self
 
 
 class SubscriptionExpiration(BaseModel):

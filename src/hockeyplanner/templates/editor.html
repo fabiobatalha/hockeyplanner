@@ -40,11 +40,7 @@
           {% if not demo %}<button id="preview-drill" type="button" disabled>{{ gettext("Preview drill") }}</button>{% endif %}
           <button id="save-copy" type="button" {% if editorial or not drill or not drill.id %}hidden{% endif %} disabled>{{ gettext("Save a Copy") }}</button>
           {% if user and not demo and not editorial %}
-          {% set publication_help = gettext("This drill will be published in the public drill library after approval by the platform editorial team.") %}
-          <button id="share-platform" type="button" data-publication="{{ publication }}" aria-describedby="publish-platform-help" disabled>
-            {{ gettext("Pending editorial review") if publication == 'pending' else gettext("Published on Platform") if publication == 'published' else gettext("Share with the platform") }}
-          </button>
-          <span id="publish-platform-help" hidden>{{ publication_help }}</span>
+          <button id="share-platform" type="button" aria-haspopup="dialog" disabled>{{ gettext("Share") }}</button>
           {% endif %}
           <button id="save" class="primary" type="button" disabled>{{ (gettext("Continue to save") if user else gettext("Create an account to save")) if demo else (gettext('Update Drill') if drill and drill.id else gettext('Save Drill')) }}</button>
         </div>
@@ -54,7 +50,7 @@
             <input id="pdf-public-link" type="checkbox" aria-describedby="pdf-link-help" disabled>
             {{ gettext("Add a public QR link to the PDF") }}
           </label>
-          <p id="pdf-link-help">{{ gettext("Save the drill first. Anyone with the QR code can view the saved drill.") }}</p>
+          <p id="pdf-link-help">{{ gettext("Exporting the PDF creates or reuses a public link. Manage it under Share.") }}</p>
         </div>
         {% endif %}
       </section>
@@ -156,6 +152,7 @@
 {% endblock %}
 
 {% block dialogs %}
+{% if user and not demo and not editorial %}{% with sharing_plan=false %}{% include "sharing_dialog.html" %}{% endwith %}{% endif %}
 {% include "plan_limit.html" %}
 {% set local_drill_preview_exports = not demo and not editorial %}
 {% include "plan_viewer.html" %}

@@ -4,7 +4,7 @@ import { gettext } from './i18n.js'
 import { exportTrainingPlan } from './export.js'
 import { readLibrary } from './library.js'
 import { choosePlanPdfFormat } from './plan-pdf-format.js'
-import { setupPlanSharing } from './plan-sharing.js'
+import { sharePlan } from './sharing-dialog.js'
 import { presentPlan } from './plan-viewer.js'
 import { appUrl } from './urls.js'
 
@@ -16,7 +16,6 @@ const choice = get('group-plan-choice')
 const workspace = get('groups-workspace')
 const editor = get('group-editor')
 const groupName = get('group-name')
-const openSharing = setupPlanSharing()
 const query = new URLSearchParams(location.search)
 let groupId = query.get('group')
 let preselectedPlan = query.get('plan')
@@ -154,7 +153,7 @@ function renderGroup() {
     actions.append(edit, actionButton(gettext('View Fullscreen'), async () => {
       const current = await request(path)
       presentPlan(current.name, current.activities)
-    }), actionButton(gettext('Share by link'), () => openSharing(
+    }), actionButton(gettext('Share by link'), () => sharePlan(
       plan, plan.owner_id === accountId ? undefined : async () => ({ token: (await request(path)).share_token }),
     )), actionButton(gettext('Print PDF'), async () => {
       const format = await choosePlanPdfFormat()
@@ -169,6 +168,15 @@ function renderGroup() {
       await request(path, 'DELETE')
       await load()
     }, gettext('Remove this plan from the group? The owner will keep it.')))
+    if (plan.owner_id !== accountId) {
+      const report = document.createElement('a')
+      report.className = 'button-link'
+      report.textContent = gettext('Report this content')
+      const target = appUrl('report-content')
+      target.hash = new URLSearchParams({ owner: plan.owner_id, plan: plan.id, group: group.id })
+      report.href = target
+      actions.append(report)
+    }
     row.append(name, actions)
     return row
   })

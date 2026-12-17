@@ -1,24 +1,28 @@
 {% extends "base.html" %}
 
-{% macro document_download(title, description, endpoint) %}
-{% set pdf_language = 'fr' if language == 'fr-CA' else 'en' %}
+{% macro policy_card(title, description, href, label) %}
 <div class="card privacy-download">
   <div>
     <h2>{{ title }}</h2>
     <p>{{ description }}</p>
   </div>
-  <a class="button-link primary" href="{{ url_for(endpoint, language=pdf_language) }}" hreflang="{{ language }}" aria-label="{{ gettext('Download PDF') }} — {{ title }}">{{ gettext("Download PDF") }}</a>
+  <a class="button-link primary" href="{{ href }}" hreflang="{{ language }}" aria-label="{{ label }} — {{ title }}">{{ label }}</a>
 </div>
 {% endmacro %}
 
 {% block content %}
+{% set pdf_language = 'fr' if language == 'fr-CA' else 'en' %}
 <section class="privacy-page" aria-labelledby="privacy-title">
   <h1 id="privacy-title">{{ title }}</h1>
-  {{ document_download(gettext("Privacy policy"),
+  <p class="policy-release">{{ gettext("Version 1.1 · December 16, 2026") }}<br>{{ gettext("The privacy policy and terms of use now explain content reporting, moderation and access logs.") }}</p>
+  {{ policy_card(gettext("Privacy policy"),
     gettext("Learn how Hockey Planner collects, uses and protects your personal information."),
-    'pages.privacy_pdf') }}
-  {{ document_download(gettext("Terms of use"),
+    url_for('pages.privacy_pdf', language=pdf_language), gettext('Download PDF')) }}
+  {{ policy_card(gettext("Terms of use"),
     gettext("Review the rules for using Hockey Planner, sharing content and publishing drills."),
-    'pages.terms_pdf') }}
+    url_for('pages.terms_pdf', language=pdf_language), gettext('Download PDF')) }}
+  {{ policy_card(gettext("Security disclosure policy"),
+    gettext("Learn how to report a security issue privately and what to include in your report."),
+    url_for('pages.security_policy'), gettext("Read policy")) }}
 </section>
 {% endblock %}

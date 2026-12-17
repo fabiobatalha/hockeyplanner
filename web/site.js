@@ -25,3 +25,13 @@ signOut?.addEventListener('click', async () => {
   }
 })
 restoreActionMessage()
+
+const notice = document.querySelector('button[data-notice]')
+notice?.addEventListener('click', async () => {
+  try {
+    await request('notices/' + notice.dataset.notice + '/acknowledge', 'POST')
+    notice.closest('aside').remove()
+  } catch (error) {
+    showActionMessage(error.message)
+  }
+})

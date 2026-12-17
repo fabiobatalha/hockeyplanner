@@ -27,12 +27,15 @@ from .i18n import (
     request_language,
 )
 from .library import Library
+from .moderation import Moderation
 from .pages import create_pages
 from .password_reset import PasswordResets, smtp_password_reset
 from .promotions import Promotions
 from .public_urls import public_base_url
+from .security_reports import SecurityReports
 from .sharing import Sharing
 from .system_health import SystemHealth
+from .turnstile import Turnstile
 from .worker_health import WorkerHealth
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -52,22 +55,40 @@ def create_app(
 
     app = Flask(__name__, static_folder=str(web), static_url_path="/static")
     public_root = public_base_url()
+    turnstile = Turnstile(public_root)
+    app.config["TURNSTILE_SITE_KEY"] = turnstile.site_key
 
     app.config["SESSION_COOKIE_SECURE"] = secure_cookies
 
     @app.before_request
     def script_nonce():
         g.script_nonce = token_urlsafe(24)
+        g.noindex = request.path in {
+            "/report-content",
+            "/admin/moderation",
+            "/api/content-reports",
+            "/api/admin/moderation",
+            "/security-report",
+            "/security-policy",
+            "/admin/security-reports",
+            "/api/security-reports",
+        } or request.path.startswith("/api/admin/security-reports/")
 
     @app.after_request
     def security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        if g.get("noindex"):
+            response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
         if response.mimetype == "text/html":
             scripts = f"script-src 'self' 'nonce-{g.script_nonce}'"
             connections = "connect-src 'self'"
             images = "img-src 'self' data: blob:"
+            frames = "frame-src 'self'"
+            if g.get("turnstile_key"):
+                scripts += " https://challenges.cloudflare.com"
+                frames += " https://challenges.cloudflare.com"
             if g.get("allow_analytics"):
                 scripts += " https://www.googletagmanager.com"
                 google = " https://*.google-analytics.com https://*.analytics.google.com"
@@ -83,6 +104,7 @@ def create_app(
                     "form-action 'self'",
                     "style-src 'self' 'unsafe-inline'",
                     scripts,
+                    frames,
                     connections,
                     images,
                 ]
@@ -117,6 +139,8 @@ def create_app(
     system_health = SystemHealth(sessions)
     email_tasks = EmailTasks(record_delivery=system_health.record_email)
     failures = FailedEmails(sessions)
+    moderation = Moderation(sessions)
+    reports = SecurityReports(sessions, email_tasks, public_root, failures)
     confirmations = EmailConfirmations(sessions, send_confirmation, email_tasks, failures)
     confirmations.cleanup()
     library, accounts, sharing = Library(sessions), Accounts(sessions), Sharing(sessions)
@@ -142,10 +166,15 @@ def create_app(
             groups,
             failures,
             email_tasks,
+            turnstile,
+            reports,
+            moderation,
         )
     )
 
-    app.register_blueprint(create_pages(accounts, library, sharing, groups, public_root))
+    app.register_blueprint(
+        create_pages(accounts, library, sharing, groups, public_root, reports, moderation)
+    )
 
     @app.errorhandler(HTTPException)
     def http_error(error):
@@ -163,11 +192,15 @@ def create_app(
                 )
             )
             response.mimetype = "application/json"
-        elif not request.path.startswith("/static/") and (server_error or code in (401, 404)):
+        elif not request.path.startswith("/static/") and (server_error or code in (401, 403, 404)):
             if code == 401:
                 title = gettext("Sign in required")
                 message = gettext("Sign in to open this page.")
                 action = (gettext("Sign in"), url_for("pages.login", next=request.path))
+            elif code == 403:
+                title = gettext("Access denied")
+                message = gettext("You do not have permission to access this page.")
+                action = None
             elif code == 404:
                 title = gettext("Page not found")
                 message = (
@@ -177,8 +210,17 @@ def create_app(
                 )
                 action = (gettext("Back to Hockey Planner"), url_for("pages.index"))
             else:
-                title = gettext("Something went wrong")
-                message = gettext("Hockey Planner couldn’t load this page. Try again in a moment.")
+                if code == 503:
+                    title = gettext("Service temporarily unavailable")
+                    message = gettext(
+                        "Hockey Planner is temporarily unavailable. "
+                        "Please try again in a few minutes."
+                    )
+                else:
+                    title = gettext("Something went wrong")
+                    message = gettext(
+                        "Hockey Planner couldn’t load this page. Try again in a moment."
+                    )
                 action = (
                     (gettext("Try again"), "")
                     if request.method == "GET"

@@ -41,6 +41,54 @@ class Base(DeclarativeBase):
     pass
 
 
+class ContentHold(Base):
+    __tablename__ = "content_holds"
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    owner: Mapped[UUID] = mapped_column(primary_key=True)
+    item: Mapped[str] = mapped_column(primary_key=True)
+    created: Mapped[int]
+
+
+class ContentReport(Base):
+    __tablename__ = "content_reports"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    kind: Mapped[str]
+    owner: Mapped[UUID]
+    item: Mapped[str]
+    source: Mapped[str]
+    binding: Mapped[str]
+    reason: Mapped[str]
+    created: Mapped[int] = mapped_column(index=True)
+    closed: Mapped[bool] = mapped_column(default=False)
+
+
+class ModerationEvent(Base):
+    __tablename__ = "moderation_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor: Mapped[UUID]
+    kind: Mapped[str]
+    owner: Mapped[UUID] = mapped_column(index=True)
+    item: Mapped[str]
+    action: Mapped[str]
+    reason: Mapped[str]
+    created: Mapped[int]
+    acknowledged: Mapped[bool] = mapped_column(default=False)
+
+
+class SecurityReport(Base):
+    __tablename__ = "security_reports"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    created: Mapped[int] = mapped_column(index=True)
+    category: Mapped[str]
+    email: Mapped[str | None]
+    description: Mapped[str]
+    steps: Mapped[str]
+    status: Mapped[str] = mapped_column(default="new", index=True)
+    notes: Mapped[str] = mapped_column(default="")
+    revision: Mapped[int] = mapped_column(default=1)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -265,6 +313,14 @@ class LibraryRecord(Base):
     collection: Mapped[str]
     id: Mapped[str]
     body: Mapped[str | None]
+
+
+class DrillShare(Base):
+    __tablename__ = "drill_shares"
+
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    drill_id: Mapped[str] = mapped_column(primary_key=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
 
 
 class PlanShare(Base):

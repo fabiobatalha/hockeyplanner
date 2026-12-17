@@ -7,6 +7,42 @@ import { addPasswordVisibility, checkNewPassword } from './password-policy.js'
 const get = id => document.getElementById(id)
 const registrationReturn = /^(?:\/share\/[A-Za-z0-9_-]{43}|\/editor\/demo-draft|\/membership\?plan=(?:free|full))$/
 
+const reportTarget = new URLSearchParams(location.hash.slice(1))
+if (document.body.dataset.page === 'content_report') history.replaceState(null, '', location.pathname)
+const challenge = get('turnstile')
+
+function loadChallenge() {
+  if (!challenge || !challenge.hidden) return
+  challenge.hidden = false
+  challenge.classList.add('cf-turnstile')
+  const script = document.createElement('script')
+  script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
+  script.onerror = () => {
+    challenge.hidden = true
+    showActionMessage(gettext('Verification unavailable. Please try again later.'))
+  }
+  document.head.append(script)
+}
+
+if (challenge && challenge.dataset.action !== 'login') loadChallenge()
+
+async function authenticate(path, data) {
+  if (challenge && (!challenge.hidden || challenge.dataset.action !== 'login')) {
+    loadChallenge()
+    const token = challenge.querySelector('[name="cf-turnstile-response"]')?.value
+    if (!token) throw new Error(gettext('Complete the security check and try again.'))
+    data.turnstile_token = token
+  }
+  try {
+    await request(path, 'POST', data)
+  } catch (error) {
+    if (error.code === 'turnstile' || error.status === 403) loadChallenge()
+    throw error
+  } finally {
+    if (data.turnstile_token) window.turnstile?.reset(challenge)
+  }
+}
+
 function handleForm(form, action) {
   const submit = form.querySelector('button[type=submit]')
   form.addEventListener('submit', async event => {
@@ -33,14 +69,14 @@ function setupCredentials(registering) {
     const identifier = get('username').value.trim()
     const next = form.dataset.next
     if (!registering) {
-      await request('login', 'POST', { identifier, password: password.value })
+      await authenticate('login', { identifier, password: password.value })
       location.replace(appUrl(next || 'editor'))
       return
     }
     if (!checkNewPassword(password)) return
     const share = next.replace(/\/present$/, '')
     const returnTo = registrationReturn.test(share) ? share : ''
-    await request('register', 'POST', {
+    await authenticate('register', {
       username: identifier, email: get('registration-email').value.trim(), password: password.value, return_to: returnTo,
     })
     password.value = ''
@@ -91,9 +127,44 @@ switch (document.body.dataset.page) {
   case 'register':
     setupCredentials(document.body.dataset.page === 'register')
     break
+  case 'content_report': {
+    const form = get('content-report')
+    if (!reportTarget.has('token') && !reportTarget.has('plan') && !reportTarget.has('drill')) {
+      form.hidden = true
+      get('report-missing').hidden = false
+      break
+    }
+    handleForm(form, async () => {
+      await authenticate('content-reports', {
+        token: reportTarget.get('token'), owner: reportTarget.get('owner'),
+        drill: reportTarget.get('drill'), plan: reportTarget.get('plan'), group: reportTarget.get('group'),
+        reason: form.elements.reason.value.trim(),
+      })
+      form.reset()
+      form.hidden = true
+      get('report-received').hidden = false
+      get('report-received').focus()
+    })
+    break
+  }
+  case 'security_report': {
+    const form = get('security-report')
+    handleForm(form, async () => {
+      const fields = form.elements
+      await authenticate('security-reports', {
+        category: fields.category.value, email: fields.email.value.trim() || null,
+        description: fields.description.value.trim(), steps: fields.steps.value.trim(),
+      })
+      form.reset()
+      form.hidden = true
+      get('report-received').hidden = false
+      get('report-received').focus()
+    })
+    break
+  }
   case 'forgot_password':
     handleForm(get('forgot-password-form'), async () => {
-      await request('forgot-password', 'POST', { email: get('reset-email').value.trim() })
+      await authenticate('forgot-password', { email: get('reset-email').value.trim() })
       showActionMessage(gettext('If an account uses that email address, you’ll receive a password reset link.'))
     })
     break

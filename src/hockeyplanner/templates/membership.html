@@ -10,12 +10,14 @@
 
 {% block content %}
     {% macro shared_features() %}
+            <li>{{ gettext("Access all drills in the public library") }}</li>
             <li>{{ gettext("Draw and edit on the rink") }}</li>
             <li>{{ gettext("Set up practice stations and ice dividers") }}</li>
             <li>{{ gettext("Create drills in English and French") }}</li>
             <li>{{ gettext("Play drill animations") }}</li>
             <li>{{ gettext("Present plans in fullscreen") }}</li>
             <li>{{ gettext("Share, receive, and copy practice plans") }}</li>
+            <li>{{ gettext("Create groups, invite coaches and edit shared practice plans together") }}</li>
             <li>{{ gettext("Export drills as PDF or PNG and practice plans as PDF") }}</li>
     {% endmacro %}
     <section id="membership-page" aria-labelledby="membership-title">
@@ -35,13 +37,14 @@
           {% if preferred_plan == "free" %}<p class="membership-choice">{{ gettext("Your selection") }}</p>{% endif %}
           <h2>{{ gettext("Free") }}</h2>
           <dl class="membership-limits">
-            <div><dt>{{ gettext("Drills") }}</dt><dd>{{ free_limits["drills"] }}</dd></div>
-            <div><dt>{{ gettext("Practice plans") }}</dt><dd>{{ free_limits["plans"] }}</dd></div>
+            <div><dt>{{ gettext("Personal drills") }}</dt><dd aria-describedby="free-limit-note">{{ free_limits["drills"] }}<sup aria-hidden="true">*</sup></dd></div>
+            <div><dt>{{ gettext("Personal practice plans") }}</dt><dd aria-describedby="free-limit-note">{{ free_limits["plans"] }}<sup aria-hidden="true">*</sup></dd></div>
           </dl>
           <ul class="membership-features">
             {{ shared_features() }}
           </ul>
           <p class="membership-note">{{ gettext("Free drill PDFs include a public QR code.") }}</p>
+          <p class="membership-note" id="free-limit-note"><span aria-hidden="true">*</span> {{ gettext("Only drills and practice plans saved in your personal library count toward these limits.") }}</p>
           {% if not user %}
           <a class="button-link primary" href="{{ url_for('pages.register', next='/membership?plan=free') }}">{{ gettext("Get started free") }}</a>
           {% else %}

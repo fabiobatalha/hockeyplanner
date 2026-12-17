@@ -1,5 +1,5 @@
 import { gettext, ngettext } from './i18n.js'
-import { showActionMessage } from './action-message.js'
+import { confirmAction, showActionMessage } from './action-message.js'
 import { deleteAccount, readAccounts, updateAccount } from './library.js'
 import { request } from './http.js'
 
@@ -7,6 +7,7 @@ function setupAdmin(currentUserId) {
   const list = document.getElementById('admin-users')
   const status = document.getElementById('admin-status')
   const search = document.getElementById('admin-user-search')
+  search.value = new URLSearchParams(location.hash.slice(1)).get('user') || ''
   const clearSearch = document.getElementById('clear-admin-user-search')
   const planFilter = document.getElementById('admin-plan-filter')
   const accessFilter = document.getElementById('admin-access-filter')
@@ -129,7 +130,7 @@ function setupAdmin(currentUserId) {
         : days === 0 ? gettext('Expires today')
         : days == null ? '' : ngettext('%(num)d day remaining', '%(num)d days remaining', days, { num: days })
       expirationTag.classList.toggle('is-expired', days < 0)
-      stateTag.textContent = account.enabled ? gettext('Active') : gettext('Disabled')
+      stateTag.textContent = account.enabled ? gettext('Active') : gettext('Suspended')
       stateTag.classList.toggle('is-disabled', !account.enabled)
     }
     updateTags(user)
@@ -173,7 +174,7 @@ function setupAdmin(currentUserId) {
     const form = document.createElement('form')
     form.setAttribute('aria-label', gettext('Manage %(username)s', { username: user.username }))
     const role = select([['user', gettext('User')], ['poweruser', gettext('Poweruser')]], user.role)
-    const access = select([['enabled', gettext('Active')], ['disabled', gettext('Disabled')]], user.enabled ? 'enabled' : 'disabled')
+    const access = select([['enabled', gettext('Active')], ['disabled', gettext('Suspended')]], user.enabled ? 'enabled' : 'disabled')
     let savedTier = user.expires_on ? 'full' : user.tier
     const tier = select([...plans].filter(([value]) => value !== 'pending' || savedTier === 'pending'), savedTier)
     function syncTier() {
@@ -196,8 +197,33 @@ function setupAdmin(currentUserId) {
     const save = document.createElement('button')
     save.type = 'submit'
     save.className = 'primary'
-    save.textContent = gettext('Save changes')
-    form.append(save)
+    const options = document.createElement('fieldset')
+    options.className = 'suspension-options'
+    const legend = document.createElement('legend')
+    legend.textContent = gettext('Optional revocations')
+    options.append(legend)
+    function option(text) {
+      const label = document.createElement('label')
+      const box = document.createElement('input')
+      box.type = 'checkbox'
+      label.append(box, text)
+      options.append(label)
+      return box
+    }
+    const links = option(gettext('Revoke public links and QR codes for personal drills and practice plans'))
+    const shares = option(gettext('Revoke direct drill shares and all direct and group practice plan shares'))
+    const note = document.createElement('p')
+    note.textContent = gettext('Suspension signs the user out. Unchecked items remain accessible. Reactivation does not restore revoked access.')
+    options.append(note)
+    function syncAccess() {
+      options.hidden = access.value !== 'disabled'
+      if (options.hidden) links.checked = shares.checked = false
+      save.textContent = user.enabled && !options.hidden ? gettext('Suspend account')
+        : !user.enabled && options.hidden ? gettext('Reactivate account') : gettext('Save changes')
+    }
+    access.addEventListener('change', syncAccess)
+    syncAccess()
+    form.append(options, save)
     if (user.username.toLowerCase() !== 'admin') {
       const deleteButton = document.createElement('button')
       deleteButton.type = 'button'
@@ -217,6 +243,20 @@ function setupAdmin(currentUserId) {
       event.preventDefault()
       if (save.disabled) return
       const changes = { role: role.value, enabled: access.value === 'enabled' }
+      if (!changes.enabled) {
+        changes.revoke_public_links = links.checked
+        changes.revoke_shares = shares.checked
+        const revoke = links.checked || shares.checked
+        if (user.enabled || revoke) {
+          const message = [user.enabled
+            ? gettext('Suspend %(username)s and end all active sessions?', { username: user.username })
+            : gettext('Revoke access for content shared by %(username)s?', { username: user.username })]
+          if (links.checked) message.push(gettext('Public links and QR codes will stop working.'))
+          if (shares.checked) message.push(gettext('Direct and group shares will be removed.'))
+          if (revoke) message.push(gettext('These revocations cannot be undone.'))
+          if (!await confirmAction(message.join(' '), user.enabled ? gettext('Suspend account') : gettext('Revoke access'), true)) return
+        }
+      }
       if (tier.value !== savedTier && tier.value !== 'pending') changes.tier = tier.value
       if (!expiration.disabled) changes.expires_on = expiration.value
       for (const control of form.elements) control.disabled = true
@@ -233,6 +273,8 @@ function setupAdmin(currentUserId) {
         if (savedTier !== 'pending') tier.querySelector('[value="pending"]')?.remove()
         updateTags(updated)
         Object.assign(user, updated)
+        links.checked = shares.checked = false
+        syncAccess()
         filterUsers()
         showActionMessage(gettext('Changes saved for %(username)s.', { username: updated.username }))
       } catch (error) {

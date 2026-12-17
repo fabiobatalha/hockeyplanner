@@ -12,6 +12,7 @@
       <label for="password">{{ gettext("Password") }}</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
     </div>
+    {% include "turnstile.html" %}
     <button id="auth-submit" class="primary auth-submit" type="submit" disabled>{{ gettext("Sign in") }}</button>
   </form>
   <a class="button-link auth-recovery" id="forgot-password" href="{{ url_for('pages.forgot_password', next=next_path or None) }}">{{ gettext("Forgot password?") }}</a>

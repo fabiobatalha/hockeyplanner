@@ -470,6 +470,75 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(client.put(path, json=overlap), 400)
         self.assertEqual(client.get("/api/library").json["drills"][0]["items"], drill["items"])
 
+    def test_security_alert_retry_is_private_and_does_not_repeat_uncertain_delivery(self):
+        from hockeyplanner.email_tasks import EmailDeliveryError, EmailNotSubmitted
+
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        coach_id = coach.get("/api/account").json["user"]["id"]
+        self.assert_status(
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            200,
+        )
+        path = "/api/admin/email-failures"
+        data = {"category": "privacy", "description": "Private report details"}
+        with (
+            patch.object(
+                self.email_tasks.executor, "submit", side_effect=lambda task, *args: task(*args)
+            ),
+            patch(
+                "hockeyplanner.security_reports.send_email",
+                side_effect=[EmailNotSubmitted("failed"), None, EmailDeliveryError("uncertain")],
+            ) as send,
+        ):
+            self.assert_status(guest.post("/api/security-reports", json=data), 204)
+            (entry,) = admin.get(path).json["emails"]
+            self.assertEqual(entry["kind"], "security_report")
+            self.assertEqual(entry["state"], "failed")
+            self.assertEqual(coach.get(path).json["emails"], [])
+            retry = f"{path}/{entry['id']}/retry"
+            self.assertNotEqual(coach.post(retry).status_code, 202)
+            self.assertEqual(send.call_count, 1)
+            self.assert_status(admin.post(retry), 202)
+            self.assertEqual(admin.get(path).json["emails"], [])
+            self.assertEqual(
+                send.call_args.args[2].strip(), "https://hockeyplanner.ca/admin/security-reports"
+            )
+            self.assert_status(guest.post("/api/security-reports", json=data), 204)
+            (entry,) = admin.get(path).json["emails"]
+            self.assertEqual(entry["state"], "uncertain")
+            self.assertNotEqual(admin.post(f"{path}/{entry['id']}/retry").status_code, 202)
+            self.assertEqual(send.call_count, 3)
+            self.assertNotIn(data["description"], str(send.call_args_list))
+
+    def test_smtp_waits_thirty_seconds_and_retries_only_before_submission(self):
+        from hockeyplanner.email_confirmation import send_email
+        from hockeyplanner.email_tasks import EmailDeliveryError, EmailNotSubmitted
+
+        with (
+            patch(
+                "hockeyplanner.email_confirmation.smtp_settings",
+                return_value=("smtp.example.com", "admin@example.com", "starttls", 587),
+            ),
+            patch("hockeyplanner.email_confirmation.smtplib.SMTP") as smtp,
+        ):
+            smtp.side_effect = TimeoutError
+            with self.assertRaises(EmailNotSubmitted):
+                send_email("admin@example.com", "Notice", "Test")
+            self.assertEqual(smtp.call_count, 3)
+            for call in smtp.call_args_list:
+                self.assertEqual(call.kwargs["timeout"], 30)
+            smtp.reset_mock(side_effect=True)
+            smtp.return_value.send_message.side_effect = TimeoutError
+            with self.assertRaises(EmailDeliveryError) as failure:
+                send_email("admin@example.com", "Notice", "Test")
+            self.assertNotIsInstance(failure.exception, EmailNotSubmitted)
+            self.assertEqual(smtp.call_count, 1)
+
     def test_admin_can_retry_definitively_failed_confirmation_without_storing_the_link(self):
         from hockeyplanner.email_tasks import EmailNotSubmitted
 
@@ -1036,6 +1105,10 @@ class PageAndAccountTests(ApplicationTestCase):
         english = guest.get("/privacy", headers={"Accept-Language": "en"}).get_data(as_text=True)
         self.assertIn("Télécharger le PDF", html)
         self.assertIn("Download PDF", english)
+        self.assertIn(">Read policy</a>", english)
+        self.assertIn(">Lire la politique</a>", html)
+        for version in (english, html):
+            self.assertIn('href="/security-policy"', version)
         for filename, expected_page, other_page in (
             ("politique-de-confidentialite.pdf", html, english),
             ("conditions-utilisation.pdf", html, english),
@@ -1165,6 +1238,154 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(admin.delete(path), 204)
         self.assert_status(admin.delete(path), 404)
 
+    def test_security_report_inbox(self):
+        self.account("admin")
+        self.account("coach")
+        app = self.create_app()
+        admin, coach, guest = (app.test_client() for _ in range(3))
+        inbox = "/admin/security-reports"
+        endpoint = "/api/security-reports"
+        contact = guest.get("/.well-known/security.txt")
+        self.assertEqual(contact.mimetype, "text/plain")
+        self.assertIn("Contact: https://hockeyplanner.ca/security-report", contact.text)
+        self.assertNotIn("@", contact.text)
+        for path in ("/security-report", "/security-policy", inbox):
+            page = guest.get(path)
+            self.assertIn("noindex", page.headers["X-Robots-Tag"])
+            self.assertIn('name="robots" content="noindex', page.text)
+            self.assertNotIn(path, guest.get("/sitemap.xml").text)
+        self.assert_status(guest.get(inbox), 401)
+        self.sign_in(admin, "admin")
+        self.sign_in(coach, "coach")
+        self.assert_status(coach.get(inbox), 403)
+        coach_id = coach.get("/api/account").json["user"]["id"]
+        self.assert_status(
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            200,
+        )
+        self.assert_status(coach.get(inbox), 403)
+        data = {"category": "privacy", "description": "Example <b>text</b>", "steps": "Step one"}
+        self.assert_status(guest.post(endpoint, json=data | {"email": "bad address"}), 400)
+        with patch.object(self.email_tasks, "submit") as submit:
+            self.assert_status(guest.post(endpoint, json=data), 204)
+            submit.assert_called_once()
+            self.assertEqual(submit.call_args.args[1], "admin@example.com")
+            self.assertNotIn("Example", str(submit.call_args))
+        page = admin.get(inbox)
+        self.assert_status(page, 200)
+        self.assertIn("Example &lt;b&gt;text&lt;/b&gt;", page.text)
+        self.assertIn("noindex", page.headers["X-Robots-Tag"])
+        report_id = re.search(r'data-id="([^"]+)" data-revision="1"', page.text)[1]
+        path = "/api/admin/security-reports/" + report_id
+        review = {"status": "review", "notes": "Private note", "revision": 1}
+        self.assert_status(guest.put(path, json=review), 401)
+        self.assert_status(coach.put(path, json=review), 403)
+        self.assert_status(admin.put(path, json=review), 204)
+        self.assert_status(admin.put(path, json=review), 409)
+        self.assertIn("Private note", admin.get(inbox + "?status=review").text)
+        self.assertNotIn("Private note", admin.get(inbox + "?status=new").text)
+        self.assertNotIn("Private note", guest.get("/security-report").text)
+        for _ in range(3):
+            self.assert_status(guest.post(endpoint, json={}), 400)
+        self.assert_status(guest.post(endpoint, json=data), 429)
+
+    def test_security_report_turnstile(self):
+        settings = {
+            "HOCKEYPLANNER_TURNSTILE_SITE_KEY": "test",
+            "HOCKEYPLANNER_TURNSTILE_SECRET_KEY": "private",
+        }
+        with patch.dict(os.environ, settings):
+            client = self.create_app().test_client()
+        page = client.get("/security-report", headers={"Accept-Language": "fr-CA"})
+        self.assertIn('data-action="security_report"', page.text)
+        self.assertIn("Signaler un problème de sécurité", page.text)
+        self.assertIn("challenges.cloudflare.com", page.headers["Content-Security-Policy"])
+        data = {"category": "other", "description": "Test report for administrator"}
+        self.assert_status(client.post("/api/security-reports", json=data), 403)
+        with patch("hockeyplanner.turnstile.Turnstile.verify", return_value=True) as verify:
+            self.assert_status(
+                client.post("/api/security-reports", json=data | {"turnstile_token": "token"}), 204
+            )
+            verify.assert_called_once_with("token", "security_report")
+
+    def test_illustrated_error_pages(self):
+        from flask import abort
+
+        app = self.create_app()
+
+        @app.get("/test-error/<int:code>")
+        def example_error(code):
+            abort(code)
+
+        client = app.test_client()
+        for code, image, english, french in (
+            (403, "rink-pass.webp", "Access denied", "Accès refusé"),
+            (
+                503,
+                "resurfacer.webp",
+                "Service temporarily unavailable",
+                "Service temporairement indisponible",
+            ),
+        ):
+            for language, title in (("en", english), ("fr-CA", french)):
+                response = client.get(f"/test-error/{code}", headers={"Accept-Language": language})
+                self.assert_status(response, code)
+                self.assertIn(title, response.text)
+                self.assertIn("error-art/" + image, response.text)
+                self.assertTrue(response.cache_control.no_store)
+            self.assertEqual(client.get("/static/error-art/" + image).mimetype, "image/webp")
+
+    def test_turnstile(self):
+        from io import BytesIO
+
+        settings = {
+            "HOCKEYPLANNER_TURNSTILE_SITE_KEY": "public-test",
+            "HOCKEYPLANNER_TURNSTILE_SECRET_KEY": "private-test",
+        }
+        with patch.dict(os.environ, settings):
+            client = self.create_app().test_client()
+        for path in ("/login", "/register", "/forgot-password"):
+            page = client.get(path)
+            self.assertIn('data-sitekey="public-test"', page.text)
+            self.assertNotIn("private-test", page.text)
+            self.assertIn(
+                "https://challenges.cloudflare.com", page.headers["Content-Security-Policy"]
+            )
+        self.assertNotIn(
+            "challenges.cloudflare.com", client.get("/").headers["Content-Security-Policy"]
+        )
+        data = dict(username="player", email="player@example.com", password=PASSWORD)
+        with patch("hockeyplanner.turnstile.urlopen") as verify:
+            self.assert_status(client.post("/api/register", json=data), 403)
+            self.assert_status(
+                client.post("/api/forgot-password", json={"email": data["email"]}), 403
+            )
+            verify.assert_not_called()
+            data["turnstile_token"] = "example"
+            valid = dict(hostname="hockeyplanner.ca", action="register", success=True)
+            for wrong in (dict(success=False), dict(hostname="other.test"), dict(action="login")):
+                verify.return_value = BytesIO(json.dumps(valid | wrong).encode())
+                self.assert_status(client.post("/api/register", json=data), 403)
+            verify.side_effect = TimeoutError
+            self.assert_status(client.post("/api/register", json=data), 503)
+            verify.side_effect = None
+            verify.return_value = BytesIO(json.dumps(valid).encode())
+            with patch("hockeyplanner.api.EmailConfirmations.start_registration") as start:
+                self.assert_status(client.post("/api/register", json=data), 202)
+                start.assert_called_once()
+            self.assertNotIn(PASSWORD.encode(), verify.call_args.args[1])
+            self.account("coach")
+            login = dict(identifier="coach", password=PASSWORD)
+            for _ in range(3):
+                response = client.post("/api/login", json=login | dict(password="incorrect"))
+                self.assert_status(response, 401)
+            self.assertEqual(response.json["code"], "turnstile")
+            self.assert_status(client.post("/api/login", json=login), 403)
+            verify.return_value = BytesIO(json.dumps(valid | dict(action="login")).encode())
+            self.assert_status(
+                client.post("/api/login", json=login | dict(turnstile_token="ok")), 204
+            )
+
     def test_private_pages_and_secure_sessions(self):
         with patch.dict(os.environ, {"HOCKEYPLANNER_GTM_CONTAINER_ID": "GTM-TEST1234"}):
             client = self.create_app(secure_cookies=True).test_client()
@@ -1216,6 +1437,33 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(client.get("/plans"), 200)
         self.assert_status(client.post("/api/logout"), 204)
         self.assert_status(client.get("/drills"), 401)
+
+    def test_login_skips_plan_comparison_for_existing_members(self):
+        app = self.create_app()
+        self.account("admin")
+        self.account("coach")
+        Accounts(self.sessions).create(
+            Credentials(username="pending", password=PASSWORD),
+            email="pending@example.com",
+            tier="pending",
+        )
+        guest = app.test_client()
+        self.assertIn('class="welcome-sign-in" href="/login"', guest.get("/membership").text)
+        for destination in ("/membership", "/membership?plan=free", "/membership?plan=full"):
+            login = guest.get("/login", query_string={"next": destination})
+            self.assertIn('data-next=""', login.text)
+        for destination in ("/plans", "/drills", "/share/" + "a" * 43):
+            login = guest.get("/login", query_string={"next": destination})
+            self.assertIn(f'data-next="{destination}"', login.text)
+        for name, tier in (("admin", "full"), ("coach", "free"), ("pending", "pending")):
+            client = app.test_client()
+            self.sign_in(client, name)
+            self.assertEqual(client.get("/api/account").json["user"]["tier"], tier)
+            editor = client.get("/editor")
+            if tier == "pending":
+                self.assertEqual(editor.location, "/membership?next=/editor")
+            else:
+                self.assert_status(editor, 200)
 
     def test_public_membership_and_registration_choice(self):
         deliveries = Queue()
@@ -1305,6 +1553,7 @@ class PageAndAccountTests(ApplicationTestCase):
         ):
             smtp_confirmation(address, code, token)
             smtp_password_reset(address, token)
+        self.assertEqual(smtp.call_args.kwargs["timeout"], 30)
         messages = [call.args[0] for call in smtp.return_value.send_message.call_args_list]
         for message, route, image_id in zip(
             messages,
@@ -1355,6 +1604,272 @@ class LibraryTests(ApplicationTestCase):
     @staticmethod
     def drill(title="Passing drill"):
         return {"id": str(uuid4()), "title": title, "description": "", "items": []}
+
+    def test_drill_sharing_modes_are_independent(self):
+        app = self.create_app()
+        admin, owner, member, other = (app.test_client() for _ in range(4))
+        for client, name in (
+            (admin, "admin"),
+            (owner, "owner"),
+            (member, "member"),
+            (other, "other"),
+        ):
+            self.account(name)
+            self.sign_in(client, name)
+        uid = owner.get("/api/account").json["user"]["id"]
+        drill = self.drill("Shared skating")
+        item = drill["id"]
+        path = "/api/drills/" + item
+        shares = path + "/shares"
+        incoming = "/api/shared-drills"
+        self.assert_status(owner.put(path, json=drill), 204)
+        self.assert_status(other.post(shares, json={"username": "member"}), 404)
+        self.assert_status(owner.post(shares, json={"username": "owner"}), 400)
+        for _ in range(2):
+            self.assert_status(owner.post(shares, json={"username": "member"}), 204)
+        (recipient,) = owner.get(shares).json["recipients"]
+        self.assertEqual(recipient["username"], "member")
+        self.assertIsNone(owner.get(path + "/link").json["token"])
+        self.assertEqual(other.get(incoming).json["drills"], [])
+        self.assertEqual(member.get(incoming).json["drills"][0]["drill"]["title"], "Shared skating")
+        self.assert_status(member.put(path + "/link"), 404)
+        target = dict(owner=uid, drill=item, reason="Check private drill")
+        self.assert_status(other.post("/api/content-reports", json=target), 404)
+        self.assert_status(member.post("/api/content-reports", json=target), 204)
+        report = re.search('data-report="([^"]+)"', admin.get("/admin/moderation").text)[1]
+        decision = dict(
+            report=report, kind="drills", owner=uid, item=item, reason="Review for privacy"
+        )
+
+        def act(action):
+            return admin.post("/api/admin/moderation", json=decision | dict(action=action))
+
+        self.assert_status(act("inspect"), 200)
+        self.assert_status(act("hold"), 204)
+        self.assertEqual(member.get(incoming).json["drills"], [])
+        self.assert_status(owner.post(shares, json={"username": "other"}), 404)
+        self.assert_status(act("restore"), 204)
+        token = owner.put(path + "/link").json["token"]
+        self.assertEqual(owner.post(path + "/platform").json["status"], "pending")
+        self.assertIn(item, admin.get("/admin/moderation?tab=links").text)
+        self.assert_status(owner.delete(shares + "/" + recipient["id"]), 204)
+        self.assertEqual(member.get(incoming).json["drills"], [])
+        self.assert_status(act("inspect"), 404)
+        self.assertEqual(owner.get(path + "/link").json["token"], token)
+        self.assert_status(owner.delete(path + "/link"), 204)
+        self.assertEqual(owner.get(path + "/platform").json["status"], "pending")
+        owner.post(shares, json={"username": "member"})
+        self.assert_status(member.delete(incoming + "/" + uid + "/" + item), 204)
+        self.assertEqual(owner.get(shares).json["recipients"], [])
+        owner.post(shares, json={"username": "member"})
+        self.assert_status(owner.delete(path), 204)
+        self.assertEqual(member.get(incoming).json["drills"], [])
+
+    def test_moderation_public_links_and_audit(self):
+        app = self.create_app()
+        admin, owner, guest = (app.test_client() for _ in range(3))
+        self.account("admin")
+        self.account("owner")
+        self.sign_in(admin, "admin")
+        self.sign_in(owner, "owner")
+        uid = owner.get("/api/account").json["user"]["id"]
+        path = "/admin/moderation"
+        action = "/api/admin/moderation"
+        self.assert_status(guest.get(path), 401)
+        self.assert_status(owner.get(path), 403)
+        self.assert_status(owner.post(action, json={}), 403)
+        drill = self.drill("Private drill")
+        item = drill["id"]
+        api = "/api/drills/" + item
+        self.assert_status(owner.put(api, json=drill), 204)
+        decision = dict(kind="drills", owner=uid, item=item, reason="Review for privacy")
+        self.assert_status(admin.post(action, json=decision | {"action": "inspect"}), 404)
+        token = owner.put(api + "/link").json["token"]
+        url = f"/share/{token}/drill/{item}"
+        self.assertIn("Report this content", guest.get(url).text)
+        page = admin.get(path + "?tab=links")
+        self.assertIn("Private drill", page.text)
+        self.assertNotIn(token, page.text)
+        self.assertIn("noindex", page.headers["X-Robots-Tag"])
+        decision["fingerprint"] = re.search('data-fingerprint="([a-f0-9]+)"', page.text)[1]
+        self.assert_status(
+            guest.post("/api/content-reports", json=dict(token=token, reason="Reported example")),
+            204,
+        )
+        self.assertIn("Reported example", admin.get(path).text)
+        self.assert_status(
+            admin.post(action, json=decision | dict(action="inspect", reason="")), 400
+        )
+        self.assertEqual(
+            admin.post(action, json=decision | dict(action="inspect")).json["drills"][0]["title"],
+            "Private drill",
+        )
+        self.assertIn("Review for privacy", admin.get(path + "?tab=views").text)
+        self.assert_status(admin.post(action, json=decision | dict(action="warn")), 204)
+        self.assertIn("Review for privacy", owner.get("/editor").text)
+        self.assertNotIn("Review for privacy", guest.get("/").text)
+        self.assert_status(admin.post(action, json=decision | dict(action="hold")), 204)
+        self.assert_status(guest.get(url), 404)
+        self.assert_status(owner.put(api + "/link"), 404)
+        self.assertIn("Private drill", owner.get("/api/library").text)
+        self.assertIn(item, admin.get(path + "?tab=holds").text)
+        self.assert_status(admin.post(action, json=decision | dict(action="restore")), 204)
+        self.assert_status(guest.get(url), 200)
+        self.assert_status(admin.post(action, json=decision | dict(action="revoke")), 204)
+        self.assert_status(guest.get(url), 404)
+        self.assertIn(item, admin.get(path + "?tab=actions").text)
+        self.assert_status(owner.put(api + "/link"), 200)
+        self.assert_status(admin.post(action, json=decision | dict(action="revoke")), 404)
+
+    def test_publication_quarantine_preserves_link_and_hides_catalog(self):
+        from hashlib import sha256
+
+        app = self.create_app()
+        admin, guest = app.test_client(), app.test_client()
+        self.account("admin")
+        self.sign_in(admin, "admin")
+        uid = admin.get("/api/account").json["user"]["id"]
+        source = self.drill("Official test drill")
+        path = "/api/drills/" + source["id"]
+        self.assert_status(admin.put(path, json=source), 204)
+        self.assert_status(admin.post(path + "/platform"), 200)
+        (submission,) = Library(self.sessions).platform_submissions()
+        item = submission["drill"]["id"]
+        self.assert_status(
+            admin.post(
+                f"/api/admin/platform-drills/{uid}/{item}/review",
+                json=dict(revision=submission["revision"], approve=True),
+            ),
+            204,
+        )
+        platform = f"/api/platform-drills/{uid}/{item}"
+        token = admin.get(platform + "/link").json["token"]
+        url = f"/share/{token}/drill/{item}"
+        data = dict(
+            kind="platform",
+            owner=uid,
+            item=item,
+            reason="Review publication",
+            fingerprint=sha256(token.encode()).hexdigest(),
+        )
+        self.assertIn(token, guest.get("/sitemap.xml").text)
+        self.assertIn(item, admin.get("/admin/moderation?tab=links").text)
+        self.assert_status(
+            admin.post("/api/admin/moderation", json=data | dict(action="hold")), 204
+        )
+        self.assert_status(guest.get(url), 404)
+        self.assertNotIn(token, guest.get("/sitemap.xml").text)
+        self.assertNotIn(item, guest.get("/drill-library").text)
+        self.assertEqual(admin.get("/api/library").json["platform_drills"], [])
+        self.assert_status(admin.get(platform + "/link"), 404)
+        self.assert_status(admin.post(platform + "/copy", json={"id": str(uuid4())}), 404)
+        self.assert_status(
+            admin.post("/api/admin/moderation", json=data | dict(action="restore")), 204
+        )
+        self.assert_status(guest.get(url), 200)
+        self.assertIn(token, guest.get("/sitemap.xml").text)
+
+    def test_moderation_requires_an_active_report_for_private_shares(self):
+        app = self.create_app()
+        admin, owner, member, guest = (app.test_client() for _ in range(4))
+        for client, name in ((admin, "admin"), (owner, "owner"), (member, "member")):
+            self.account(name)
+            self.sign_in(client, name)
+        uid = owner.get("/api/account").json["user"]["id"]
+        item = str(uuid4())
+        plan = dict(name="Private practice", id=item, activities=[self.drill()])
+        path = "/api/plans/" + item
+        self.assert_status(owner.put(path, json=plan), 200)
+        target = dict(plan=item, owner=uid, reason="Report this plan")
+        reports = "/api/content-reports"
+        action = "/api/admin/moderation"
+        self.assert_status(guest.post(reports, json=target), 403)
+        self.assert_status(member.post(reports, json=target), 404)
+        owner.post(path + "/shares", json={"username": "member"})
+        group_id = owner.post("/api/groups", json={"name": "Coaches"}).json["id"]
+        group = "/api/groups/" + group_id
+        owner.post(group + "/members", json={"username": "member"})
+        member.post(group + "/invitation")
+        owner.put(group + "/plans/" + item)
+        self.assert_status(member.post(reports, json=target), 204)
+        decision = dict(owner=uid, item=item, kind="plans", reason="Investigate report")
+        self.assert_status(admin.post(action, json=decision | dict(action="inspect")), 404)
+        inbox = "/admin/moderation"
+        decision["report"] = re.search('data-report="([^"]+)"', admin.get(inbox).text)[1]
+        self.assertEqual(
+            admin.post(action, json=decision | dict(action="inspect")).json["name"], plan["name"]
+        )
+        self.assert_status(admin.post(action, json=decision | dict(action="hold")), 204)
+        self.assertNotIn(item, member.get("/api/shared-plans").text)
+        self.assertNotIn(item, member.get(group).text)
+        self.assert_status(member.get(f"{group}/plans/{uid}/{item}"), 404)
+        self.assert_status(admin.post(action, json=decision | dict(action="restore")), 204)
+        self.assertIn(item, member.get("/api/shared-plans").text)
+        self.assertIn(item, member.get(group).text)
+        self.assert_status(admin.post(action, json=decision | dict(action="unshare")), 204)
+        self.assert_status(admin.post(action, json=decision | dict(action="inspect")), 404)
+        self.assert_status(admin.post(action, json=decision | dict(action="close")), 204)
+        self.assertIn("Report this plan", admin.get(inbox + "?tab=closed").text)
+        self.assert_status(member.post(reports, json=target | dict(group=group_id)), 204)
+        decision["report"] = re.search('data-report="([^"]+)"', admin.get(inbox).text)[1]
+        self.assert_status(admin.post(action, json=decision | dict(action="unshare")), 204)
+        self.assertNotIn(item, member.get(group).text)
+        self.assertIn(item, owner.get("/api/library").text)
+
+    def test_suspension_can_revoke_links_and_outgoing_shares_independently(self):
+        app = self.create_app()
+        admin, owner, member, guest = (app.test_client() for _ in range(4))
+        for name, client in (("admin", admin), ("coach", owner), ("member", member)):
+            self.account(name)
+            self.sign_in(client, name)
+        uid = owner.get("/api/account").json["user"]["id"]
+        account = f"/api/admin/users/{uid}"
+        active = {"role": "user", "enabled": True}
+        suspended = active | {"enabled": False}
+        self.assert_status(admin.put(account, json=active | {"revoke_shares": True}), 400)
+        drill = self.drill()
+        plan = {
+            "id": str(uuid4()),
+            "name": "Practice",
+            "activities": [drill | {"duration_minutes": 8}],
+        }
+        dpath = f"/api/drills/{drill['id']}"
+        path = f"/api/plans/{plan['id']}"
+        self.assert_status(owner.put(dpath, json=drill), 204)
+        self.assert_status(owner.put(path, json=plan), 200)
+        group = "/api/groups/" + owner.post("/api/groups", json={"name": "Staff"}).json["id"]
+        self.assert_status(owner.post(group + "/members", json={"username": "member"}), 204)
+        self.assert_status(member.post(group + "/invitation"), 204)
+        shared = f"{group}/plans/{uid}/{plan['id']}"
+        direct = f"/api/shared-plans/{uid}/{plan['id']}/link"
+        for links, shares in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(links=links, shares=shares):
+                token = owner.put(path + "/link").json["token"]
+                drill_token = owner.put(dpath + "/link").json["token"]
+                self.assert_status(owner.post(path + "/shares", json={"username": "member"}), 204)
+                self.assert_status(owner.put(group + "/plans/" + plan["id"]), 204)
+                self.assert_status(member.get(shared), 200)
+                self.assert_status(member.get(direct), 200)
+                changes = suspended | {"revoke_public_links": links, "revoke_shares": shares}
+                self.assert_status(admin.put(account, json=changes), 200)
+                self.assert_status(owner.get("/api/library"), 401)
+                self.assert_status(
+                    owner.post("/api/login", json={"identifier": "coach", "password": PASSWORD}),
+                    401,
+                )
+                for state in ("suspended", "reactivated"):
+                    if state == "reactivated":
+                        self.assert_status(admin.put(account, json=active), 200)
+                        self.assert_status(owner.get("/api/library"), 401)
+                        self.sign_in(owner, "coach")
+                    self.assert_status(guest.get("/share/" + token), 404 if links else 200)
+                    self.assert_status(
+                        guest.get(f"/share/{drill_token}/drill/{drill['id']}"),
+                        404 if links else 200,
+                    )
+                    self.assert_status(member.get(direct), 404 if shares else 200)
+                    self.assert_status(member.get(shared), 404 if shares else 200)
+                self.assertEqual(owner.get("/api/library").json["plans"][0]["id"], plan["id"])
 
     def test_drill_translations_in_library_plans_and_shares(self):
         app = self.create_app()

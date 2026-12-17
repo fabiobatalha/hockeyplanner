@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from .database import (
     AccountSession,
+    DrillShare,
     DrillShareLink,
     EmailConfirmation,
     GroupInvitation,
@@ -438,6 +439,12 @@ class Accounts:
             access.role = changes.role
             access.enabled = changes.enabled
             if not changes.enabled:
+                if changes.revoke_public_links:
+                    for table in (DrillShareLink, PlanShareLink):
+                        session.execute(delete(table).where(table.owner_id == user_id))
+                if changes.revoke_shares:
+                    for table in (PlanShare, DrillShare, GroupPlanShare):
+                        session.execute(delete(table).where(table.owner_id == user_id))
                 for table in (PlatformDrill, PlatformDrillCopy, PlatformDrillSubmission):
                     session.execute(delete(table).where(table.owner_id == user_id))
             membership = session.get(UserMembership, user_id)
@@ -521,14 +528,10 @@ class Accounts:
         session.execute(delete(PracticeGroup).where(PracticeGroup.owner_id == user_id))
         for table in (PlatformDrill, PlatformDrillCopy, PlatformDrillSubmission):
             session.execute(delete(table).where(table.owner_id == user_id))
-        session.execute(
-            delete(PlanShare).where(
-                or_(
-                    PlanShare.owner_id == user_id,
-                    PlanShare.recipient_id == user_id,
-                )
+        for model in (PlanShare, DrillShare):
+            session.execute(
+                delete(model).where(or_(model.owner_id == user_id, model.recipient_id == user_id))
             )
-        )
         session.execute(delete(PlanShareLink).where(PlanShareLink.owner_id == user_id))
         session.execute(delete(DrillShareLink).where(DrillShareLink.owner_id == user_id))
         session.execute(delete(LibraryRecord).where(LibraryRecord.owner_id == user_id))

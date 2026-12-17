@@ -61,7 +61,7 @@ class FailedEmails:
         except SQLAlchemyError as error:
             logger.warning("Could not clear failed email (%s).", type(error).__name__)
 
-    def list(self):
+    def list(self, *, include_security=False):
         """Return recent failures, pruning old entries and marking interrupted retries uncertain."""
         now = int(time())
         with self.sessions.begin() as session:
@@ -74,9 +74,10 @@ class FailedEmails:
                 )
                 .values(state="uncertain", retry_started=None)
             )
-            rows = session.scalars(
-                select(FailedEmail).order_by(FailedEmail.occurred_at.desc()).limit(100)
-            )
+            query = select(FailedEmail)
+            if not include_security:
+                query = query.where(FailedEmail.kind != "security_report")
+            rows = session.scalars(query.order_by(FailedEmail.occurred_at.desc()).limit(100))
             return [
                 {
                     "id": row.id,
@@ -99,6 +100,7 @@ class FailedEmails:
                 update(FailedEmail)
                 .where(
                     FailedEmail.id == email_id,
+                    FailedEmail.kind.in_(handlers.keys()),
                     FailedEmail.state == "failed",
                     (FailedEmail.expires.is_(None) | (FailedEmail.expires > now)),
                 )

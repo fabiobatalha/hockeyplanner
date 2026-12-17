@@ -9,6 +9,7 @@
       {% if shared.platform %}
       <a class="button-link" href="{{ url_for('pages.public_drills') }}">{{ gettext("Public Drill Library") }}</a>
       {% endif %}
+      <a class="button-link" rel="nofollow" href="{{ url_for('pages.content_report') }}#token={{ shared.token }}">{{ gettext("Report this content") }}</a>
       <button id="fullscreen-plan-link" type="button">{{ gettext("View Fullscreen") }}</button>
       {% if print_drill or shared.standalone %}
       {% include "drill_preview_actions.html" %}

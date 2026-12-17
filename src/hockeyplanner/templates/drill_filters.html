@@ -8,7 +8,7 @@
     <label for="library-type">{{ gettext("Drill type") }}</label>
     <select id="library-type" aria-controls="activity-list" disabled>
       <option value="all">{{ gettext("All drills") }}</option>
-      {% if page == 'drills' %}<option value="personal">{{ gettext("Personal Drill") }}</option>{% endif %}
+      {% if page == 'drills' %}<option value="personal">{{ gettext("Personal Drill") }}</option><option value="shared">{{ gettext("Shared with me") }}</option>{% endif %}
       <option value="platform">{{ gettext("Platform Drill") }}</option>
     </select>
   </div>

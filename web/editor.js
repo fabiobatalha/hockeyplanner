@@ -1,7 +1,8 @@
 import { gettext, ngettext } from './i18n.js'
 import { confirmAction, showActionMessage } from './action-message.js'
 import { showPlanLimit } from './plan-limit.js'
-import { drillShareLink, saveRecord, submitPlatformDrill } from './library.js'
+import { shareDrill } from './sharing-dialog.js'
+import { drillShareLink, saveRecord } from './library.js'
 import { request } from './http.js'
 import { prepareLibrary } from './library-onboarding.js'
 import { appUrl } from './urls.js'
@@ -50,7 +51,7 @@ const rinkLayout = get('rink-layout')
 const description = await setupDescriptionEditor(get('description-editor'), get('description'), get('description-mode'))
 const save = get('save')
 const publicPdfLink = get('pdf-public-link')
-const sharePlatform = get('share-platform')
+const shareButton = get('share-platform')
 const freePdf = document.body.hasAttribute('data-free-pdf')
 const saveCopy = get('save-copy')
 const copyDialog = get('copy-drill-dialog')
@@ -66,8 +67,6 @@ const fresh = () => ({
 let activeLanguage = preferredLanguage
 
 let savingDrill = false
-let submittingDrill = false
-let publication = ''
 let libraryReady = false
 let pendingDrillId
 let pendingCopyId
@@ -1025,7 +1024,7 @@ function drillTexts() {
 }
 
 const resetDrillGeneration = setupDrillGeneration(drillSnapshot, drillTexts, (draft, parts) => {
-  if (gesture || savingDrill || submittingDrill) return false
+  if (gesture || savingDrill) return false
   if (parts.diagram) {
     remember()
     activity.layout = draft.layout
@@ -1061,11 +1060,10 @@ function confirmDiscard() {
   return confirmAction(gettext('Discard unsaved changes?'), gettext('Discard changes'), true)
 }
 
-function load(next, publicationStatus = '', selectedLanguage = preferredLanguage) {
+function load(next, selectedLanguage = preferredLanguage) {
   pendingDrillId = undefined
   pendingCopyId = undefined
   if (publicPdfLink) publicPdfLink.checked = false
-  publication = publicationStatus
   activity = structuredClone(next)
   if (!activity.translations) {
     // The sample drill is already localized by the server.
@@ -1090,7 +1088,7 @@ function load(next, publicationStatus = '', selectedLanguage = preferredLanguage
 }
 
 get('new').addEventListener('click', async () => {
-  if (gesture || savingDrill || submittingDrill || (hasUnsavedChanges() && !await confirmDiscard())) return
+  if (gesture || savingDrill || (hasUnsavedChanges() && !await confirmDiscard())) return
   if (demo) {
     load(initialDrill)
     return
@@ -1107,40 +1105,24 @@ function updateSaveControls() {
   if (!demo) save.textContent = editingPublication ? gettext('Update platform drill')
     : editorialOwner ? gettext('Save editorial copy')
     : activity.id ? gettext('Update Drill') : gettext('Save Drill')
-  save.disabled = saveCopy.disabled = !libraryReady || savingDrill || submittingDrill
+  save.disabled = saveCopy.disabled = !libraryReady || savingDrill
   saveCopy.hidden = Boolean(editorialOwner) || !activity.id
   if (publicPdfLink) publicPdfLink.disabled = !activity.id || savingDrill
-  if (sharePlatform) {
-    sharePlatform.dataset.publication = publication
-    sharePlatform.disabled = Boolean(publication) || !libraryReady || !activity.id || savingDrill || submittingDrill
-    sharePlatform.textContent = publication === 'pending' ? gettext('Pending editorial review')
-      : publication === 'published' ? gettext('Published on Platform') : gettext('Share with the platform')
-  }
+  if (shareButton) shareButton.disabled = !libraryReady || !activity.id || savingDrill
   syncMobile()
 }
 
-sharePlatform?.addEventListener('click', async () => {
-  if (gesture || sharePlatform.disabled) return
-  submittingDrill = true
-  updateSaveControls()
-  try {
-    if (!await confirmAction([
-      get('publish-platform-help').textContent,
-      gettext('Submit a copy of the last saved version for editorial review? Your original drill will stay in your library.'),
-    ].join('\n\n'), gettext('Submit for review'))) return
-    const result = await submitPlatformDrill(activity.id)
-    publication = result.status
-    showActionMessage(publication === 'published' ? gettext('Published on Platform') : gettext('Drill submitted for editorial review.'))
-  } catch (error) {
-    showActionMessage(error.message || gettext('Could not submit the drill for editorial review.'))
-  } finally {
-    submittingDrill = false
-    updateSaveControls()
+shareButton?.addEventListener('click', () => {
+  if (gesture || shareButton.disabled) return
+  if (hasUnsavedChanges()) {
+    showActionMessage(gettext('Save your changes before sharing the drill.'))
+    return
   }
+  shareDrill(activity.id, title.value)
 })
 
 async function persistDrill(nameForCopy) {
-  if (gesture || savingDrill || submittingDrill || !libraryReady) return
+  if (gesture || savingDrill || !libraryReady) return
   const makingCopy = nameForCopy !== undefined
   const newRecord = makingCopy || !activity.id
   const saved = structuredClone(activity)
@@ -1165,7 +1147,7 @@ async function persistDrill(nameForCopy) {
     const count = get('activity-count')
     if (newRecord) count.textContent = Number(count.textContent) + 1
     if (makingCopy) {
-      load(saved, '', language)
+      load(saved, language)
       copyDialog.close()
     } else {
       activity.id = saved.id
@@ -1322,7 +1304,7 @@ for (const format of ['pdf', 'png']) {
   }
 }
 
-load((restoreDemo ? readDemoDraft() : initialDrill) ?? fresh(), sharePlatform?.dataset.publication)
+load((restoreDemo ? readDemoDraft() : initialDrill) ?? fresh())
 fitRink()
 
 if (!demo && !editorialOwner) await prepareLibrary()

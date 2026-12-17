@@ -19,8 +19,8 @@ from .database import (
     conflict_insert,
 )
 from .drill_languages import localized_record
-from .library import lock_library
-from .sharing import ShareNotFound, find_plan, resolved_plan
+from .library import lock_library, visible_shared_item
+from .sharing import ShareNotFound, find_plan, lock_share_owner, resolved_plan
 
 
 class Groups:
@@ -160,6 +160,7 @@ class Groups:
                 .join(UserPublicIdentity, UserPublicIdentity.user_id == GroupPlanShare.owner_id)
                 .where(
                     GroupPlanShare.group_id == group_id,
+                    visible_shared_item("plans"),
                     LibraryRecord.collection == "plans",
                     LibraryRecord.body.is_not(None),
                 )
@@ -237,7 +238,7 @@ class Groups:
     def share(self, user_id, group_id, plan_id):
         with self.sessions.begin() as session:
             self._group(session, user_id, group_id, edit=True)
-            lock_library(session, user_id)
+            lock_share_owner(session, user_id)
             find_plan(session, user_id, plan_id)
             session.execute(
                 conflict_insert(session, GroupPlanShare)

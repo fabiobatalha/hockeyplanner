@@ -18,13 +18,14 @@ const search = get('library-search')
 const list = get('activity-list')
 const status = get('library-status')
 const layoutNames = { half: gettext('Half rink'), quarter: gettext('Quarter rink') }
-const drillType = entry => entry.platformSource ? 'platform' : 'personal'
-const typeLabels = { personal: gettext('Personal Drill'), platform: gettext('Platform Drill') }
+const drillType = entry => entry.sharedBy ? 'shared' : entry.platformSource ? 'platform' : 'personal'
+const typeLabels = { shared: gettext('Shared with me'), personal: gettext('Personal Drill'), platform: gettext('Platform Drill') }
 const freePdf = document.body.hasAttribute('data-free-pdf')
 const canEditPublished = get('library-page').hasAttribute('data-edit-published')
 const canUnpublish = get('library-page').dataset.accountRole === 'poweruser'
 let activities = []
 let platforms = []
+let received = []
 
 function drillDescription(source) {
   const description = document.createElement('div')
@@ -56,7 +57,7 @@ async function downloadDrill(button, entry, format) {
     let token
     if (format === 'pdf') {
       if (entry.platformSource) token = (await platformDrillLink(entry.platformSource)).token
-      else if (freePdf) token = (await drillShareLink(entry.id, 'PUT')).token
+      else if (freePdf && !entry.sharedBy) token = (await drillShareLink(entry.id, 'PUT')).token
     }
     await exportActivity(entry, format, token)
   } catch {
@@ -112,7 +113,8 @@ function platformAction(label, handler) {
 }
 
 async function refreshRecords() {
-  const data = await readLibrary()
+  const [data, incoming] = await Promise.all([readLibrary(), request('shared-drills')])
+  received = incoming.drills.map(({ owner_id, owner, drill }) => ({ ...drill, sharedBy: owner, ownerId: owner_id }))
   activities = data.drills
   platforms = data.platform_drills ?? []
   refreshLibrary()
@@ -120,7 +122,7 @@ async function refreshRecords() {
 
 function refreshLibrary() {
   const { active, matches } = filters.criteria()
-  const allDrills = [...activities, ...platforms]
+  const allDrills = [...activities, ...received, ...platforms]
   get('activity-count').textContent = allDrills.length
   const visibleDrills = allDrills.filter(entry => {
     const entryType = drillType(entry)
@@ -146,7 +148,7 @@ function refreshLibrary() {
     layout.className = 'library-rink-layout'
     layout.textContent = layoutNames[entry.layout] ?? gettext('Full rink')
     const platform = entry.platformSource
-    const own = !platform
+    const own = !platform && !entry.sharedBy
     const badges = document.createElement('div')
     badges.className = 'drill-card-badges'
     const badge = document.createElement('span')
@@ -162,6 +164,11 @@ function refreshLibrary() {
       badges.append(level)
     }
     details.append(badges, heading, layout)
+    if (entry.sharedBy) {
+      const sender = document.createElement('p')
+      sender.textContent = gettext('Shared by %(username)s', { username: entry.sharedBy })
+      details.append(sender)
+    }
     if (entry.platformAuthor) {
       const author = document.createElement('p')
       author.className = 'library-rink-layout'
@@ -193,13 +200,27 @@ function refreshLibrary() {
       refreshLibrary()
       search.focus()
     })
-    if (own) {
+    if (!platform) {
       const preview = document.createElement('button')
       preview.type = 'button'
       preview.textContent = gettext('Preview')
       preview.setAttribute('aria-label', gettext('Preview %(title)s', { title: entry.title }))
       preview.addEventListener('click', () => presentPlan(entry.title, [entry], { auto: true }))
-      actions.append(open, preview, pdfButton(entry), remove)
+      if (own) {
+        actions.append(open, preview, pdfButton(entry), remove)
+      } else {
+        const report = document.createElement('a')
+        report.className = 'button-link'
+        report.textContent = gettext('Report this content')
+        report.href = appUrl('report-content#' + new URLSearchParams({ owner: entry.ownerId, drill: entry.id }))
+        const leave = platformAction(gettext('Remove'), async () => {
+          if (!await confirmAction(gettext('Remove this shared drill from your library?'), gettext('Remove'), true)) return
+          await request('shared-drills/' + entry.ownerId + '/' + entry.id, 'DELETE')
+          received = received.filter(drill => drill !== entry)
+          refreshLibrary()
+        })
+        actions.append(preview, report, leave)
+      }
     } else {
       if (canEditPublished) {
         open.href = appUrl('admin/published-drills/' + platform.ownerId + '/' + platform.drillId + '/edit')

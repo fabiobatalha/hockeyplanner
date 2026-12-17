@@ -736,7 +736,7 @@ msgstr "Notification"
 #: src/hockeyplanner/templates/base.html:76
 #: src/hockeyplanner/templates/editor_mobile.html:20
 #: src/hockeyplanner/templates/plan_limit.html:11
-#: src/hockeyplanner/templates/plan_sharing.html:4
+#: src/hockeyplanner/templates/sharing_dialog.html:4
 msgid "Close"
 msgstr "Fermer"
 
@@ -1348,11 +1348,11 @@ msgstr "PDF standard - avec description"
 msgid "Compact PDF - without descriptions"
 msgstr "PDF compact - sans description"
 
-#: src/hockeyplanner/templates/plan_sharing.html:3
+#: src/hockeyplanner/templates/sharing_dialog.html:3
 msgid "Share plan"
 msgstr "Partager le plan"
 
-#: src/hockeyplanner/templates/plan_sharing.html:7
+#: src/hockeyplanner/templates/sharing_dialog.html:7
 msgid ""
 "Recipients can view this plan and copy it with all its drills into their "
 "account."
@@ -1360,24 +1360,24 @@ msgstr ""
 "Les destinataires peuvent consulter ce plan et le copier avec tous ses "
 "exercices dans leur compte."
 
-#: src/hockeyplanner/templates/plan_sharing.html:9
+#: src/hockeyplanner/templates/sharing_dialog.html:9
 msgid "Recipient username"
 msgstr "Nom d’utilisateur du destinataire"
 
-#: src/hockeyplanner/templates/plan_sharing.html:12 web/plans.js:177
+#: src/hockeyplanner/templates/sharing_dialog.html:12 web/plans.js:177
 msgid "Share"
 msgstr "Partager"
 
-#: src/hockeyplanner/templates/plan_sharing.html:15
+#: src/hockeyplanner/templates/sharing_dialog.html:15
 msgid "People with access"
 msgstr "Personnes autorisées"
 
-#: src/hockeyplanner/templates/plan_sharing.html:17
+#: src/hockeyplanner/templates/sharing_dialog.html:17
 #: web/groups.js:1
 msgid "Share by link"
 msgstr "Partager par lien"
 
-#: src/hockeyplanner/templates/plan_sharing.html:18
+#: src/hockeyplanner/templates/sharing_dialog.html:18
 msgid ""
 "Anyone with the link can preview and print this plan. Signing in is "
 "required to accept it. Disabling the link stops new access."
@@ -1386,19 +1386,20 @@ msgstr ""
 "Connectez-vous pour l’accepter. Désactivez le lien pour empêcher tout "
 "nouvel accès."
 
-#: src/hockeyplanner/templates/plan_sharing.html:19
+#: src/hockeyplanner/templates/sharing_dialog.html:19
 msgid "Create share link"
 msgstr "Créer un lien de partage"
 
-#: src/hockeyplanner/templates/plan_sharing.html:21
+#: src/hockeyplanner/templates/sharing_dialog.html:21
 msgid "Share link"
 msgstr "Lien de partage"
 
-#: src/hockeyplanner/templates/plan_sharing.html:24
+#: src/hockeyplanner/templates/sharing_dialog.html:24
 msgid "Copy link"
 msgstr "Copier le lien"
 
-#: src/hockeyplanner/templates/plan_sharing.html:25
+#: web/sharing-dialog.js:1
+#: src/hockeyplanner/templates/sharing_dialog.html:25
 msgid "Disable link"
 msgstr "Désactiver le lien"
 
@@ -1449,6 +1450,7 @@ msgstr "Mes plans"
 msgid "Plans in your account. You can edit and share them."
 msgstr "Plans de votre compte. Vous pouvez les modifier et les partager."
 
+#: web/sharing-dialog.js:1
 #: src/hockeyplanner/templates/plans.html:16
 msgid "Shared with me"
 msgstr "Partagés avec moi"
@@ -2502,45 +2504,45 @@ msgstr ""
 "Cette action ajouterait trop de plans d’entraînement. Essayez d’en "
 "ajouter moins à la fois."
 
-#: web/plan-sharing.js:42
+#: web/sharing-dialog.js:42
 msgid "Share link created."
 msgstr "Lien de partage créé."
 
-#: web/plan-sharing.js:43
+#: web/sharing-dialog.js:43
 msgid "Share link disabled."
 msgstr "Lien de partage désactivé."
 
-#: web/plan-sharing.js:48
+#: web/sharing-dialog.js:48
 msgid "Link copied."
 msgstr "Lien copié."
 
-#: web/plan-sharing.js:52
+#: web/sharing-dialog.js:52
 msgid "Copy the selected link to share it."
 msgstr "Copiez le lien sélectionné pour le partager."
 
-#: web/plan-sharing.js:62
+#: web/sharing-dialog.js:62
 msgid "No users have been granted access yet."
 msgstr "Aucune personne n’a encore reçu l’accès."
 
-#: web/plan-sharing.js:69
+#: web/sharing-dialog.js:69
 msgid "Remove access"
 msgstr "Retirer l’accès"
 
-#: web/plan-sharing.js:70
+#: web/sharing-dialog.js:70
 #, python-format
 msgid "Remove access for %(username)s"
 msgstr "Retirer l’accès à %(username)s"
 
-#: web/plan-sharing.js:76
+#: web/sharing-dialog.js:76
 #, python-format
 msgid "Access removed for %(username)s."
 msgstr "Accès retiré pour %(username)s."
 
-#: web/plan-sharing.js:98
+#: web/sharing-dialog.js:98
 msgid "Read-only access granted."
 msgstr "Accès en lecture seule accordé."
 
-#: web/plan-sharing.js:112
+#: web/sharing-dialog.js:112
 #, python-format
 msgid "Share %(title)s"
 msgstr "Partager %(title)s"
@@ -3161,7 +3163,7 @@ msgstr "Responsable du groupe"
 msgid "Group member"
 msgstr "Membre du groupe"
 
-#: src/hockeyplanner/templates/plan_sharing.html:20
+#: src/hockeyplanner/templates/sharing_dialog.html:20
 msgid "The plan owner can enable a public share link."
 msgstr "Le propriétaire du plan peut activer un lien de partage public."
 
@@ -3551,3 +3553,480 @@ msgstr "Importer les anciens exercices et plans de ce navigateur dans le compte 
 #: src/hockeyplanner/templates/editor_ai.html
 msgid "AI requests send drill content and attachments to OpenAI. Leave out personal information, especially players’ names and photos."
 msgstr "Les demandes à l’IA transmettent le contenu des exercices et les pièces jointes à OpenAI. Évitez les renseignements personnels, surtout les noms et les photos des joueurs."
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Create groups, invite coaches and edit shared practice plans together"
+msgstr "Créer des groupes, inviter des entraîneurs et modifier ensemble les plans d’entraînement partagés"
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Access all drills in the public library"
+msgstr "Accéder à tous les exercices de la bibliothèque publique"
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Personal drills"
+msgstr "Exercices personnels"
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Only drills and practice plans saved in your personal library count toward these limits."
+msgstr "Ces limites s’appliquent uniquement aux exercices et aux plans d’entraînement enregistrés dans votre bibliothèque personnelle."
+
+#: src/hockeyplanner/templates/membership.html
+msgid "Personal practice plans"
+msgstr "Plans d’entraînement personnels"
+
+#: src/hockeyplanner/api.py web/auth.js
+msgid "Complete the security check and try again."
+msgstr "Effectuez la vérification de sécurité et réessayez."
+
+#: src/hockeyplanner/api.py web/auth.js
+msgid "Verification unavailable. Please try again later."
+msgstr "La vérification est indisponible. Réessayez plus tard."
+
+#: src/hockeyplanner/__init__.py
+msgid "You do not have permission to access this page."
+msgstr "Vous n’avez pas l’autorisation d’accéder à cette page."
+
+#: src/hockeyplanner/__init__.py
+msgid "Service temporarily unavailable"
+msgstr "Service temporairement indisponible"
+
+#: src/hockeyplanner/__init__.py
+msgid "Hockey Planner is temporarily unavailable. Please try again in a few minutes."
+msgstr "Hockey Planner est temporairement indisponible. Veuillez réessayer dans quelques minutes."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Account access"
+msgstr "Accès au compte"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Data exposure"
+msgstr "Exposition de données"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Other security issue"
+msgstr "Autre problème de sécurité"
+
+#: src/hockeyplanner/security_reports.py
+msgid "New"
+msgstr "Nouveau"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Under review"
+msgstr "En cours d’examen"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Resolved"
+msgstr "Résolu"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Dismissed"
+msgstr "Classé sans suite"
+
+#: src/hockeyplanner/security_reports.py
+#: web/admin-email-failures.js
+msgid "New security report"
+msgstr "Nouveau signalement de sécurité"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Security reports"
+msgstr "Signalements de sécurité"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Report a security issue"
+msgstr "Signaler un problème de sécurité"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Security disclosure policy"
+msgstr "Politique de divulgation des vulnérabilités"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Too many reports. Please try again in ten minutes."
+msgstr "Trop de signalements. Réessayez dans dix minutes."
+
+#: src/hockeyplanner/security_reports.py
+msgid "This report has changed. Reload the page before saving."
+msgstr "Ce signalement a été modifié. Rechargez la page avant d’enregistrer."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Your report goes directly to the administrator. Do not include passwords, access tokens or personal data about other people."
+msgstr "Votre signalement est envoyé directement à l’administrateur. N’incluez aucun mot de passe, jeton d’accès ou renseignement personnel sur d’autres personnes."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Type of issue"
+msgstr "Type de problème"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Choose a category"
+msgstr "Choisir une catégorie"
+
+#: src/hockeyplanner/security_reports.py
+msgid "What happened and what was the impact?"
+msgstr "Que s’est-il passé et quelles ont été les conséquences ?"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Steps to reproduce (optional)"
+msgstr "Étapes pour reproduire le problème (facultatif)"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Email for follow-up (optional)"
+msgstr "Courriel de suivi (facultatif)"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Send report"
+msgstr "Envoyer le signalement"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Thank you. The administrator has received your report."
+msgstr "Merci. L’administrateur a reçu votre signalement."
+
+#: src/hockeyplanner/security_reports.py
+msgid "If you notice a security issue in Hockey Planner, report it privately in English or French. Include the affected page, the impact and any steps you already took."
+msgstr "Si vous constatez un problème de sécurité dans Hockey Planner, signalez-le en privé, en français ou en anglais. Précisez la page concernée, les conséquences et les étapes déjà effectuées."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Use only your own account and data. Do not access other accounts, interrupt the service or download other people’s data. Stop if you encounter private information."
+msgstr "Utilisez uniquement votre compte et vos données. N’accédez pas à d’autres comptes, n’interrompez pas le service et ne téléchargez pas les données d’autres personnes. Arrêtez si vous voyez des renseignements privés."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Please keep the details private while we investigate."
+msgstr "Veuillez garder les détails confidentiels pendant notre enquête."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Reports are stored in the administrator’s private inbox. Your email is optional and is used only to follow up on your report."
+msgstr "Les signalements sont conservés dans la boîte de réception privée de l’administrateur. Votre courriel est facultatif et sert uniquement au suivi de votre signalement."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Filter by status"
+msgstr "Filtrer par statut"
+
+#: src/hockeyplanner/security_reports.py
+msgid "All reports"
+msgstr "Tous"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Steps to reproduce"
+msgstr "Étapes pour reproduire le problème"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Status"
+msgstr "Statut"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Internal notes"
+msgstr "Notes internes"
+
+#: src/hockeyplanner/security_reports.py
+msgid "No reports in this view."
+msgstr "Aucun signalement dans cette vue."
+
+#: src/hockeyplanner/security_reports.py
+msgid "Previous"
+msgstr "Précédent"
+
+#: src/hockeyplanner/security_reports.py
+msgid "Next"
+msgstr "Suivant"
+
+#: web/security-reports.js
+msgid "Report updated."
+msgstr "Signalement mis à jour."
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Learn how to report a security issue privately and what to include in your report."
+msgstr "Découvrez comment signaler un problème de sécurité en privé et quels renseignements fournir."
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "Read policy"
+msgstr "Lire la politique"
+
+#: web/admin.js
+msgid "Suspended"
+msgstr "Suspendu"
+
+#: web/admin.js
+msgid "Optional revocations"
+msgstr "Révocations facultatives"
+
+#: web/admin.js
+msgid "Revoke public links and QR codes for personal drills and practice plans"
+msgstr "Révoquer les liens publics et les codes QR des exercices et des plans d’entraînement personnels"
+
+#: web/admin.js
+msgid "Revoke direct drill shares and all direct and group practice plan shares"
+msgstr "Retirer les partages directs d’exercices et les partages de plans avec des personnes et des groupes"
+
+#: web/admin.js
+msgid "Suspension signs the user out. Unchecked items remain accessible. Reactivation does not restore revoked access."
+msgstr "La suspension déconnecte l’utilisateur. Les éléments non cochés restent accessibles. La réactivation ne rétablit pas les accès révoqués."
+
+#: web/admin.js
+msgid "Suspend account"
+msgstr "Suspendre le compte"
+
+#: web/admin.js
+msgid "Reactivate account"
+msgstr "Réactiver le compte"
+
+#: web/admin.js
+msgid "Suspend %(username)s and end all active sessions?"
+msgstr "Suspendre le compte de %(username)s et fermer toutes ses sessions actives ?"
+
+#: web/admin.js
+msgid "Revoke access for content shared by %(username)s?"
+msgstr "Révoquer l’accès au contenu partagé par %(username)s ?"
+
+#: web/admin.js
+msgid "Public links and QR codes will stop working."
+msgstr "Les liens publics et les codes QR cesseront de fonctionner."
+
+#: web/admin.js
+msgid "Direct and group shares will be removed."
+msgstr "Les partages directs et les partages de groupe seront supprimés."
+
+#: web/admin.js
+msgid "These revocations cannot be undone."
+msgstr "Ces révocations sont définitives."
+
+#: web/admin.js
+msgid "Revoke access"
+msgstr "Révoquer l’accès"
+
+#: src/hockeyplanner/pages.py src/hockeyplanner/templates/share.html web/plans.js web/groups.js
+msgid "Report this content"
+msgstr "Signaler ce contenu"
+
+#: src/hockeyplanner/pages.py src/hockeyplanner/templates/admin_base.html
+msgid "Content moderation"
+msgstr "Modération des contenus"
+
+#: src/hockeyplanner/moderation.py
+msgid "Content reports"
+msgstr "Contenus signalés"
+
+#: src/hockeyplanner/moderation.py
+msgid "Public links"
+msgstr "Liens publics"
+
+#: src/hockeyplanner/moderation.py src/hockeyplanner/templates/admin_moderation.html
+msgid "Quarantine"
+msgstr "Quarantaine"
+
+#: src/hockeyplanner/moderation.py
+msgid "Closed reports"
+msgstr "Signalements fermés"
+
+#: src/hockeyplanner/moderation.py
+msgid "Interventions"
+msgstr "Interventions"
+
+#: src/hockeyplanner/moderation.py
+msgid "Access log"
+msgstr "Journal des consultations"
+
+#: src/hockeyplanner/moderation.py
+msgid "This content is no longer shared."
+msgstr "Ce contenu n’est plus partagé."
+
+#: src/hockeyplanner/moderation.py
+msgid "The content status changed. Reload the page."
+msgstr "L’état du contenu a changé. Rechargez la page."
+
+#: src/hockeyplanner/templates/base.html
+msgid "Message from the administrator"
+msgstr "Message de l’administrateur"
+
+#: src/hockeyplanner/templates/base.html
+msgid "Mark as read"
+msgstr "Marquer comme lu"
+
+#: src/hockeyplanner/templates/content_report.html
+msgid "Explain the issue without including sensitive information. The administrator can review this shared content and your report."
+msgstr "Décrivez le problème sans inclure de renseignements sensibles. L’administrateur pourra examiner le contenu partagé et votre signalement."
+
+#: src/hockeyplanner/templates/content_report.html
+msgid "Open the report form from the content you want to report."
+msgstr "Ouvrez le formulaire à partir du contenu que vous souhaitez signaler."
+
+#: src/hockeyplanner/templates/content_report.html
+msgid "Reason for reporting"
+msgstr "Motif du signalement"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Drill"
+msgstr "Exercice"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Practice plan"
+msgstr "Plan d’entraînement"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Platform drill"
+msgstr "Exercice de la plateforme"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Public link"
+msgstr "Lien public"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Direct share"
+msgstr "Partage direct"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Group share"
+msgstr "Partage de groupe"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Review content"
+msgstr "Examiner le contenu"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Restore sharing"
+msgstr "Rétablir le partage"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Revoke link"
+msgstr "Révoquer le lien"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Remove reported share"
+msgstr "Retirer le partage signalé"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Notify owner"
+msgstr "Avertir le propriétaire"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Close report"
+msgstr "Fermer le signalement"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Reviews are read-only and logged. Quarantine pauses sharing of the selected item. Restoring it reactivates only links and shares that still exist."
+msgstr "Les consultations se font en lecture seule et sont consignées. La quarantaine suspend la diffusion du contenu sélectionné. Sa levée réactive uniquement les liens et partages encore en place."
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Deleted account"
+msgstr "Compte supprimé"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Administrator"
+msgstr "Administrateur"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Reason for the log or message to the owner"
+msgstr "Motif à consigner ou message à transmettre au propriétaire"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Manage account"
+msgstr "Gérer le compte"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "No items in this view."
+msgstr "Aucun élément dans cette vue."
+
+#:  web/moderation.js
+msgid "This plan has no drills."
+msgstr "Ce plan ne contient aucun exercice."
+
+#:  web/moderation.js
+msgid "The owner will see this message in Hockey Planner. Do not include private notes."
+msgstr "Le propriétaire verra ce message dans Hockey Planner. N’incluez aucune note privée."
+
+#:  web/moderation.js
+msgid "This action is permanent. Existing copies will remain available."
+msgstr "Cette action est définitive. Les copies existantes resteront disponibles."
+
+#:  web/moderation.js
+msgid "Confirm this moderation action?"
+msgstr "Confirmer cette intervention de modération ?"
+
+#:  web/moderation.js
+msgid "Moderation action recorded."
+msgstr "Intervention de modération enregistrée."
+
+#: src/hockeyplanner/templates/security_policy.html src/hockeyplanner/templates/privacy.html
+msgid "Version 1.1 · December 16, 2026"
+msgstr "Version 1.1 · 16 décembre 2026"
+
+#: src/hockeyplanner/templates/privacy.html
+msgid "The privacy policy and terms of use now explain content reporting, moderation and access logs."
+msgstr "La politique de confidentialité et les conditions d’utilisation précisent maintenant les modalités de signalement, de modération et de consignation des consultations."
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Place in quarantine"
+msgstr "Mettre en quarantaine"
+
+#: src/hockeyplanner/templates/security_policy.html
+msgid "For a content issue, use “Report this content” on the shared item. For a technical vulnerability, use the security form below."
+msgstr "Pour un problème lié à un contenu partagé, utilisez « Signaler ce contenu » sur l’élément concerné. Pour une vulnérabilité technique, utilisez le formulaire de sécurité ci-dessous."
+
+#: web/sharing-dialog.js:1
+msgid "Share drill"
+msgstr "Partager l’exercice"
+
+#: web/sharing-dialog.js:1
+msgid "Choose one or more options for the saved drill."
+msgstr "Choisissez une ou plusieurs options pour l’exercice enregistré."
+
+#: web/sharing-dialog.js:1
+msgid "Share with a user"
+msgstr "Partager avec un utilisateur"
+
+#: web/sharing-dialog.js:1
+msgid "The recipient can view the drill in their library."
+msgstr "Le destinataire pourra consulter l’exercice dans sa bibliothèque."
+
+#: web/sharing-dialog.js:1
+msgid "Anyone with this link or QR code can view the saved drill without signing in."
+msgstr "Toute personne disposant de ce lien ou du code QR pourra consulter l’exercice sans se connecter."
+
+#: web/sharing-dialog.js:1
+msgid "Disable this public link and all its printed QR codes?"
+msgstr "Désactiver ce lien public et tous les codes QR imprimés qui y renvoient ?"
+
+#: web/sharing-dialog.js:1
+msgid "Sharing updated."
+msgstr "Partage mis à jour."
+
+#: web/sharing-dialog.js:1
+msgid "Shared by %(username)s"
+msgstr "Partagé par %(username)s"
+
+#: web/sharing-dialog.js:1
+msgid "Remove this shared drill from your library?"
+msgstr "Retirer cet exercice partagé de votre bibliothèque ?"
+
+#: web/sharing-dialog.js:1
+msgid "Save your changes before sharing the drill."
+msgstr "Enregistrez vos modifications avant de partager l’exercice."
+
+#: web/sharing-dialog.js:1
+msgid "Exporting the PDF creates or reuses a public link. Manage it under Share."
+msgstr "L’exportation du PDF crée ou réutilise un lien public. Gérez ce lien dans « Partager »."
+
+#: web/sharing-dialog.js:1
+msgid "You already own this drill."
+msgstr "Cet exercice vous appartient déjà."
+
+#: src/hockeyplanner/templates/sharing_dialog.html:18
+msgid "Choose one or more sharing options."
+msgstr "Choisissez une ou plusieurs options de partage."
+
+#: web/sharing-dialog.js:1
+msgid "Stop public access"
+msgstr "Couper l’accès public"
+
+#: web/sharing-dialog.js:1
+msgid "Stop access through this link and its QR codes? Previously saved copies and PDFs will remain available."
+msgstr "Couper l’accès par ce lien et ses codes QR ? Les copies et les PDF déjà enregistrés resteront disponibles."
+
+#: web/sharing-dialog.js:1
+msgid "Public access stopped."
+msgstr "Accès public coupé."
+
+#: web/sharing-dialog.js:1
+msgid "Anyone with the link can preview and print this plan. Signing in is required to accept it."
+msgstr "Toute personne disposant du lien peut consulter et imprimer ce plan. Une connexion est nécessaire pour l’accepter."
+
+#: web/sharing-dialog.js:1
+msgid "Stopping public access does not delete copies or PDFs already distributed."
+msgstr "Couper l’accès public ne supprime pas les copies ni les PDF déjà distribués."

@@ -72,10 +72,13 @@ from .models import (
     SubscriptionExpiration,
     TierSelection,
 )
+from .moderation import Decision, Moderation, ReportInput
 from .password_reset import InvalidPasswordReset, PasswordResets
 from .promotions import Promotions, PromotionUnavailable
+from .security_reports import Review, SecurityReports, Submission
 from .sharing import ShareNotFound, Sharing
 from .system_health import SystemHealth
+from .turnstile import Turnstile
 from .worker_health import WorkerHealth
 
 SESSION_COOKIE = "hockeyplanner_session"
@@ -84,7 +87,9 @@ SESSION_COOKIE = "hockeyplanner_session"
 class LoginLimiter:
     """Track login attempts within the configured rate-limit window."""
 
-    def __init__(self) -> None:
+    def __init__(self, limit=15, window=60) -> None:
+        self.limit = limit
+        self.window = window
         self.lock = Lock()
         self.attempts = {}
 
@@ -92,11 +97,19 @@ class LoginLimiter:
         now = time.monotonic()
         with self.lock:
             self.attempts = {
-                key: value for key, value in self.attempts.items() if value[0] > now - 60
+                key: value for key, value in self.attempts.items() if value[0] > now - self.window
             }
-            start, count = self.attempts.get(address, (now, 0))
-            self.attempts[address] = (start, count + 1)
-            return count < 15
+            start, count, failures = self.attempts.get(address, (now, 0, 0))
+            self.attempts[address] = (start, count + 1, failures)
+            return count < self.limit
+
+    def login_failures(self, address: str, *, record=False) -> int:
+        with self.lock:
+            start, count, failures = self.attempts.get(address, (time.monotonic(), 0, 0))
+            if record:
+                failures += 1
+                self.attempts[address] = (start, count, failures)
+            return failures
 
 
 def session_token() -> str | None:
@@ -117,10 +130,14 @@ def create_api(
     groups: Groups,
     failures: FailedEmails,
     email_tasks: EmailTasks,
+    turnstile: Turnstile,
+    reports: SecurityReports,
+    moderation: Moderation,
 ) -> Blueprint:
     """Register JSON routes and their access, caching, and error handling policies."""
     api = Blueprint("planner_api", __name__, url_prefix="/api")
     limiter = LoginLimiter()
+    report_limiter = LoginLimiter(limit=5, window=600)
 
     @api.errorhandler(HTTPException)
     def http_error(error):
@@ -279,6 +296,8 @@ def create_api(
         if request.endpoint not in {
             "planner_api.login",
             "planner_api.register",
+            "planner_api.report_security",
+            "planner_api.report_content",
             "planner_api.logout",
             "planner_api.confirm_email",
             "planner_api.preview_plan_link",
@@ -338,11 +357,66 @@ def create_api(
             response.delete_cookie(SESSION_COOKIE, **options)
         return response
 
-    def credential_payload():
+    def credential_payload(action=None):
         if not limiter.allow(request.remote_addr or ""):
             abort(429, gettext("Too many attempts. Try again in a minute."))
         request.max_content_length = 4096
-        return request.get_json()
+        return verified_payload(action)
+
+    def verified_payload(action):
+        data = request.get_json()
+        if action and turnstile.site_key:
+            token = data.pop("turnstile_token", None) if isinstance(data, dict) else None
+            if action != "login" or limiter.login_failures(request.remote_addr or "") >= 3:
+                try:
+                    verified = turnstile.verify(token, action)
+                except ConnectionError:
+                    abort(503, gettext("Verification unavailable. Please try again later."))
+                if not verified:
+                    abort(403, gettext("Complete the security check and try again."))
+        return data
+
+    @api.post("/content-reports")
+    def report_content():
+        if not report_limiter.allow(request.remote_addr or ""):
+            abort(429, gettext("Too many reports. Please try again in ten minutes."))
+        request.max_content_length = 16384
+        data = ReportInput.model_validate(verified_payload("content_report"))
+        moderation.report(data, accounts.get_user(session_token()))
+        return "", 204
+
+    @api.post("/admin/moderation")
+    def moderate_content():
+        if not g.user.lifetime_access:
+            abort(403)
+        request.max_content_length = 16384
+        result = moderation.act(g.user, Decision.model_validate(request.get_json()))
+        if result is not None:
+            return jsonify(result)
+        return "", 204
+
+    @api.post("/notices/<int:event_id>/acknowledge")
+    def acknowledge_notice(event_id):
+        moderation.acknowledge(g.user.public_id, event_id)
+        return "", 204
+
+    @api.post("/security-reports")
+    def report_security():
+        if not report_limiter.allow(request.remote_addr or ""):
+            abort(429, gettext("Too many reports. Please try again in ten minutes."))
+        request.max_content_length = 49152
+        reports.submit(Submission.model_validate(verified_payload("security_report")))
+        return "", 204
+
+    @api.put("/admin/security-reports/<uuid:report_id>")
+    def review_security(report_id):
+        if not g.user.lifetime_access:
+            abort(403)
+        request.max_content_length = 32768
+        changes = Review.model_validate(request.get_json())
+        if not reports.review(report_id, changes):
+            abort(409, gettext("This report has changed. Reload the page before saving."))
+        return "", 204
 
     @api.get("/account")
     def account():
@@ -394,7 +468,7 @@ def create_api(
     @api.post("/register")
     def register():
         try:
-            details = Registration.model_validate(credential_payload())
+            details = Registration.model_validate(credential_payload("register"))
         except ValidationError as error:
             if any(item["type"] == "password_policy" for item in error.errors()):
                 raise
@@ -424,7 +498,7 @@ def create_api(
 
     @api.post("/forgot-password")
     def forgot_password():
-        details = ForgotPassword.model_validate(credential_payload())
+        details = ForgotPassword.model_validate(credential_payload("forgot_password"))
         resets.request(details.email, language_tag())
         return "", 202
 
@@ -437,13 +511,20 @@ def create_api(
     @api.post("/login")
     def login():
         try:
-            user = accounts.authenticate(Login.model_validate(credential_payload()))
+            user = accounts.authenticate(Login.model_validate(credential_payload("login")))
         except ValidationError:
             user = None
         token = (
             accounts.start_session(user.id, session_token(), user.password_hash) if user else None
         )
         if token is None:
+            if (
+                turnstile.site_key
+                and limiter.login_failures(request.remote_addr or "", record=True) >= 3
+            ):
+                return jsonify(
+                    error=gettext("Incorrect username, email, or password."), code="turnstile"
+                ), 401
             abort(401, gettext("Incorrect username, email, or password."))
         return session_response(token)
 
@@ -495,21 +576,20 @@ def create_api(
 
     @api.get("/admin/email-failures")
     def failed_emails():
-        return jsonify(emails=failures.list())
+        return jsonify(emails=failures.list(include_security=g.user.lifetime_access))
 
     @api.post("/admin/email-failures/<uuid:email_id>/retry")
     def retry_failed_email(email_id):
         from .subscription_worker import retry_subscription
 
-        failures.retry(
-            str(email_id),
-            email_tasks,
-            {
-                "confirmation": confirmations.retry_delivery,
-                "password_reset": resets.retry_delivery,
-                "subscription": lambda *args: retry_subscription(failures.sessions, *args),
-            },
-        )
+        handlers = {
+            "confirmation": confirmations.retry_delivery,
+            "password_reset": resets.retry_delivery,
+            "subscription": lambda *args: retry_subscription(failures.sessions, *args),
+        }
+        if g.user.lifetime_access:
+            handlers["security_report"] = reports.retry_delivery
+        failures.retry(str(email_id), email_tasks, handlers)
         return "", 202
 
     @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])
@@ -634,6 +714,29 @@ def create_api(
     @api.post("/library/import")
     def import_library():
         library.import_legacy(g.user.id, LibraryImport.model_validate(request.get_json()))
+        return "", 204
+
+    @api.route("/drills/<uuid:drill_id>/shares", methods=["GET", "POST"])
+    def drill_shares(drill_id):
+        if request.method == "POST":
+            request.max_content_length = 4096
+            details = PlanShareRequest.model_validate(request.get_json())
+            sharing.share(g.user.id, str(drill_id), details.username, kind="drills")
+            return "", 204
+        return jsonify(recipients=sharing.recipients(g.user.id, str(drill_id), kind="drills"))
+
+    @api.delete("/drills/<uuid:drill_id>/shares/<uuid:recipient_id>")
+    def revoke_drill_share(drill_id, recipient_id):
+        sharing.revoke(g.user.id, str(drill_id), accounts.internal_id(recipient_id), kind="drills")
+        return "", 204
+
+    @api.get("/shared-drills")
+    def shared_drills():
+        return jsonify(drills=sharing.incoming(g.user.id, kind="drills"))
+
+    @api.delete("/shared-drills/<uuid:owner_id>/<uuid:drill_id>")
+    def leave_shared_drill(owner_id, drill_id):
+        sharing.revoke(accounts.internal_id(owner_id), str(drill_id), g.user.id, kind="drills")
         return "", 204
 
     @api.get("/plans/<uuid:plan_id>/shares")

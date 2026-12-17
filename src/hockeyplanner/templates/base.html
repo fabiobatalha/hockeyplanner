@@ -5,6 +5,7 @@
   <script type="module" src="{{ url_for('web_asset', filename='analytics.js') }}" id="google-analytics" data-measurement-id="{{ analytics_id }}" data-container-id="{{ tag_manager_id }}"></script>
 {% endif %}
   <meta charset="utf-8">
+  {% if g.noindex %}<meta name="robots" content="noindex, nofollow, noarchive">{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · Hockey Planner</title>
   {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
@@ -31,7 +32,7 @@
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
         <a href="{{ url_for('pages.groups') }}"{% if page == 'groups' %} aria-current="page"{% endif %}>{{ gettext("Groups") }} <span class="nav-count" id="group-count">{{ counts.get('groups', 0) }}</span></a>
         {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
+        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills', 'admin_security_reports', 'admin_moderation') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}
@@ -44,6 +45,13 @@
   </header>
   {% endif %}
   {% endblock %}
+  {% if notice %}
+  <aside class="moderation-notice" role="status">
+    <strong>{{ gettext("Message from the administrator") }}</strong>
+    <p dir="auto">{{ notice.reason }}</p>
+    <button type="button" data-notice="{{ notice.id }}">{{ gettext("Mark as read") }}</button>
+  </aside>
+  {% endif %}
   <main id="planner">
     {% block content %}{% endblock %}
     {% if not auth_flow and user and user.tier == 'free' and user.role != 'poweruser' and user.email %}

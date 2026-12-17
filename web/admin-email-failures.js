@@ -6,6 +6,7 @@ const list = document.getElementById('email-failures-list')
 const status = document.getElementById('email-failures-status')
 const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const kinds = {
+  security_report: gettext('New security report'),
   confirmation: gettext('Email confirmation'),
   password_reset: gettext('Password reset'),
   subscription: gettext('Subscription reminders'),

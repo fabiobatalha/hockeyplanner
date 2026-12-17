@@ -9,6 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .database import (
+    DrillShare,
     DrillShareLink,
     LibraryRecord,
     MembershipExpiration,
@@ -27,17 +28,28 @@ from .drill_languages import copied_drill, localized_drill, localized_record
 from .library import (
     check_capacity,
     lock_library,
+    on_hold,
     plan_body,
     platform_records,
     public_drill_sources,
     published_platform_drills,
     resolve_platform_drills,
+    visible_platform,
+    visible_shared_item,
     with_plan_duration,
 )
 
 
 class ShareNotFound(Exception):
     pass
+
+
+def lock_share_owner(session: Session, owner_id: int) -> None:
+    """Serialize new shares with suspension, including requests already in progress."""
+    lock_library(session, owner_id)
+    access = session.get(UserAccess, owner_id)
+    if access is not None and not access.enabled:
+        raise ShareNotFound(gettext("No active account matches that username."))
 
 
 def find_record(session: Session, owner_id: int, record_id: str, collection: str) -> LibraryRecord:
@@ -57,6 +69,8 @@ def find_record(session: Session, owner_id: int, record_id: str, collection: str
 
 
 def find_plan(session: Session, owner_id: int, plan_id: str) -> LibraryRecord:
+    if on_hold(session, owner_id, "plans", plan_id):
+        raise ShareNotFound(gettext("Plan not found."))
     return find_record(session, owner_id, plan_id, "plans")
 
 
@@ -92,9 +106,10 @@ def public_owner(session: Session, owner_id: int) -> dict:
     return {"owner": owner.username, "owner_free": tier == "free"}
 
 
-def find_link(session: Session, token: str) -> PlanShareLink:
-    link = session.scalar(select(PlanShareLink).where(PlanShareLink.token == token))
-    if link is None:
+def find_link(session: Session, token: str, *, claim=False) -> PlanShareLink:
+    query = select(PlanShareLink).where(PlanShareLink.token == token)
+    link = session.scalar(query.with_for_update() if claim else query)
+    if link is None or on_hold(session, link.owner_id, "plans", link.plan_id):
         raise ShareNotFound(gettext("This share link is no longer available."))
     return link
 
@@ -125,28 +140,45 @@ def resolved_plan(session: Session, record: LibraryRecord) -> dict:
     return plan
 
 
+def direct_share(kind):
+    if kind == "drills":
+        return DrillShare, DrillShare.drill_id
+    return PlanShare, PlanShare.plan_id
+
+
+def require_shareable(session, owner_id, item, kind):
+    if kind == "plans":
+        return find_plan(session, owner_id, item)
+    if on_hold(session, owner_id, kind, item):
+        raise ShareNotFound(gettext("Drill not found."))
+    return find_record(session, owner_id, item, kind)
+
+
 class Sharing:
-    """Manage direct plan shares and token-based public access."""
+    """Manage direct shares and token-based public access to drills and plans."""
 
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self.sessions = sessions
 
-    def recipients(self, owner_id: int, plan_id: str) -> list[dict]:
+    def recipients(self, owner_id: int, item: str, *, kind="plans") -> list[dict]:
+        model, column = direct_share(kind)
         with self.sessions() as session:
-            find_plan(session, owner_id, plan_id)
+            require_shareable(session, owner_id, item, kind)
             rows = session.execute(
                 select(UserPublicIdentity.public_id, User.username)
-                .select_from(PlanShare)
-                .join(User, User.id == PlanShare.recipient_id)
-                .join(UserPublicIdentity, UserPublicIdentity.user_id == PlanShare.recipient_id)
-                .where(PlanShare.owner_id == owner_id, PlanShare.plan_id == plan_id)
+                .select_from(model)
+                .join(User, User.id == model.recipient_id)
+                .join(UserPublicIdentity, UserPublicIdentity.user_id == model.recipient_id)
+                .where(model.owner_id == owner_id, column == item)
                 .order_by(User.username)
             )
             return [{"id": str(row.public_id), "username": row.username} for row in rows]
 
-    def share(self, owner_id: int, plan_id: str, username: str) -> None:
+    def share(self, owner_id: int, item: str, username: str, *, kind="plans") -> None:
+        model, column = direct_share(kind)
         with self.sessions.begin() as session:
-            find_plan(session, owner_id, plan_id)
+            lock_share_owner(session, owner_id)
+            require_shareable(session, owner_id, item, kind)
             recipient_id = session.scalar(
                 select(User.id)
                 .outerjoin(UserAccess, UserAccess.user_id == User.id)
@@ -158,24 +190,29 @@ class Sharing:
             if recipient_id is None:
                 raise ShareNotFound(gettext("No active account matches that username."))
             if recipient_id == owner_id:
-                raise ValueError("You already own this plan.")
+                raise ValueError(
+                    gettext("You already own this drill.")
+                    if kind == "drills"
+                    else "You already own this plan."
+                )
             session.execute(
-                conflict_insert(session, PlanShare)
+                conflict_insert(session, model)
                 .values(
                     owner_id=owner_id,
-                    plan_id=plan_id,
+                    **{column.key: item},
                     recipient_id=recipient_id,
                 )
                 .on_conflict_do_nothing()
             )
 
-    def revoke(self, owner_id: int, plan_id: str, recipient_id: int) -> None:
+    def revoke(self, owner_id: int, item: str, recipient_id: int, *, kind="plans") -> None:
+        model, column = direct_share(kind)
         with self.sessions.begin() as session:
             session.execute(
-                delete(PlanShare).where(
-                    PlanShare.owner_id == owner_id,
-                    PlanShare.plan_id == plan_id,
-                    PlanShare.recipient_id == recipient_id,
+                delete(model).where(
+                    model.owner_id == owner_id,
+                    column == item,
+                    model.recipient_id == recipient_id,
                 )
             )
 
@@ -188,6 +225,7 @@ class Sharing:
     def create_link(self, owner_id: int, plan_id: str) -> str:
         """Return the plan's existing public token or create one."""
         with self.sessions.begin() as session:
+            lock_share_owner(session, owner_id)
             find_plan(session, owner_id, plan_id)
             session.execute(
                 conflict_insert(session, PlanShareLink)
@@ -219,13 +257,17 @@ class Sharing:
 
     def get_drill_link(self, owner_id: int, drill_id: str) -> str | None:
         with self.sessions() as session:
+            if on_hold(session, owner_id, "drills", drill_id):
+                raise ShareNotFound(gettext("Drill not found."))
             find_record(session, owner_id, drill_id, "drills")
             link = session.get(DrillShareLink, (owner_id, drill_id))
             return link.token if link else None
 
     def create_drill_link(self, owner_id: int, drill_id: str) -> str:
         with self.sessions.begin() as session:
-            lock_library(session, owner_id)
+            lock_share_owner(session, owner_id)
+            if on_hold(session, owner_id, "drills", drill_id):
+                raise ShareNotFound(gettext("Drill not found."))
             find_record(session, owner_id, drill_id, "drills")
             session.execute(
                 conflict_insert(session, DrillShareLink)
@@ -271,7 +313,7 @@ class Sharing:
                         DrillShareLink.drill_id == drill_id,
                     )
                 )
-                if standalone:
+                if standalone and not on_hold(session, standalone.owner_id, "drills", drill_id):
                     drill = public_drill(
                         json.loads(
                             find_record(session, standalone.owner_id, drill_id, "drills").body
@@ -285,6 +327,7 @@ class Sharing:
                     }
                 published = session.scalar(
                     select(PublishedPlatformDrill).where(
+                        visible_platform(),
                         PublishedPlatformDrill.token == token,
                         PublishedPlatformDrill.drill_id == drill_id,
                     )
@@ -329,7 +372,7 @@ class Sharing:
         """Add the linked plan to the recipient's read-only shared plans."""
         with self.sessions.begin() as session:
             lock_library(session, recipient_id)
-            link = find_link(session, token)
+            link = find_link(session, token, claim=True)
             find_plan(session, link.owner_id, link.plan_id)
             if recipient_id != link.owner_id:
                 session.execute(
@@ -342,22 +385,24 @@ class Sharing:
                     .on_conflict_do_nothing()
                 )
 
-    def incoming(self, recipient_id: int) -> list[dict]:
+    def incoming(self, recipient_id: int, *, kind="plans") -> list[dict]:
+        model, column = direct_share(kind)
         with self.sessions() as session:
             matches = session.execute(
                 select(LibraryRecord, User.username, UserPublicIdentity.public_id)
                 .join(
-                    PlanShare,
+                    model,
                     and_(
-                        PlanShare.owner_id == LibraryRecord.owner_id,
-                        PlanShare.plan_id == LibraryRecord.id,
+                        model.owner_id == LibraryRecord.owner_id,
+                        column == LibraryRecord.id,
                     ),
                 )
-                .join(User, User.id == PlanShare.owner_id)
-                .join(UserPublicIdentity, UserPublicIdentity.user_id == PlanShare.owner_id)
+                .join(User, User.id == model.owner_id)
+                .join(UserPublicIdentity, UserPublicIdentity.user_id == model.owner_id)
                 .where(
-                    PlanShare.recipient_id == recipient_id,
-                    LibraryRecord.collection == "plans",
+                    model.recipient_id == recipient_id,
+                    visible_shared_item(kind),
+                    LibraryRecord.collection == kind,
                     LibraryRecord.body.is_not(None),
                 )
                 .order_by(LibraryRecord.revision.desc())
@@ -366,7 +411,11 @@ class Sharing:
                 {
                     "owner_id": str(public_id),
                     "owner": username,
-                    "plan": localized_record(resolved_plan(session, record)),
+                    **(
+                        {"drill": public_drill(json.loads(record.body))}
+                        if kind == "drills"
+                        else {"plan": localized_record(resolved_plan(session, record))}
+                    ),
                 }
                 for record, username, public_id in matches
             ]

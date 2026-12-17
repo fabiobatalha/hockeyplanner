@@ -74,7 +74,7 @@
 
 {% block dialogs %}
 {% include "plan_viewer.html" %}
-{% include "plan_sharing.html" %}
+{% with sharing_plan=true %}{% include "sharing_dialog.html" %}{% endwith %}
 {% include "plan_pdf_format.html" %}
 {% endblock %}
 

@@ -4,7 +4,7 @@ import { prepareLibrary } from './library-onboarding.js'
 import { confirmAction, showActionMessage } from './action-message.js'
 import { presentPlan } from './plan-viewer.js'
 import { showPlanLimit } from './plan-limit.js'
-import { setupPlanSharing } from './plan-sharing.js'
+import { sharePlan } from './sharing-dialog.js'
 import { copySharedPlan, deleteRecord, readLibrary, readPlanLink, readReceivedPlanLink, readSharedPlans, removeReceivedShare, saveRecord } from './library.js'
 import { newRecordId } from './record-id.js'
 import { exportTrainingPlan } from './export.js'
@@ -30,7 +30,6 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
   const feedback = document.getElementById('plan-status')
   const sharedList = document.getElementById('shared-plans-list')
   const sharedStatus = document.getElementById('shared-plans-status')
-  const openSharing = setupPlanSharing()
   const accountId = document.getElementById('plans-page').dataset.accountId
   let sharedVersion = 0
   let plans = []
@@ -183,7 +182,7 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
       groupUrl.searchParams.set('plan', plan.id)
       groupShare.href = groupUrl
       actions.append(view, button(gettext('Edit Plan'), () => edit(plan)), printButton(plan),
-        button(gettext('Share'), () => openSharing(plan)), groupShare, remove)
+        button(gettext('Share'), () => sharePlan(plan)), groupShare, remove)
       entry.append(exercises, actions)
       list.append(entry)
     }
@@ -507,6 +506,13 @@ function setupPlans({ getActivities, getPlatforms, refreshLibrary }) {
         })
         actions.append(button(gettext('View Fullscreen'), () => presentPlan(plan.name, plan.activities)),
           printButton(plan, ownerId), copy, remove)
+        const report = document.createElement('a')
+        report.className = 'button-link'
+        report.textContent = gettext('Report this content')
+        const target = appUrl('report-content')
+        target.hash = new URLSearchParams({ owner: ownerId, plan: plan.id })
+        report.href = target
+        actions.append(report)
         card.querySelector('summary > div').append(byline)
         card.append(exerciseList(plan, true), actions)
         sharedList.append(card)

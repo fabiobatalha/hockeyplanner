@@ -2,6 +2,7 @@
 
 import re
 from os import getenv
+from pathlib import Path
 from typing import get_args
 from urllib.parse import urlsplit
 from xml.etree.ElementTree import Element, SubElement, tostring
@@ -28,6 +29,8 @@ from .groups import Groups
 from .i18n import LANGUAGES, LOCALE_COOKIE
 from .library import Library, PlatformDrillNotFound
 from .models import DrillLevel
+from .moderation import Moderation
+from .security_reports import SecurityReports, categories, statuses
 from .sharing import ShareNotFound, Sharing
 
 TOKEN = r"[A-Za-z0-9_-]{43}"
@@ -35,7 +38,7 @@ UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
     rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?"
     r"|drills|plans|groups|admin(?:/(?:users|workers|system|integrations|limits|promotions"
-    r"|platform-drills))?|account|membership(?:\?plan=(?:free|full))?"
+    r"|platform-drills|security-reports|moderation))?|account|membership(?:\?plan=(?:free|full))?"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
@@ -46,6 +49,8 @@ def create_pages(
     sharing: Sharing,
     practice_groups: Groups,
     public_root: str,
+    reports: SecurityReports,
+    moderation: Moderation,
 ) -> Blueprint:
     """Register localized page routes with account-aware access and navigation."""
     pages = Blueprint("pages", __name__)
@@ -68,6 +73,8 @@ def create_pages(
 
     def render(page, title, **context):
         user = g.account
+        if page in ("register", "forgot_password", "login", "security_report", "content_report"):
+            g.turnstile_key = current_app.config["TURNSTILE_SITE_KEY"]
         if page in ("editor", "drills", "public_drills"):
             context["drill_levels"] = get_args(DrillLevel)
         context.setdefault("free_pdf", bool(user and user.tier == "free"))
@@ -88,6 +95,9 @@ def create_pages(
             title=title,
             user=user,
             counts=counts,
+            notice=moderation.warning(user.public_id)
+            if user and user.email and user.tier != "pending"
+            else None,
             tag_manager_id=tag_manager_id if tracked else "",
             analytics_id=measurement_id if tracked and not tag_manager_id else "",
             **context,
@@ -123,6 +133,26 @@ def create_pages(
                 "Content-Type": "application/xml; charset=utf-8",
             },
         )
+
+    @pages.get("/.well-known/security.txt")
+    def security_contact():
+        template = Path(__file__).with_name("security.txt").read_text(encoding="utf-8")
+        content = template.replace("{public_root}", public_root)
+        return content, 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+    @pages.get("/report-content")
+    def content_report():
+        return render("content_report", gettext("Report this content"))
+
+    @pages.get("/security-report")
+    def security_report():
+        return render(
+            "security_report", gettext("Report a security issue"), categories=categories()
+        )
+
+    @pages.get("/security-policy")
+    def security_policy():
+        return render("security_policy", gettext("Security disclosure policy"))
 
     @pages.get("/robots.txt")
     def robots():
@@ -233,7 +263,11 @@ def create_pages(
 
     @pages.get("/login")
     def login():
-        return render("login", gettext("Sign in"), next_path=next_path())
+        destination = next_path()
+        # Plan preferences belong to registration. The editor checks for pending accounts.
+        if destination.partition("?")[0] == "/membership":
+            destination = ""
+        return render("login", gettext("Sign in"), next_path=destination)
 
     @pages.get("/register")
     def register():
@@ -279,14 +313,10 @@ def create_pages(
             drill = library.get(g.account.id, "drills", str(drill_id))
             if drill is None:
                 abort(404)
-        publication = (
-            library.platform_status(g.account.id, drill["id"]) if drill and drill.get("id") else ""
-        )
         return render(
             "editor",
             gettext("Drill Editor"),
             drill=drill,
-            publication=publication,
             ai_drill_available=bool(configured_key()),
         )
 
@@ -345,18 +375,47 @@ def create_pages(
         if denied is not None:
             return denied
         if g.account.role != "poweruser":
-            return render(
-                "error",
-                gettext("Access denied"),
-                error=gettext("Poweruser access is required."),
-                status_code=403,
-            ), 403
+            abort(403)
         return None
 
     @pages.get("/admin")
     @pages.get("/admin/users")
     def admin():
         return require_poweruser() or render("admin", gettext("Users"))
+
+    @pages.get("/admin/moderation")
+    def admin_moderation():
+        denied = require_poweruser()
+        if denied is not None:
+            return denied
+        if not g.account.lifetime_access:
+            abort(403)
+        return render(
+            "admin_moderation",
+            gettext("Content moderation"),
+            **moderation.dashboard(
+                request.args.get("tab", "reports"), request.args.get("page", 1, type=int)
+            ),
+        )
+
+    @pages.get("/admin/security-reports")
+    def admin_security_reports():
+        denied = require_poweruser()
+        if denied is not None:
+            return denied
+        if not g.account.lifetime_access:
+            abort(403)
+        options = statuses()
+        status = request.args.get("status", "")
+        if status and status not in options:
+            abort(400)
+        return render(
+            "admin_security_reports",
+            gettext("Security reports"),
+            categories=categories(),
+            statuses=options,
+            **reports.inbox(status, request.args.get("page", 1, type=int)),
+        )
 
     @pages.get("/admin/workers")
     def admin_workers():
@@ -394,7 +453,7 @@ def create_pages(
         if denied is not None:
             return denied
         if not g.account.lifetime_access:
-            abort(403, gettext("Administrator access is required."))
+            abort(403)
         try:
             publication = library.published_drill(owner_id, str(drill_id))
         except PlatformDrillNotFound:
