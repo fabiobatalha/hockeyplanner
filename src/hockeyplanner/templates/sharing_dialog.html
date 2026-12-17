@@ -1,0 +1,54 @@
+{% macro share_choice(key, title, help, path) %}
+<label class="share-choice">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>
+  <span>
+    <strong>{{ title }}</strong>
+    <small id="{{ key }}-help">{{ help }}</small>
+  </span>
+  <input type="checkbox" id="{{ key }}" aria-label="{{ title }}" aria-describedby="{{ key }}-help">
+</label>
+{% endmacro %}
+<dialog id="sharing-dialog" aria-labelledby="sharing-title" aria-describedby="sharing-name">
+  <form id="sharing-dialog-form">
+    <header>
+      <h2 id="sharing-title" tabindex="-1" autofocus>{{ gettext("Share plan") if sharing_plan else gettext("Share drill") }}</h2>
+      <p id="sharing-name" dir="auto"></p>
+    </header>
+    <div class="share-options">
+      <p id="sharing-hint">{{ gettext("Choose one or more sharing options.") }}</p>
+      <fieldset disabled aria-describedby="sharing-hint">
+        <section id="sharing-direct-options">
+          {{ share_choice("share-direct", gettext("Share with a user"), gettext("Recipients can view this plan and copy it with all its drills into their account.") if sharing_plan else gettext("The recipient can view the drill in their library."), "M15 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0 M19 8v6m-3-3h6") }}
+          <input type="text" id="share-username" minlength="3" maxlength="32" aria-label="{{ gettext('Username') }}" placeholder="{{ gettext('Username') }}" autocomplete="off" autocapitalize="none" spellcheck="false" required disabled hidden>
+          <div id="sharing-recipients"></div>
+        </section>
+        <section>
+          {{ share_choice("share-link", gettext("Public link"), gettext("Anyone with the link can preview and print this plan. Signing in is required to accept it.") if sharing_plan else gettext("Anyone with this link or QR code can view the saved drill without signing in."), "M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7l-1.7 1.7 M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7l1.7-1.7") }}
+          <p id="sharing-unavailable" hidden>{{ gettext("The plan owner can enable a public share link.") }}</p>
+          <div id="sharing-link-controls" hidden>
+            <div class="share-url">
+              <label for="sharing-url">{{ gettext("Share link") }}</label>
+              <textarea id="sharing-url" rows="3" spellcheck="false" readonly></textarea>
+            </div>
+            <small id="sharing-access-note">{{ gettext("Stopping public access does not delete copies or PDFs already distributed.") }}</small>
+            <div class="share-link-actions">
+              <button type="button" id="copy-public-link">{{ gettext("Copy link") }}</button>
+              <button type="button" id="disable-public-link">{{ gettext("Stop public access") }}</button>
+            </div>
+          </div>
+        </section>
+        {% if not sharing_plan %}
+        <section>
+          {{ share_choice("share-catalog", gettext("Share with the platform"), gettext("AI checks the submitted copy before publication. It is published automatically if no concerns are flagged. Otherwise it stays pending for review."), "M3 7l9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4") }}
+          <strong id="drill-publication"></strong>
+        </section>
+        {% endif %}
+      </fieldset>
+    </div>
+    <footer>
+      <p role="status" id="sharing-status"></p>
+      <button type="button" id="close-sharing">{{ gettext("Close") }}</button>
+      <button type="submit" data-create="{{ gettext('Create share link') }}" class="primary" disabled>{{ gettext("Share") }}</button>
+    </footer>
+  </form>
+</dialog>

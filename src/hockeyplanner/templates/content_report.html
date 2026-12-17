@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card security-card">
+  <h1>{{ title }}</h1>
+  <p>{{ gettext("Explain the issue without including sensitive information. The administrator can review this shared content and your report.") }}</p>
+  <p id="report-missing" hidden>{{ gettext("Open the report form from the content you want to report.") }}</p>
+  <form method="post" id="content-report" class="security-form">
+    <label>{{ gettext("Reason for reporting") }}<textarea name="reason" required minlength="5" maxlength="1200" rows="5"></textarea></label>
+    {% include "turnstile.html" %}
+    <button class="primary" type="submit" disabled>{{ gettext("Send report") }}</button>
+  </form>
+  <p id="report-received" role="status" tabindex="-1" hidden>{{ gettext("Thank you. The administrator has received your report.") }}</p>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('web_asset', filename='auth.js') }}"></script>{% endblock %}

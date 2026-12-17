@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="inbox-page">
+  <header class="inbox-bar"><h1>{{ title }}</h1><button data-read-all hidden>{{ gettext("Mark all as read") }}</button></header>
+  {% include "_inbox.html" %}
+</section>
+{% endblock %}

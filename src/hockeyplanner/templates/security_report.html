@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card security-card" aria-labelledby="security-title">
+  <h1 id="security-title">{{ title }}</h1>
+  <p>{{ gettext("Your report goes directly to the administrator. Do not include passwords, access tokens or personal data about other people.") }}</p>
+  <a href="{{ url_for('pages.security_policy') }}">{{ gettext("Security disclosure policy") }}</a>
+  <form method="post" id="security-report" class="security-form">
+    <label>{{ gettext("Type of issue") }}
+      <select name="category" required>
+        <option value="">{{ gettext("Choose a category") }}</option>
+        {% for value, label in categories.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ gettext("What happened and what was the impact?") }}
+      <textarea name="description" required rows="5" minlength="10" maxlength="4000"></textarea>
+    </label>
+    <label>{{ gettext("Steps to reproduce (optional)") }}
+      <textarea name="steps" rows="3" maxlength="3000"></textarea>
+    </label>
+    <label>{{ gettext("Email for follow-up (optional)") }}
+      <input type="email" name="email" autocomplete="email" maxlength="254">
+    </label>
+    {% include "turnstile.html" %}
+    <button class="primary" type="submit" disabled>{{ gettext("Send report") }}</button>
+  </form>
+  <p id="report-received" role="status" tabindex="-1" hidden>{{ gettext("Thank you. The administrator has received your report.") }}</p>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('web_asset', filename='auth.js') }}"></script>{% endblock %}

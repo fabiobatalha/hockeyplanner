@@ -1,0 +1,63 @@
+{% macro review_time(timestamp) -%}
+<time datetime="{{ timestamp }}">{{ timestamp|replace("T", " ")|replace("+00:00", " UTC") }}</time>
+{%- endmacro %}
+{% set presets = {15:'15 min', 30:'30 min', 60:'1 h', 180:'3 h', 360:'6 h', 1440:'24 h'} %}
+{% set custom = schedule.minutes not in presets %}
+<details class="ai-settings"{% if tab == 'ai' %} open{% endif %}>
+  <summary>
+    <svg class="review-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>
+    </svg>
+    <span class="review-overview">
+      <span class="review-heading">{{ gettext("AI moderation") }}
+        <span class="review-badge{% if not schedule.enabled %} paused{% endif %}">{% if not schedule.enabled %}{{ gettext("Paused") }}{% elif schedule.running %}{{ gettext("Running") }}{% else %}{{ gettext("Enabled") }}{% endif %}</span>
+      </span>
+      <span class="review-next" aria-live="polite">
+        <span class="review-pending" hidden>{{ gettext("Unsaved changes") }} · </span>
+        {{ gettext("Every hour") if schedule.minutes == 60 else gettext("Every %(interval)s", interval=presets.get(schedule.minutes, schedule.minutes|string ~ ' min')) }}
+        <span id="review-next-time"{% if not schedule.enabled or not schedule.next or schedule.running %} hidden{% endif %}> · {{ gettext("Next review") }} {{ review_time(schedule.next or '') }}</span>
+      </span>
+    </span>
+    <svg class="review-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <form id="review-settings">
+    <div class="review-toolbar">
+    <label class="review-switch">
+      <input type="checkbox" role="switch" name="enabled" {% if schedule.enabled %}checked{% endif %}>
+      {{ gettext("Enable AI review") }}
+    </label>
+    <button id="review-now" type="button" data-state="{{ 'running' if schedule.running else 'queued' if schedule.queued else 'done' if schedule.enabled else 'paused' }}" disabled>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>
+      <span>{{ gettext("Review now") }}</span>
+    </button>
+    </div>
+    <div id="review-progress" role="status" aria-live="polite"></div>
+    <p class="review-note" id="review-paused" hidden>{{ gettext("New submissions and retries will wait until you resume AI review.") }}</p>
+    <fieldset>
+      <legend>{{ gettext("Review frequency") }}</legend>
+      <div class="review-presets">
+        {% for value, label in presets.items() %}
+        <label><input type="radio" name="frequency" value="{{ value }}"{% if value == schedule.minutes %} checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+        <label><input type="radio" name="frequency" value="custom"{% if custom %} checked{% endif %}><span>{{ gettext("Custom") }}</span></label>
+      </div>
+      <div id="review-custom"{% if not custom %} hidden{% endif %}>
+        <label>{{ gettext("Minutes") }} <input type="number" name="minutes" inputmode="numeric" min="5" max="1440" required value="{{ schedule.minutes }}" aria-describedby="review-range"{% if not custom %} disabled{% endif %}></label>
+        <span id="review-range">{{ gettext("5 to 1,440 minutes") }}</span>
+      </div>
+      <p class="review-note">{{ gettext("This schedule covers public drills, including those in public plans. New submissions are checked immediately.") }}</p>
+    </fieldset>
+    <div class="review-actions" hidden>
+      <button type="reset">{{ gettext("Cancel") }}</button>
+      <button type="submit" class="primary">{{ gettext("Save settings") }}</button>
+    </div>
+  </form>
+  <div class="review-stats"{% if not schedule.last %} hidden{% endif %}>
+    <dl>
+      <div><dt>{{ gettext("Last check") }}</dt><dd>{{ review_time(schedule.last or '') }}</dd></div>
+      <div><dt>{{ gettext("Analyzed") }}</dt><dd id="review-checked">{{ schedule.checked }}</dd></div>
+      <div><dt>{{ gettext("Failures") }}</dt><dd id="review-failed"{% if schedule.failed %} class="review-error"{% endif %}>{{ schedule.failed }}</dd></div>
+    </dl>
+    <a href="{{ url_for('pages.admin_workers') }}">{{ gettext("Worker status") }} ↗</a>
+  </div>
+</details>

@@ -41,6 +41,64 @@ class Base(DeclarativeBase):
     pass
 
 
+class ReviewSchedule(Base):
+    __tablename__ = "ai_review_schedule"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    minutes: Mapped[int] = mapped_column(default=60)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    next_run: Mapped[int] = mapped_column(default=0)
+    lease_until: Mapped[int] = mapped_column(default=0)
+    run_id: Mapped[UUID | None]
+    last_run: Mapped[int | None]
+    checked: Mapped[int] = mapped_column(default=0)
+    failed: Mapped[int] = mapped_column(default=0)
+
+
+class ManualReview(Base):
+    """A single durable request, consumed after the worker completes the scan."""
+
+    __tablename__ = "manual_ai_review"
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+
+class ReviewJob(Base):
+    """Persistent work queue. No user text or raw provider errors."""
+
+    __tablename__ = "ai_review_jobs"
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    owner: Mapped[UUID] = mapped_column(primary_key=True)
+    item: Mapped[str] = mapped_column(primary_key=True)
+    drill: Mapped[str] = mapped_column(primary_key=True)
+    automatic: Mapped[bool] = mapped_column(default=False)
+    due: Mapped[int] = mapped_column(default=0, index=True)
+    failures: Mapped[int] = mapped_column(default=0)
+    error: Mapped[str | None]
+    failed_at: Mapped[int | None]
+
+
+class ReviewIncident(Base):
+    __tablename__ = "ai_review_incident"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    error: Mapped[str]
+    failed_at: Mapped[int]
+    attempts: Mapped[int]
+
+
+class DrillReview(Base):
+    """One current result per drill and public or editorial context. Never store excerpts."""
+
+    __tablename__ = "ai_drill_reviews"
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    owner: Mapped[UUID] = mapped_column(primary_key=True)
+    item: Mapped[str] = mapped_column(primary_key=True)
+    drill: Mapped[str] = mapped_column(primary_key=True)
+    version: Mapped[UUID] = mapped_column(default=uuid4, unique=True)
+    fingerprint: Mapped[str]
+    tags: Mapped[str]
+    created: Mapped[int]
+    dismissed: Mapped[bool] = mapped_column(default=False)
+
+
 class ContentHold(Base):
     __tablename__ = "content_holds"
     kind: Mapped[str] = mapped_column(primary_key=True)
@@ -689,3 +747,21 @@ def migrate_drill_languages(connection: Connection) -> None:
                     .where(*(col == row[col.name] for col in table.primary_key))
                     .values(body=json.dumps(updated))
                 )
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("user_id", "reference"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str]
+    reference: Mapped[str | None]
+    message: Mapped[str]
+    target: Mapped[str]
+    context: Mapped[str] = mapped_column(default="")
+    created: Mapped[int]
+    read_at: Mapped[int | None]
+    mail: Mapped[str] = mapped_column(index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    scheduled: Mapped[int | None]
+    sent_at: Mapped[int | None]

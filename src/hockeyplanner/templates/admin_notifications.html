@@ -1,0 +1,5 @@
+{% extends "admin_base.html" %}
+{% block admin_content %}
+<p class="inbox-help">{{ gettext("Sent means the mail server accepted the email. Read refers to the notification in the app.") }}</p>
+{% include "_inbox.html" %}
+{% endblock %}

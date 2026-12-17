@@ -64,6 +64,10 @@ def create_app(
     def script_nonce():
         g.script_nonce = token_urlsafe(24)
         g.noindex = request.path in {
+            "/notifications",
+            "/admin/notifications",
+            "/api/notifications",
+            "/api/admin/notifications",
             "/report-content",
             "/admin/moderation",
             "/api/content-reports",

@@ -32,11 +32,17 @@
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
         <a href="{{ url_for('pages.groups') }}"{% if page == 'groups' %} aria-current="page"{% endif %}>{{ gettext("Groups") }} <span class="nav-count" id="group-count">{{ counts.get('groups', 0) }}</span></a>
         {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills', 'admin_security_reports', 'admin_moderation') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
+        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills', 'admin_security_reports', 'admin_moderation', 'admin_notifications') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}
       <div class="header-account">
+        {% if user.email and user.tier != 'pending' %}
+        <button type="button" id="inbox-bell" popovertarget="inbox-panel" aria-label="{{ gettext('Notifications') }}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 6-2.5 8h17C20.5 15 18 15 18 9ZM10 20a2.25 2.25 0 0 0 4 0"/></svg>
+          <span hidden></span>
+        </button>
+        {% endif %}
         <a id="account-name" href="{{ url_for('pages.account') }}" data-initial="{{ user.username[0]|upper }}" aria-label="{{ gettext('Account profile for %(username)s', username=user.username) }}"><span id="account-name-label">{{ user.username }}</span></a>
         <button id="sign-out" type="button">{{ gettext("Sign out") }}</button>
       </div>
@@ -45,6 +51,19 @@
   </header>
   {% endif %}
   {% endblock %}
+  {% if user and user.email and user.tier != 'pending' and not auth_flow %}
+  <section popover id="inbox-panel" aria-labelledby="inbox-label">
+    <div class="inbox-bar"><strong id="inbox-label">{{ gettext("Notifications") }}</strong><button data-read-all hidden>{{ gettext("Mark all as read") }}</button></div>
+    <div id="inbox-recent"></div>
+    <a class="inbox-all" href="{{ url_for('pages.notifications') }}">{{ gettext("View all notifications") }} →</a>
+  </section>
+  <aside id="inbox-alert" role="status" {% if not alert %}hidden{% endif %}>
+    <div><strong>{{ alert.title if alert else '' }}</strong><span dir="auto">{{ alert.message if alert else '' }}</span></div>
+    <a href="{{ url_for('pages.notifications') }}">{{ gettext("View details") }}</a>
+    <button type="button">{{ gettext("Mark as read") }}</button>
+  </aside>
+  <script type="module" src="{{ url_for('web_asset',filename='notifications.js') }}"></script>
+  {% endif %}
   {% if notice %}
   <aside class="moderation-notice" role="status">
     <strong>{{ gettext("Message from the administrator") }}</strong>

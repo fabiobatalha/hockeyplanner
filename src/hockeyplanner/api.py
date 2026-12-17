@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, Response, abort, current_app, g, jsonify, make_response, request
 from flask_babel import gettext
 from pydantic import ValidationError
+from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
@@ -21,7 +22,9 @@ from .accounts import (
     IncorrectPassword,
     UsernameTaken,
 )
-from .database import subscription_today
+from .ai_review import ReviewSettings, manual_review
+from .ai_review import configure as configure_review
+from .database import Notification, subscription_today
 from .drill_generation import (
     MAX_IMAGE_BYTES,
     DrillGenerationError,
@@ -73,6 +76,7 @@ from .models import (
     TierSelection,
 )
 from .moderation import Decision, Moderation, ReportInput
+from .notifications import inbox
 from .password_reset import InvalidPasswordReset, PasswordResets
 from .promotions import Promotions, PromotionUnavailable
 from .security_reports import Review, SecurityReports, Submission
@@ -385,6 +389,24 @@ def create_api(
         moderation.report(data, accounts.get_user(session_token()))
         return "", 204
 
+    @api.route("/admin/moderation/review-now", methods=["GET", "POST"])
+    def review_now():
+        if not g.user.lifetime_access:
+            abort(403)
+        start = request.method == "POST"
+        result = manual_review(moderation.sessions, start=start)
+        if start and result["state"] == "paused":
+            abort(409, gettext("Resume AI review first."))
+        return jsonify(result), 202 if start else 200
+
+    @api.put("/admin/moderation/schedule")
+    def review_schedule():
+        if not g.user.lifetime_access:
+            abort(403)
+        request.max_content_length = 1024
+        configure_review(moderation.sessions, ReviewSettings.model_validate(request.get_json()))
+        return "", 204
+
     @api.post("/admin/moderation")
     def moderate_content():
         if not g.user.lifetime_access:
@@ -393,6 +415,46 @@ def create_api(
         result = moderation.act(g.user, Decision.model_validate(request.get_json()))
         if result is not None:
             return jsonify(result)
+        return "", 204
+
+    @api.get("/notifications")
+    def notifications():
+        return jsonify(inbox(moderation.sessions, g.user.id, request.args))
+
+    @api.get("/admin/notifications")
+    def notification_tracking():
+        if not g.user.lifetime_access:
+            abort(403)
+        return jsonify(inbox(moderation.sessions, g.user.id, request.args, admin=True))
+
+    @api.post("/admin/notifications/<int:nid>/retry")
+    def retry_notification(nid):
+        if not g.user.lifetime_access:
+            abort(403)
+        with moderation.sessions.begin() as session:
+            result = session.execute(
+                update(Notification)
+                .where(
+                    Notification.id == nid,
+                    Notification.mail == "failed",
+                    Notification.event != "expiry",
+                )
+                .values(mail="queued", scheduled=int(time.time()))
+            )
+            if not result.rowcount:
+                abort(409)
+        return "", 204
+
+    @api.post("/notifications/read")
+    @api.post("/notifications/<int:nid>/read")
+    def mark_notifications(nid=None):
+        query = update(Notification).where(
+            Notification.user_id == g.user.id, Notification.read_at.is_(None)
+        )
+        if nid is not None:
+            query = query.where(Notification.id == nid)
+        with moderation.sessions.begin() as session:
+            session.execute(query.values(read_at=int(time.time())))
         return "", 204
 
     @api.post("/notices/<int:event_id>/acknowledge")

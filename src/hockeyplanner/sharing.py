@@ -38,6 +38,7 @@ from .library import (
     visible_shared_item,
     with_plan_duration,
 )
+from .notifications import notify
 
 
 class ShareNotFound(Exception):
@@ -195,7 +196,7 @@ class Sharing:
                     if kind == "drills"
                     else "You already own this plan."
                 )
-            session.execute(
+            inserted = session.execute(
                 conflict_insert(session, model)
                 .values(
                     owner_id=owner_id,
@@ -204,6 +205,8 @@ class Sharing:
                 )
                 .on_conflict_do_nothing()
             )
+            if inserted.rowcount:
+                notify(session, recipient_id, kind, kind, session.get(User, owner_id).username)
 
     def revoke(self, owner_id: int, item: str, recipient_id: int, *, kind="plans") -> None:
         model, column = direct_share(kind)

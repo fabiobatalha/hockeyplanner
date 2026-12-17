@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card security-card">
+  <h1>{{ title }}</h1>
+  <p class="document-meta">{{ gettext("Version 1.1 · December 16, 2026") }}</p>
+  <p>{{ gettext("For a content issue, use “Report this content” on the shared item. For a technical vulnerability, use the security form below.") }}</p>
+  <p>{{ gettext("If you notice a security issue in Hockey Planner, report it privately in English or French. Include the affected page, the impact and any steps you already took.") }}</p>
+  <p>{{ gettext("Use only your own account and data. Do not access other accounts, interrupt the service or download other people’s data. Stop if you encounter private information.") }}</p>
+  <p>{{ gettext("Please keep the details private while we investigate.") }}</p>
+  <p>{{ gettext("Reports are stored in the administrator’s private inbox. Your email is optional and is used only to follow up on your report.") }}</p>
+  <a class="button-link primary" href="{{ url_for('pages.security_report') }}">{{ gettext("Report a security issue") }}</a>
+</section>
+{% endblock %}

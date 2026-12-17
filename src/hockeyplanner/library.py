@@ -25,6 +25,7 @@ from .database import (
     PlatformDrillCopy,
     PlatformDrillSubmission,
     PublishedPlatformDrill,
+    ReviewJob,
     User,
     UserAccess,
     UserMembership,
@@ -42,6 +43,7 @@ from .models import (
     Station,
     overlapping_stations,
 )
+from .notifications import notify
 
 MODELS = {"drills": Drill, "plans": PracticePlan}
 FREE_LIMITS = {"drills": 20, "plans": 3}
@@ -394,6 +396,15 @@ class Library:
                     )
                 )
                 session.add(PlatformDrillSubmission(owner_id=owner_id, drill_id=copy_id))
+                session.add(
+                    ReviewJob(
+                        kind="submission",
+                        owner=session.get(UserPublicIdentity, owner_id).public_id,
+                        item=copy_id,
+                        drill=copy_id,
+                        automatic=True,
+                    )
+                )
             return "pending"
 
     @staticmethod
@@ -460,21 +471,40 @@ class Library:
         with self.sessions.begin() as session:
             lock_library(session, owner_id)
             copy = self._pending_copy(session, owner_id, drill_id, revision)
-            if approve:
-                identity = session.get(UserPublicIdentity, owner_id)
-                session.add(
-                    PublishedPlatformDrill(
-                        owner_public_id=identity.public_id,
-                        drill_id=drill_id,
-                        source_id=copy.source_id,
-                        author=copy.author,
-                        source_revision=copy.source_revision,
-                        body=copy.body,
-                        token=secrets.token_urlsafe(32),
-                    )
+            self.finish_submission(session, copy, approve)
+
+    @staticmethod
+    def finish_submission(session, copy, approve):
+        owner_id, drill_id = copy.owner_id, copy.drill_id
+        identity = session.get(UserPublicIdentity, owner_id)
+        session.execute(
+            delete(ReviewJob).where(
+                ReviewJob.kind == "submission",
+                ReviewJob.owner == identity.public_id,
+                ReviewJob.item == drill_id,
+            )
+        )
+        if approve:
+            session.add(
+                PublishedPlatformDrill(
+                    owner_public_id=identity.public_id,
+                    drill_id=drill_id,
+                    source_id=copy.source_id,
+                    author=copy.author,
+                    source_revision=copy.source_revision,
+                    body=copy.body,
+                    token=secrets.token_urlsafe(32),
                 )
-            session.delete(copy)
-            session.delete(session.get(PlatformDrillSubmission, (owner_id, drill_id)))
+            )
+        notify(
+            session,
+            owner_id,
+            "approved" if approve else "declined",
+            "editor/" + str(copy.source_id),
+            localized_drill(json.loads(copy.body)).get("title", ""),
+        )
+        session.delete(copy)
+        session.delete(session.get(PlatformDrillSubmission, (owner_id, drill_id)))
 
     @staticmethod
     def _drill_record(session: Session, owner_id: int, drill_id: str) -> LibraryRecord | None:

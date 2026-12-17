@@ -1,0 +1,44 @@
+{% extends "admin_base.html" %}
+{% block admin_content %}
+<nav class="report-filters" aria-label="{{ gettext('Filter by status') }}">
+  {% for key, label in [('', gettext("All reports"))] + statuses.items()|list %}
+  <a href="{{ url_for('pages.admin_security_reports', status=key) }}"{% if selected == key %} aria-current="page"{% endif %}>
+    {{ label }} <strong>{{ report_counts.get(key, 0) if key else report_counts.values()|sum }}</strong>
+  </a>
+  {% endfor %}
+</nav>
+{% for report, created in rows %}
+<details class="report-item">
+  <summary>
+    <span class="report-state" data-status="{{ report.status }}">{{ statuses[report.status] }}</span>
+    <strong>{{ categories[report.category] }}</strong>
+    <small>{{ created }}</small>
+    <span class="report-excerpt">{{ report.description|truncate(110, True) }}</span>
+  </summary>
+  <div class="report-body">
+    <h2>{{ gettext("Description") }}</h2>
+    <p dir="auto">{{ report.description }}</p>
+    {% if report.steps %}<h2>{{ gettext("Steps to reproduce") }}</h2><p dir="auto">{{ report.steps }}</p>{% endif %}
+    {% if report.email %}<h2>{{ gettext("Email") }}</h2><p>{{ report.email }}</p>{% endif %}
+    <form class="security-form" method="post" data-id="{{ report.id }}" data-revision="{{ report.revision }}">
+      <label>{{ gettext("Status") }}
+        <select name="status">
+          {% for key, label in statuses.items() %}<option value="{{ key }}"{% if key == report.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>{{ gettext("Internal notes") }}<textarea name="notes" rows="4" maxlength="4000">{{ report.notes }}</textarea></label>
+      <div class="actions"><button type="submit" class="primary" disabled>{{ gettext("Save changes") }}</button></div>
+    </form>
+  </div>
+</details>
+{% endfor %}
+<p class="report-empty"{% if rows %} hidden{% endif %}>{{ gettext("No reports in this view.") }}</p>
+{% if pages > 1 %}
+<div class="actions">
+  {% if number > 1 %}<a class="button-link" href="{{ url_for('pages.admin_security_reports', status=selected, page=number-1) }}">{{ gettext("Previous") }}</a>{% endif %}
+  <span>{{ number }} / {{ pages }}</span>
+  {% if number < pages %}<a class="button-link" href="{{ url_for('pages.admin_security_reports', status=selected, page=number+1) }}">{{ gettext("Next") }}</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block admin_scripts %}<script type="module" src="{{ url_for('web_asset', filename='security-reports.js') }}"></script>{% endblock %}

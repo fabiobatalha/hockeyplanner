@@ -3,12 +3,20 @@
 from datetime import UTC, datetime
 from time import time
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from .database import WorkerHeartbeat, WorkerSchedule, conflict_insert
+from .database import (
+    ReviewIncident,
+    ReviewJob,
+    ReviewSchedule,
+    WorkerHeartbeat,
+    WorkerSchedule,
+    conflict_insert,
+)
 
 SUBSCRIPTION_WORKER = "subscription-reminders"
-PLATFORM_WORKERS = (SUBSCRIPTION_WORKER,)
+REVIEW_WORKER = "drill-review"
+PLATFORM_WORKERS = (SUBSCRIPTION_WORKER, REVIEW_WORKER)
 HEARTBEAT_SECONDS = 60
 STALE_SECONDS = 5 * HEARTBEAT_SECONDS
 
@@ -62,6 +70,14 @@ class WorkerHealth:
                     select(WorkerSchedule).where(WorkerSchedule.name.in_(PLATFORM_WORKERS))
                 )
             }
+            review = session.get(ReviewSchedule, 1)
+            incident = session.get(ReviewIncident, 1)
+            failed_jobs = ReviewJob.failures > 0
+            pending = session.scalar(select(func.count()).select_from(ReviewJob).where(failed_jobs))
+            last = session.scalar(
+                select(ReviewJob).where(failed_jobs).order_by(ReviewJob.failed_at.desc()).limit(1)
+            )
+            retry = session.scalar(select(func.min(ReviewJob.due)).where(failed_jobs))
             now = int(time())
             workers = []
             for name in PLATFORM_WORKERS:
@@ -76,16 +92,36 @@ class WorkerHealth:
                         if row.check_ok
                         else "degraded"
                     )
+                next_check = schedule.next_check if schedule else None
+                if name == REVIEW_WORKER and review:
+                    next_check = (
+                        review.next_run
+                        if review.enabled and review.next_run and review.lease_until <= now
+                        else None
+                    )
+                details = {}
+                if name == REVIEW_WORKER and review:
+                    if pending and status != "offline":
+                        status = "degraded"
+                    details = dict(
+                        enabled=review.enabled,
+                        failed_jobs=pending,
+                        error=last.error if last else incident.error if incident else None,
+                        attempts=last.failures if last else incident.attempts if incident else 0,
+                        failed_at=iso_timestamp(
+                            last.failed_at if last else incident.failed_at if incident else None
+                        ),
+                        retry_at=iso_timestamp(retry if review.enabled else None),
+                    )
                 workers.append(
                     {
+                        **details,
                         "id": name,
                         "status": status,
                         "last_seen": iso_timestamp(row.last_seen if row else None),
                         "last_check": iso_timestamp(row.last_check if row else None),
                         "last_success": iso_timestamp(schedule.last_success if schedule else None),
-                        "next_check": iso_timestamp(
-                            schedule.next_check if schedule and status != "offline" else None
-                        ),
+                        "next_check": iso_timestamp(next_check if status != "offline" else None),
                     }
                 )
         return {

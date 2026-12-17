@@ -1,0 +1,84 @@
+{% extends "admin_base.html" %}
+{% block admin_content %}
+{% include "review_schedule.html" %}
+{% set types = {"submission":gettext("Drill submission"),"drills":gettext("Drill"), "plans":gettext("Practice plan"), "platform":gettext("Platform drill")} %}
+{% set sources = {"link":gettext("Public link"),"direct":gettext("Direct share"),"group":gettext("Group share")} %}
+{% set labels = {"dismiss":gettext("Mark as reviewed"),"inspect":gettext("Review content"),"hold":gettext("Place in quarantine"),"restore":gettext("Restore sharing"),"revoke":gettext("Revoke link"),"unshare":gettext("Remove reported share"),"warn":gettext("Notify owner"),"close":gettext("Close report")} %}
+<nav class="report-filters" aria-label="{{ title }}">
+  {% for key,label in tabs.items() %}
+  <a{% if key=='ai' and totals.ai %} class="ai-priority"{% endif %} href="{{ url_for('pages.admin_moderation',tab=key) }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}{% if key in totals %} <strong>{{ totals[key] }}</strong>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% if tab in ('links','reports','holds','ai') %}
+<p class="moderation-help">{{ gettext("Reviews are read-only and logged. Quarantine pauses sharing of the selected item. Restoring it reactivates only links and shares that still exist.") }}</p>
+{% endif %}
+{% for row in rows %}
+<details class="report-item{% if row.tags %} ai-flagged{% endif %}">
+  <summary>
+    <span class="report-state">{{ types[row.kind] }}</span>
+    <strong>{{ row.username or gettext("Deleted account") }}</strong>
+    {% if row.source %} · {{ sources[row.source] }}{% endif %}
+    {% if row.action %} · {{ labels[row.action] }}{% endif %}
+    {% if row.held %} · {{ gettext("Quarantine") }}{% endif %}
+    <small>{{ row.created }}</small>
+    {% if row.tags %}<span class="ai-tags">{% for tag in row.tags %}<span>{{ categories[tag] }}</span>{% endfor %}</span>{% endif %}
+    <span class="report-excerpt">{{ (row.title or row.reason or row.item)|truncate(100) }}</span>
+  </summary>
+  <div class="report-body">
+    {% if row.review and row.kind=="plans" %}<p>{{ gettext("This drill is part of a public plan. Quarantine and link revocation affect the entire plan.") }}</p>{% endif %}
+    {% if row.title %}<h2>{{ row.title }}</h2>{% endif %}
+    {% if row.reason %}<p dir="auto">{{ row.reason }}</p>{% endif %}
+    <small>{{ types[row.kind] }} · {{ row.item }}</small>
+    {% if row.actor %}<p>{{ gettext("Administrator") }} · {{ row.actor }}</p>{% endif %}
+    {% if tab in ('links','reports','holds','ai') %}
+    <form class="security-form moderation-form" method="post" data-review="{{ row.review }}" data-kind="{{ row.kind }}" data-owner="{{ row.owner }}" data-item="{{ row.item }}" data-report="{{ row.report }}" data-fingerprint="{{ row.fingerprint }}">
+      <label>{{ gettext("Private reason for the log") }}
+        <textarea name="reason" required minlength="5" maxlength="1200" rows="2"></textarea>
+      </label>
+      {% if row.username and row.kind != 'submission' %}
+      <div class="inbox-compose">
+        <label><input type="checkbox" name="inform" checked> {{ gettext("Notify the author of content changes") }}</label>
+        <label>{{ gettext("Message to the author (optional)") }}
+          <textarea name="message" maxlength="1200" rows="2"></textarea>
+        </label>
+      </div>
+      {% endif %}
+      <div class="actions">
+        {% if row.review %}
+        <button type="submit" value="dismiss">{{ labels.dismiss }}</button>
+        {% if row.kind == 'submission' %}
+        <button type="submit" class="primary" value="inspect">{{ labels.inspect }}</button>
+        <a class="button-link" href="{{ url_for('pages.edit_platform_drill', owner_id=row.owner,drill_id=row.item) }}">{{ gettext("Edit editorial copy") }}</a>
+        {% endif %}
+        {% endif %}
+        {% if row.fingerprint or row.report %}
+        <button type="submit" class="primary" value="inspect">{{ labels.inspect }}</button>
+        {% if not row.held %}<button type="submit" value="hold">{{ labels.hold }}</button>{% endif %}
+        {% if row.source in ('direct','group') %}
+        <button type="submit" class="danger-outline" value="unshare">{{ labels.unshare }}</button>
+        {% else %}
+        <button type="submit" class="danger-outline" value="revoke">{{ gettext("Unpublish drill") if row.kind == "platform" else labels.revoke }}</button>
+        {% endif %}
+        {% if row.username %}<button type="submit" value="warn">{{ labels.warn }}</button>{% endif %}
+        {% endif %}
+        {% if row.held %}<button type="submit" value="restore">{{ labels.restore }}</button>{% endif %}
+        {% if row.report %}<button type="submit" value="close">{{ labels.close }}</button>{% endif %}
+        {% if row.username and row.username|lower != "admin" %}
+        <a class="button-link" href="{{ url_for('pages.admin') }}#user={{ row.username|urlencode }}">{{ gettext("Manage account") }}</a>
+        {% endif %}
+      </div>
+      <div class="moderation-preview" aria-live="polite"></div>
+    </form>
+    {% endif %}
+  </div>
+</details>
+{% else %}<p class="report-empty">{{ gettext("No items in this view.") }}</p>{% endfor %}
+{% if pages > 1 %}
+<div class="actions">
+  {% if number > 1 %}<a class="button-link" href="{{ url_for('pages.admin_moderation',tab=tab,page=number-1) }}">{{ gettext("Previous") }}</a>{% endif %}
+  <span>{{ number }} / {{ pages }}</span>
+  {% if number < pages %}<a class="button-link" href="{{ url_for('pages.admin_moderation',tab=tab,page=number+1) }}">{{ gettext("Next") }}</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block admin_scripts %}<script type="module" src="{{ url_for('web_asset',filename='moderation.js') }}"></script>{% endblock %}

@@ -1,0 +1,3 @@
+{% if g.turnstile_key %}
+    <div id="turnstile" data-sitekey="{{ g.turnstile_key }}" data-action="{{ page }}" data-size="flexible" hidden></div>
+{% endif %}

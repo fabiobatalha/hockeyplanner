@@ -14,7 +14,7 @@
 {% set pdf_language = 'fr' if language == 'fr-CA' else 'en' %}
 <section class="privacy-page" aria-labelledby="privacy-title">
   <h1 id="privacy-title">{{ title }}</h1>
-  <p class="policy-release">{{ gettext("Version 1.1 · December 16, 2026") }}<br>{{ gettext("The privacy policy and terms of use now explain content reporting, moderation and access logs.") }}</p>
+  <p class="policy-release">{{ gettext("Privacy policy v1.2 · December 17, 2026") }}<br>{{ gettext("The privacy policy explains how AI flags potentially sensitive text in submitted and public drills for human review.") }}</p>
   {{ policy_card(gettext("Privacy policy"),
     gettext("Learn how Hockey Planner collects, uses and protects your personal information."),
     url_for('pages.privacy_pdf', language=pdf_language), gettext('Download PDF')) }}

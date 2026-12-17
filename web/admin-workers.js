@@ -5,6 +5,7 @@ const status = document.getElementById('worker-health-status')
 const list = document.getElementById('worker-health-list')
 const indicator = document.getElementById('worker-health-indicator')
 const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+const retryFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' })
 const statuses = {
   starting: gettext('Starting'),
   healthy: gettext('Healthy'),
@@ -23,7 +24,7 @@ function showHealthIndicator(state) {
 function workerRow(worker) {
   const row = document.createElement('li')
   const title = document.createElement('h3')
-  title.textContent = worker.id === 'subscription-reminders' ? gettext('Subscription reminders') : worker.id
+  title.textContent = worker.id === 'subscription-reminders' ? gettext('Subscription reminders') : worker.id === 'drill-review' ? gettext('AI drill review') : worker.id
   const badge = document.createElement('span')
   badge.className = 'worker-health-badge'
   badge.dataset.status = worker.status
@@ -51,6 +52,34 @@ function workerRow(worker) {
     details.append(metric)
   }
   row.append(title, badge, details)
+  if (worker.id === 'drill-review' && worker.enabled === false) {
+    badge.textContent = gettext('Paused')
+  }
+  if (worker.error) {
+    const errors = {
+      configuration: gettext('AI configuration missing'),
+      network: gettext('AI service connection failed'),
+      timeout: gettext('AI request timed out'),
+      invalid_response: gettext('Incomplete or invalid AI response'),
+      http_401: gettext('AI authentication failed'),
+      http_403: gettext('AI access denied'),
+      http_429: gettext('AI rate limit or quota reached'),
+    }
+    const status = document.createElement('div')
+    status.className = 'worker-incident'
+    status.classList.toggle('active', worker.failed_jobs > 0)
+    const heading = document.createElement('strong')
+    heading.textContent = worker.failed_jobs ? gettext('AI review failed') : gettext('Last AI error · no pending retries')
+    const message = document.createElement('p')
+    const code = worker.error.startsWith('http_') ? 'HTTP ' + worker.error.slice(5) : ''
+    const parts = [errors[worker.error] || gettext('AI service error'), code,
+      retryFormat.format(new Date(worker.failed_at)), gettext('Failed attempts') + ' ' + worker.attempts]
+    if (worker.failed_jobs) parts.push(gettext('Awaiting retry') + ' ' + worker.failed_jobs)
+    if (worker.retry_at) parts.push(gettext('Next retry') + ' ' + retryFormat.format(new Date(worker.retry_at)))
+    message.textContent = parts.filter(Boolean).join(' · ')
+    status.append(heading, message)
+    row.append(status)
+  }
   return row
 }
 

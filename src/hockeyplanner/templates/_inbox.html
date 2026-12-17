@@ -1,0 +1,14 @@
+<form id="inbox-filter" role="search">
+  {% if page == "admin_notifications" %}
+  <input type="search" name="user" placeholder="{{ gettext('Username') }}" aria-label="{{ gettext('Username') }}">
+  <select name="mail" aria-label="{{ gettext('Email') }}"></select>
+  {% endif %}
+  <select name="category" aria-label="{{ gettext('Category') }}"></select>
+  <select name="status" aria-label="{{ gettext('Read status') }}"></select>
+</form>
+<div id="inbox-list" aria-live="polite"></div>
+<nav id="inbox-pages">
+  <button type="button" disabled>{{ gettext("Previous") }}</button>
+  <span></span>
+  <button type="button" disabled>{{ gettext("Next") }}</button>
+</nav>

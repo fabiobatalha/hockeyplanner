@@ -19,5 +19,7 @@ export async function request(path, method = 'GET', body) {
     error.capacity = details?.capacity
     throw error
   }
-  if (response.status !== 204 && response.status !== 202) return response.json()
+  if (response.status === 204) return
+  if (response.status === 202 && !response.headers.get('content-type')?.includes('application/json')) return
+  return response.json()
 }

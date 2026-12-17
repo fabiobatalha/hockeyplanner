@@ -30,6 +30,7 @@ from .i18n import LANGUAGES, LOCALE_COOKIE
 from .library import Library, PlatformDrillNotFound
 from .models import DrillLevel
 from .moderation import Moderation
+from .notifications import banner
 from .security_reports import SecurityReports, categories, statuses
 from .sharing import ShareNotFound, Sharing
 
@@ -38,7 +39,8 @@ UUID_PATH = r"[0-9a-fA-F-]{36}"
 NEXT_PATH = re.compile(
     rf"/(?:editor(?:/demo-draft|/{UUID_PATH}|/plan/{UUID_PATH}/{UUID_PATH})?"
     r"|drills|plans|groups|admin(?:/(?:users|workers|system|integrations|limits|promotions"
-    r"|platform-drills|security-reports|moderation))?|account|membership(?:\?plan=(?:free|full))?"
+    r"|platform-drills|security-reports|notifications|moderation))?"
+    r"|notifications|account|membership(?:\?plan=(?:free|full))?"
     rf"|share/{TOKEN}(?:/present|/drill/{UUID_PATH})?)"
 )
 
@@ -89,12 +91,17 @@ def create_pages(
             and not request.view_args
         )
         g.allow_analytics = tracked and bool(tag_manager_id or measurement_id)
+        alert = None
+        if user and user.email and user.tier != "pending":
+            with moderation.sessions() as session:
+                alert = banner(session, user.id)
         return render_template(
             f"{page}.html",
             page=page,
             title=title,
             user=user,
             counts=counts,
+            alert=alert,
             notice=moderation.warning(user.public_id)
             if user and user.email and user.tier != "pending"
             else None,
@@ -383,6 +390,19 @@ def create_pages(
     def admin():
         return require_poweruser() or render("admin", gettext("Users"))
 
+    @pages.get("/notifications")
+    def notifications():
+        return require_user() or render("notifications", gettext("Notifications"))
+
+    @pages.get("/admin/notifications")
+    def admin_notifications():
+        denied = require_poweruser()
+        if denied is not None:
+            return denied
+        if not g.account.lifetime_access:
+            abort(403)
+        return render("admin_notifications", gettext("Notification tracking"))
+
     @pages.get("/admin/moderation")
     def admin_moderation():
         denied = require_poweruser()
@@ -445,6 +465,7 @@ def create_pages(
             "admin_platform_drills",
             gettext("Drill submissions"),
             submissions=library.platform_submissions(),
+            flags=moderation.submission_tags() if g.account.lifetime_access else {},
         )
 
     @pages.get("/admin/published-drills/<uuid:owner_id>/<uuid:drill_id>/edit")

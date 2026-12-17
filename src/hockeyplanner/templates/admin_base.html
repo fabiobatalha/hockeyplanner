@@ -9,6 +9,7 @@
       <a href="{{ url_for('pages.admin_platform_drills') }}"{% if page == "admin_platform_drills" %} aria-current="page"{% endif %}>{{ gettext("Drill submissions") }}</a>
       {% if user.lifetime_access %}
       <a href="{{ url_for('pages.admin_moderation') }}"{% if page == "admin_moderation" %} aria-current="page"{% endif %}>{{ gettext("Content moderation") }}</a>
+      <a href="{{ url_for('pages.admin_notifications') }}"{% if page == "admin_notifications" %} aria-current="page"{% endif %}>{{ gettext("Notification tracking") }}</a>
       <a href="{{ url_for('pages.admin_security_reports') }}"{% if page == "admin_security_reports" %} aria-current="page"{% endif %}>{{ gettext("Security reports") }}</a>
       {% endif %}
       <a href="{{ url_for('pages.admin_limits') }}"{% if page == "admin_limits" %} aria-current="page"{% endif %}>{{ gettext("Free plan limits") }}</a>

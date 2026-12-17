@@ -2,8 +2,12 @@
 
 {% block admin_content %}
 {% for entry in submissions %}
-<article class="card admin-drill-submission" data-submission-index="{{ loop.index0 }}">
+{% set tags = flags.get((entry.ownerId,entry.drill.id)) %}
+<article class="card admin-drill-submission{% if tags %} ai-flagged{% endif %}" data-submission-index="{{ loop.index0 }}">
   <h2>{{ entry.drill.title }}</h2>
+  {% if tags %}
+  <a class="ai-tags" href="{{ url_for('pages.admin_moderation',tab='ai') }}">{{ gettext("AI alerts") }}{% for tag in tags %}<span>{{ tag }}</span>{% endfor %}</a>
+  {% endif %}
   <p>{{ gettext("Submitted by %(username)s", username=entry.username) }}</p>
   <div class="plan-preview-drill">
     <div class="formatted-description">{{ entry.drill.description }}</div>

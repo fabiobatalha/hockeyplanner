@@ -20,6 +20,7 @@ from .database import (
 )
 from .drill_languages import localized_record
 from .library import lock_library, visible_shared_item
+from .notifications import notify
 from .sharing import ShareNotFound, find_plan, lock_share_owner, resolved_plan
 
 
@@ -218,7 +219,7 @@ class Groups:
                 member_id != group.owner_id
                 and session.get(GroupMember, (group_id, member_id)) is None
             ):
-                session.execute(
+                inserted = session.execute(
                     conflict_insert(session, GroupInvitation)
                     .values(
                         group_id=group_id,
@@ -226,6 +227,8 @@ class Groups:
                     )
                     .on_conflict_do_nothing()
                 )
+                if inserted.rowcount:
+                    notify(session, member_id, "invite", "groups", group.name, context=group_id)
 
     def remove_member(self, user_id, group_id, member_id):
         with self.sessions.begin() as session:

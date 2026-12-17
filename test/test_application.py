@@ -1605,6 +1605,275 @@ class LibraryTests(ApplicationTestCase):
     def drill(title="Passing drill"):
         return {"id": str(uuid4()), "title": title, "description": "", "items": []}
 
+    def test_manual_ai_review_preserves_schedule(self):
+        from hockeyplanner.database import ReviewSchedule
+        from hockeyplanner.review_worker import run_due
+
+        app = self.create_app()
+        admin, owner, guest = (app.test_client() for _ in range(3))
+        for client, name in ((admin, "admin"), (owner, "owner")):
+            self.account(name)
+            self.sign_in(client, name)
+        path = "/api/admin/moderation/review-now"
+        self.assert_status(guest.post(path), 401)
+        self.assert_status(owner.post(path), 403)
+        self.assertIn('id="review-now"', admin.get("/admin/moderation?tab=ai").text)
+        calls = []
+
+        def scan(text):
+            calls.append(text)
+            self.assertEqual(admin.get(path).json["state"], "running")
+            return ["name"]
+
+        run_due(self.sessions, scan)
+        with self.sessions() as session:
+            expected = session.get(ReviewSchedule, 1).next_run
+        drill = self.drill("Shared drill")
+        api = "/api/drills/" + drill["id"]
+        owner.put(api, json=drill)
+        owner.put(api + "/link")
+        self.assertFalse(run_due(self.sessions, scan))
+        for _ in range(2):
+            self.assert_status(admin.post(path), 202)
+        self.assertEqual(admin.get(path).json["state"], "queued")
+        self.assertTrue(run_due(self.sessions, scan))
+        result = admin.get(path).json
+        self.assertEqual((result["state"], result["checked"], result["failed"]), ("done", 1, 0))
+        self.assertTrue(result["last"] and result["next"])
+        self.assertFalse(run_due(self.sessions, scan))
+        with self.sessions() as session:
+            self.assertEqual(session.get(ReviewSchedule, 1).next_run, expected)
+        with self.sessions.begin() as session:
+            session.get(ReviewSchedule, 1).lease_until = 2100000000
+        self.assertEqual(admin.get(path).json["state"], "running")
+        self.assertEqual(admin.post(path).json["state"], "running")
+        with self.sessions.begin() as session:
+            session.get(ReviewSchedule, 1).lease_until = 0
+        self.assertFalse(run_due(self.sessions, scan))
+        admin.post(path)
+        run_due(self.sessions, scan)
+        self.assertEqual(len(calls), 1)
+        admin.put("/api/admin/moderation/schedule", json=dict(enabled=False, minutes=60))
+        self.assert_status(admin.post(path), 409)
+
+    def test_automatic_submission_retries_and_worker_diagnostics(self):
+        from urllib.error import HTTPError
+
+        from sqlalchemy import select
+
+        from hockeyplanner.database import ReviewJob, ReviewSchedule
+        from hockeyplanner.review_worker import run_due
+
+        app = self.create_app()
+        admin = app.test_client()
+        self.account("admin")
+        self.sign_in(admin, "admin")
+        self.assertTrue(run_due(self.sessions, lambda text: []))
+        drill = self.drill("Two players passing")
+        path = "/api/drills/" + drill["id"]
+        self.assert_status(admin.put(path, json=drill), 204)
+        self.assertFalse(run_due(self.sessions, lambda text: []))
+        self.assertEqual(admin.post(path + "/platform").json["status"], "pending")
+
+        def status():
+            return admin.get("/api/admin/workers/health").json["workers"][-1]
+
+        def failed(text):
+            raise HTTPError("https://example.org", 429, "private detail", {}, None)
+
+        for index, delay in enumerate([30, 120, 600, 3600], 1):
+            self.assertTrue(run_due(self.sessions, failed))
+            self.assertEqual(admin.get(path + "/platform").json["status"], "pending")
+            state = status()
+            self.assertEqual(state["status"], "degraded")
+            self.assertEqual(state["attempts"], index)
+            self.assertEqual(state["error"], "http_429")
+            self.assertNotIn("private detail", str(state))
+            self.assertEqual(state["failed_jobs"], 1)
+            self.assertFalse(run_due(self.sessions, lambda text: []))
+            with self.sessions.begin() as session:
+                job = session.scalar(select(ReviewJob))
+                self.assertEqual(job.due - job.failed_at, delay)
+                job.due = 0
+                self.assertGreater(session.get(ReviewSchedule, 1).next_run, 0)
+        self.assertTrue(run_due(self.sessions, lambda text: []))
+        self.assertEqual(admin.get(path + "/platform").json["status"], "published")
+        self.assertEqual(status()["failed_jobs"], 0)
+        self.assertEqual(status()["status"], "healthy")
+        self.assertIsNone(status()["retry_at"])
+        self.assertFalse(run_due(self.sessions, lambda text: []))
+
+    def test_pending_submission_requires_clean_unchanged_review(self):
+        from hockeyplanner.review_worker import run_due
+
+        app = self.create_app()
+        admin = app.test_client()
+        self.account("admin")
+        self.sign_in(admin, "admin")
+        run_due(self.sessions, lambda text: [])
+
+        def submit(title):
+            drill = self.drill(title)
+            path = "/api/drills/" + drill["id"]
+            self.assert_status(admin.put(path, json=drill), 204)
+            self.assertEqual(admin.post(path + "/platform").json["status"], "pending")
+            return path + "/platform"
+
+        flagged = submit("Flagged")
+        run_due(self.sessions, lambda text: ["abuse"])
+        self.assertEqual(admin.get(flagged).json["status"], "pending")
+        self.assertIn("Flagged", admin.get("/admin/moderation?tab=ai").text)
+        broken = submit("Bad response")
+        run_due(self.sessions, lambda text: None)
+        self.assertEqual(admin.get(broken).json["status"], "pending")
+        self.assertEqual(
+            admin.get("/api/admin/workers/health").json["workers"][-1]["error"], "invalid_response"
+        )
+        clean = submit("Passing")
+        run_due(self.sessions, lambda text: [])
+        self.assertEqual(admin.get(clean).json["status"], "published")
+        self.assertEqual(admin.get(flagged).json["status"], "pending")
+        edited = submit("Edited during check")
+
+        def edit(text):
+            item = next(
+                row
+                for row in Library(self.sessions).platform_submissions()
+                if row["drill"]["title"] == "Edited during check"
+            )
+            route = f"/api/admin/platform-drills/{item['ownerId']}/{item['drill']['id']}"
+            changed = dict(item["drill"], translations={"fr": {"title": "New text"}})
+            self.assert_status(
+                admin.put(route, json={"revision": item["revision"], "drill": changed}), 200
+            )
+            return []
+
+        run_due(self.sessions, edit)
+        self.assertEqual(admin.get(edited).json["status"], "pending")
+
+    def test_scheduled_review_limits_scope_and_invalidates_old_flags(self):
+        from hockeyplanner.database import ReviewSchedule
+        from hockeyplanner.review_worker import run_due
+
+        app = self.create_app()
+        admin, owner, guest = (app.test_client() for _ in range(3))
+        for client, name in ((admin, "admin"), (owner, "coach")):
+            self.account(name)
+            self.sign_in(client, name)
+        uid = owner.get("/api/account").json["user"]["id"]
+        path = "/api/admin/moderation"
+        settings = path + "/schedule"
+        options = {"enabled": True, "minutes": 15}
+        self.assert_status(guest.put(settings, json=options), 401)
+        self.assert_status(owner.put(settings, json=options), 403)
+        self.assert_status(admin.put(settings, json=options | dict(minutes=0)), 400)
+        self.assert_status(admin.put(settings, json=options), 204)
+        drill = self.drill("Private drill")
+        item = drill["id"]
+        api = "/api/drills/" + item
+        inbox = "/admin/moderation?tab=ai"
+        self.assert_status(owner.put(api, json=drill), 204)
+        self.assert_status(owner.post(api + "/shares", json=dict(username="admin")), 204)
+        calls = []
+
+        def detect(text):
+            calls.append(json.loads(text))
+            return ["name", "abuse"]
+
+        def due():
+            with self.sessions.begin() as session:
+                session.get(ReviewSchedule, 1).next_run = 0
+
+        self.assertTrue(run_due(self.sessions, detect))
+        self.assertEqual(calls, [])
+        self.assertFalse(run_due(self.sessions, detect))
+        self.assert_status(owner.put(api + "/link"), 200)
+        due()
+        self.assertTrue(run_due(self.sessions, detect))
+        self.assertEqual(calls, [{"fr": {"title": "Private drill", "description": ""}}])
+        page = admin.get(inbox).text
+        self.assertIn("Personal name", page)
+        self.assertIn("Insults or humiliation", admin.get("/admin/moderation?tab=links").text)
+        version = re.search('data-review="([^"]+)"', page)[1]
+        decision = dict(
+            kind="drills", owner=uid, item=item, review=version, reason="Review this alert"
+        )
+        self.assert_status(admin.post(path, json=decision | dict(action="inspect")), 200)
+        self.assert_status(admin.post(path, json=decision | dict(action="dismiss")), 204)
+        due()
+        run_due(self.sessions, detect)
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("Private drill", admin.get(inbox).text)
+        drill["title"] = "New version"
+        self.assert_status(owner.put(api, json=drill), 204)
+        due()
+
+        def fail(text):
+            raise OSError
+
+        run_due(self.sessions, fail)
+        self.assertFalse(run_due(self.sessions, detect))
+        with patch("hockeyplanner.review_worker.time", return_value=2000000000):
+            run_due(self.sessions, detect)
+        due()
+        run_due(self.sessions, detect)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("New version", admin.get(inbox).text)
+        self.assert_status(admin.post(path, json=decision | dict(action="inspect")), 404)
+        self.assert_status(owner.delete(api + "/link"), 204)
+        self.assertNotIn("New version", admin.get(inbox).text)
+        self.assert_status(owner.post(api + "/platform"), 200)
+        due()
+        run_due(self.sessions, detect)
+        self.assertIn("Drill submission", admin.get(inbox).text)
+        self.assertIn("Personal name", admin.get("/admin/platform-drills").text)
+        (entry,) = Library(self.sessions).platform_submissions()
+        did = entry["drill"]["id"]
+        review_path = f"/api/admin/platform-drills/{uid}/{did}/review"
+        self.assert_status(
+            admin.post(review_path, json={"revision": entry["revision"], "approve": True}), 204
+        )
+        due()
+        run_due(self.sessions, detect)
+        self.assertIn('data-kind="platform"', admin.get(inbox).text)
+        self.assertNotIn('data-kind="submission"', admin.get(inbox).text)
+        self.assert_status(admin.put(settings, json=options | dict(enabled=False)), 204)
+        due()
+        self.assertFalse(run_due(self.sessions, detect))
+
+    def test_review_public_plan_and_concurrent_withdrawal(self):
+        from hockeyplanner.database import ReviewSchedule
+        from hockeyplanner.review_worker import run_due
+
+        app = self.create_app()
+        admin = app.test_client()
+        self.account("admin")
+        self.sign_in(admin, "admin")
+        drill = self.drill("In public plan")
+        plan = dict(name="Practice", activities=[drill], id=str(uuid4()))
+        path = "/api/plans/" + plan["id"]
+        self.assert_status(admin.put(path, json=plan), 200)
+        self.assert_status(admin.put(path + "/link"), 200)
+        calls = []
+
+        def withdraw(text):
+            calls.append(text)
+            self.assert_status(admin.delete(path + "/link"), 204)
+            return ["name"]
+
+        run_due(self.sessions, withdraw)
+        self.assertEqual(len(calls), 1)
+        with self.sessions.begin() as session:
+            row = session.get(ReviewSchedule, 1)
+            self.assertEqual(row.minutes, 60)
+            self.assertEqual(row.checked, 0)
+            row.next_run = 0
+        self.assert_status(admin.put(path + "/link"), 200)
+        run_due(self.sessions, lambda text: ["sexual"])
+        page = admin.get("/admin/moderation?tab=ai").text
+        self.assertIn("In public plan", page)
+        self.assertIn("Sexual content", page)
+
     def test_drill_sharing_modes_are_independent(self):
         app = self.create_app()
         admin, owner, member, other = (app.test_client() for _ in range(4))
@@ -1664,6 +1933,101 @@ class LibraryTests(ApplicationTestCase):
         owner.post(shares, json={"username": "member"})
         self.assert_status(owner.delete(path), 204)
         self.assertEqual(member.get(incoming).json["drills"], [])
+
+    def test_notification_delivery_and_privacy(self):
+        from hockeyplanner.database import Notification
+        from hockeyplanner.email_tasks import EmailDeliveryError, EmailNotSubmitted
+        from hockeyplanner.notifications import deliver
+
+        app = self.create_app()
+        admin, owner, guest = (app.test_client() for _ in range(3))
+        self.account("admin")
+        uid = self.account("owner")
+        Accounts(self.sessions).set_locale(uid, "fr-CA")
+        self.sign_in(admin, "admin")
+        self.sign_in(owner, "owner")
+        for url in ["/api/notifications", "/api/admin/notifications"]:
+            self.assert_status(guest.get(url), 401)
+        self.assert_status(owner.get("/api/admin/notifications"), 403)
+        for client, url in [(owner, "/notifications"), (admin, "/admin/notifications")]:
+            self.assertIn("noindex", client.get(url).headers["X-Robots-Tag"])
+        drill = self.drill("Passes")
+        path = "/api/drills/" + drill["id"]
+        self.assert_status(owner.put(path, json=drill), 204)
+        owner.put(path + "/link")
+        fingerprint = re.search(
+            'data-fingerprint="([a-f0-9]+)"', admin.get("/admin/moderation?tab=links").text
+        )[1]
+        data = dict(
+            owner=owner.get("/api/account").json["user"]["id"],
+            kind="drills",
+            item=drill["id"],
+            fingerprint=fingerprint,
+            reason="Internal only",
+            message="Remove names",
+        )
+
+        def act(action, inform=True):
+            self.assert_status(
+                admin.post("/api/admin/moderation", json=dict(data, action=action, inform=inform)),
+                204,
+            )
+
+        act("hold", False)
+        act("restore", False)
+        act("revoke")
+        inbox = "/api/notifications"
+        tracking = "/api/admin/notifications?user=own"
+        (row,) = owner.get(inbox).json["items"]
+        self.assertEqual(row["message"], "Remove names")
+        self.assertNotIn("Internal only", owner.get(inbox).text)
+        self.assertNotIn("Remove names", admin.get(tracking).text)
+        self.assertEqual(row["target"], "editor/" + drill["id"])
+        mark = f"{inbox}/{row['id']}/read"
+        self.assert_status(admin.post(mark), 204)
+        self.assertEqual(owner.get(inbox).json["unread"], 1)
+        self.assert_status(owner.post(mark), 204)
+        self.assertIsNotNone(admin.get(tracking).json["items"][0]["read"])
+        self.assertIsNone(owner.get(inbox).json["banner"])
+
+        def rejected(*args):
+            raise EmailNotSubmitted()
+
+        deliver(self.sessions, rejected)
+        with self.sessions.begin() as session:
+            notice = session.get(Notification, row["id"])
+            self.assertEqual(notice.mail, "queued")
+            notice.scheduled = 0
+        sent = []
+        for _ in range(2):
+            deliver(self.sessions, lambda *args: sent.append(args))
+        (mail,) = sent
+        self.assertEqual(mail[0], "owner@example.com")
+        self.assertIn("révoqué", mail[1])
+        self.assertIn("/notifications", mail[2])
+        self.assertNotIn("Remove names", mail[2])
+        (tracked,) = admin.get(tracking + "&mail=sent").json["items"]
+        self.assertEqual(tracked["attempts"], 2)
+        self.assertTrue(tracked["sent"])
+        group = admin.post("/api/groups", json={"name": "U13"}).json["id"]
+        for _ in range(2):
+            admin.post(f"/api/groups/{group}/members", json={"username": "owner"})
+            owner.post(path + "/shares", json={"username": "admin"})
+        self.assertEqual(owner.get(inbox).json["unread"], 1)
+        self.assertEqual(admin.get(inbox + "?category=sharing").json["unread"], 1)
+
+        def uncertain(*args):
+            raise EmailDeliveryError()
+
+        deliver(self.sessions, uncertain)
+        deliver(self.sessions, lambda *args: sent.append(args))
+        self.assertEqual(len(sent), 1)
+        retry = f"/api/admin/notifications/{row['id']}/retry"
+        self.assert_status(owner.post(retry), 403)
+        self.assert_status(admin.post(retry), 409)
+        self.assertEqual(len(admin.get(tracking + "&mail=unknown").json["items"]), 1)
+        self.assert_status(owner.post(inbox + "/read"), 204)
+        self.assertEqual(owner.get(inbox + "?status=unread").json["items"], [])
 
     def test_moderation_public_links_and_audit(self):
         app = self.create_app()

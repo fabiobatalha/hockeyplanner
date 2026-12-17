@@ -26,6 +26,7 @@ from .email_layout import illustrated_email
 from .email_tasks import EmailDeliveryError, EmailNotSubmitted
 from .failed_email import FailedEmails
 from .i18n import LANGUAGES, email_text
+from .notifications import deliver, finish, reminder
 from .public_urls import public_base_url
 from .system_health import SystemHealth
 from .worker_health import HEARTBEAT_SECONDS, SUBSCRIPTION_WORKER, WorkerHealth
@@ -122,11 +123,13 @@ def send_due_reminders(
                 if retry is not None:
                     return False
                 continue
+            nid = reminder(session, user_id, reference)
         # Claim before SMTP so a restart or an ambiguous SMTP response cannot cause a duplicate.
         try:
             send(address, subject, body, **illustration)
             logger.info("Subscription reminder accepted by SMTP.")
         except EmailDeliveryError as error:
+            finish(sessions, nid, "failed" if isinstance(error, EmailNotSubmitted) else "unknown")
             ok = False
             if isinstance(error, EmailNotSubmitted):
                 with sessions.begin() as session:
@@ -147,6 +150,7 @@ def send_due_reminders(
             if failures:
                 failures.record("subscription", address, reference, language, None, error)
         else:
+            finish(sessions, nid, "sent")
             if record_delivery:
                 record_delivery(True)
             if failures:
@@ -177,6 +181,12 @@ def main() -> None:
     while True:
         try:
             health.heartbeat(SUBSCRIPTION_WORKER)
+            deliver(
+                sessions,
+                send_email,
+                lambda: health.heartbeat(SUBSCRIPTION_WORKER),
+                system_health.record_email,
+            )
             if monotonic() >= next_check:
                 try:
                     smtp_settings()

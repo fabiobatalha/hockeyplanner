@@ -191,6 +191,29 @@ To enable **Generate with AI** for Full Access subscribers and Power Users, set 
 
 Under **Description languages**, choose the active language or **French and English**. To keep the diagram, select **Improve the description only**. When a description exists, you can also translate it directly in either direction without writing a prompt. Direct translation sends only the source title, description and language pair to OpenAI. The preview lets you choose which changes to apply. Replacing an existing translation requires selecting its checkbox, and existing titles are preserved.
 
+AI instructions are in `src/hockeyplanner/prompts/`. Edit
+`ai_drill_generation_instruction.txt` for generation, descriptions and translation,
+or `ai_drill_review_instruction.txt` for publication and moderation checks.
+Rebuild and redeploy the image after editing either file.
+
+The `hockeyplanner-drill-review` worker checks for work every three seconds.
+Submitting a copy to the platform queues an immediate review. A clean result publishes
+the original submitted revision in a transaction. Flagged or editorially modified
+copies stay in the human review queue. A personal save never requests publication.
+The administrator can pause or reschedule these under **Content moderation → AI alerts**
+(5–1440 minutes, initially 60). The first run covers existing eligible drills.
+Only titles and descriptions from editorial submissions, published drills, public
+drill links and drills in public plan links go to the configured OpenAI model.
+Reviews use the same API key and billing account as draft generation. Unchanged
+text is skipped. Failures trigger retries after 30 seconds, 2 minutes, 10 minutes,
+then at the configured interval. Longer provider retry delays take precedence.
+The queue survives restarts. **Platform workers** shows the error category, failure
+count, last failure time and next retry. No drill text or provider response is logged.
+
+Signed-in users can view their inbox at `/notifications`. Administrators can filter delivery and read history at `/admin/notifications`. Read timestamps reflect explicit actions in the app. Sent timestamps indicate SMTP acceptance. Keep private moderation notes in the log and use the separate author message for instructions.
+
+The subscription worker also checks queued notification emails every minute in batches of up to 20. A confirmed submission failure schedules retries after 1, 5 and 15 minutes. Administrators can retry exhausted deliveries. Uncertain outcomes remain flagged to avoid duplicate emails. Group invitations trigger at most one email per recipient in a five-minute window. The message links to the authenticated inbox so private details stay in the app.
+
 The subscription worker checks Full Access expiration dates at startup and hourly afterward. It sends one illustrated email reminder per account and expiration date when 30 days or fewer remain, including the expiration date. The database records the attempt before sending to prevent duplicates. A later scan retries only if the SMTP failure occurred before the message was submitted. Delivery failures are logged in `hockeyplanner-subscription-worker`.
 
 For local development, launching `hockeyplanner` without `HOCKEYPLANNER_DB_HOST` still uses SQLite. To connect directly to PostgreSQL, set `HOCKEYPLANNER_DB_HOST` and `HOCKEYPLANNER_DB_PASSWORD`. The optional `HOCKEYPLANNER_DB_NAME`, `HOCKEYPLANNER_DB_USER`, and `HOCKEYPLANNER_DB_PORT` default to `hockeyplanner`, `hockeyplanner`, and `5432`.

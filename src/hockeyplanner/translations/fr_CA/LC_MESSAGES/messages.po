@@ -3720,10 +3720,12 @@ msgid "No reports in this view."
 msgstr "Aucun signalement dans cette vue."
 
 #: src/hockeyplanner/security_reports.py
+#: web/notifications.js:1
 msgid "Previous"
 msgstr "Précédent"
 
 #: src/hockeyplanner/security_reports.py
+#: web/notifications.js:1
 msgid "Next"
 msgstr "Suivant"
 
@@ -3836,6 +3838,7 @@ msgid "Message from the administrator"
 msgstr "Message de l’administrateur"
 
 #: src/hockeyplanner/templates/base.html
+#: web/notifications.js:1
 msgid "Mark as read"
 msgstr "Marquer comme lu"
 
@@ -4030,3 +4033,441 @@ msgstr "Toute personne disposant du lien peut consulter et imprimer ce plan. Une
 #: web/sharing-dialog.js:1
 msgid "Stopping public access does not delete copies or PDFs already distributed."
 msgstr "Couper l’accès public ne supprime pas les copies ni les PDF déjà distribués."
+
+#: web/admin-workers.js
+msgid "AI drill review"
+msgstr "Analyse des exercices par IA"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "AI alerts"
+msgstr "Alertes IA"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Personal name"
+msgstr "Nom de personne"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Personal information"
+msgstr "Renseignements personnels"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Sexual content"
+msgstr "Contenu sexuel"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Insults or humiliation"
+msgstr "Insultes ou dénigrement"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Discrimination"
+msgstr "Discrimination"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Threats or violence"
+msgstr "Menaces ou violence"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Other sensitive content"
+msgstr "Autre contenu sensible"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Drill submission"
+msgstr "Exercice soumis"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Mark as reviewed"
+msgstr "Marquer comme vérifié"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Enable scheduled review"
+msgstr "Activer l’analyse périodique"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Interval in minutes"
+msgstr "Intervalle en minutes"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Only submitted, published and publicly linked drills are checked, including drills in public plans. Review each alert before taking action."
+msgstr "Seuls les exercices soumis, publiés ou accessibles par lien public sont analysés, y compris ceux des plans publics. Vérifiez chaque alerte avant d’intervenir."
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Analyzed"
+msgstr "Analysés"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Failures"
+msgstr "Échecs"
+
+#: web/admin-workers.js
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Paused"
+msgstr "En pause"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Running"
+msgstr "En cours"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Save settings"
+msgstr "Enregistrer les paramètres"
+
+#: web/moderation.js
+msgid "Review settings saved."
+msgstr "Paramètres d’analyse enregistrés."
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "Privacy policy v1.2 · December 17, 2026"
+msgstr "Politique de confidentialité v1.2 · 17 décembre 2026"
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "The privacy policy explains how AI flags potentially sensitive text in submitted and public drills for human review."
+msgstr "La politique précise comment l’IA signale les textes potentiellement sensibles des exercices soumis ou publics pour vérification humaine."
+
+#: src/hockeyplanner/templates/admin_moderation.html
+msgid "This drill is part of a public plan. Quarantine and link revocation affect the entire plan."
+msgstr "Cet exercice fait partie d’un plan public. La quarantaine et la révocation du lien visent le plan entier."
+
+#: src/hockeyplanner/templates/sharing_dialog.html
+msgid "AI checks the submitted copy before publication. It is published automatically if no concerns are flagged. Otherwise it stays pending for review."
+msgstr "L’IA vérifie la copie soumise avant sa publication. Si aucun problème n’est détecté, elle est publiée automatiquement. Sinon, elle reste en attente de vérification."
+
+#: web/sharing-dialog.js
+msgid "Pending review"
+msgstr "En attente de vérification"
+
+#: web/admin-workers.js
+msgid "AI configuration missing"
+msgstr "Configuration du service IA manquante"
+
+#: web/admin-workers.js
+msgid "AI service connection failed"
+msgstr "Connexion au service IA impossible"
+
+#: web/admin-workers.js
+msgid "AI request timed out"
+msgstr "Délai de réponse du service IA dépassé"
+
+#: web/admin-workers.js
+msgid "Incomplete or invalid AI response"
+msgstr "Réponse de l’IA incomplète ou invalide"
+
+#: web/admin-workers.js
+msgid "AI authentication failed"
+msgstr "Échec de l’authentification au service IA"
+
+#: web/admin-workers.js
+msgid "AI access denied"
+msgstr "Accès au service IA refusé"
+
+#: web/admin-workers.js
+msgid "AI rate limit or quota reached"
+msgstr "Limite de requêtes ou quota du service IA atteint"
+
+#: web/admin-workers.js
+msgid "AI review failed"
+msgstr "Échec de l’analyse IA"
+
+#: web/admin-workers.js
+msgid "Last AI error · no pending retries"
+msgstr "Dernière erreur IA · aucune reprise en attente"
+
+#: web/admin-workers.js
+msgid "Failed attempts"
+msgstr "Tentatives échouées"
+
+#: web/admin-workers.js
+msgid "Awaiting retry"
+msgstr "En attente de reprise"
+
+#: web/admin-workers.js
+msgid "Next retry"
+msgstr "Prochaine tentative"
+
+#: web/admin-workers.js
+msgid "AI service error"
+msgstr "Erreur du service IA"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Every %(interval)s"
+msgstr "Toutes les %(interval)s"
+
+#: web/moderation.js
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Enabled"
+msgstr "Activée"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Next review"
+msgstr "Prochaine analyse"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Enable AI review"
+msgstr "Activer l’analyse IA"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "New submissions and retries will wait until you resume AI review."
+msgstr "Les soumissions et les nouvelles tentatives resteront en attente jusqu’à la réactivation de l’analyse."
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Review frequency"
+msgstr "Fréquence des analyses"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Custom"
+msgstr "Personnalisée"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Minutes"
+msgstr "Minutes"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "5 to 1,440 minutes"
+msgstr "De 5 à 1 440 minutes"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "This schedule covers public drills, including those in public plans. New submissions are checked immediately."
+msgstr "Cette fréquence s’applique aux exercices publics, y compris ceux des plans publics. Les nouvelles soumissions sont analysées immédiatement."
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Worker status"
+msgstr "État des tâches"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Every hour"
+msgstr "Toutes les heures"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "AI moderation"
+msgstr "Modération IA"
+
+#: src/hockeyplanner/templates/review_schedule.html
+msgid "Unsaved changes"
+msgstr "Modifications non enregistrées"
+
+#: web/moderation.js
+msgid "Review now"
+msgstr "Réviser maintenant"
+
+#: web/moderation.js
+msgid "Review queued…"
+msgstr "Révision en attente…"
+
+#: web/moderation.js
+msgid "Review in progress…"
+msgstr "Révision en cours…"
+
+#: web/moderation.js
+msgid "Resume AI review first."
+msgstr "Réactivez d’abord la modération IA."
+
+#: web/moderation.js
+msgid "Review complete · Checked %(count)s · Pending retries %(failed)s"
+msgstr "Révision terminée · Exercices analysés %(count)s · En attente de reprise %(failed)s"
+
+#: web/moderation.js
+msgid "View AI alerts"
+msgstr "Voir les alertes IA"
+
+#: web/moderation.js
+msgid "Starting review…"
+msgstr "Lancement…"
+
+#: web/moderation.js
+msgid "AI review is running in the background. You can leave this page."
+msgstr "La révision IA est en cours en arrière-plan. Vous pouvez quitter cette page."
+
+#: web/moderation.js
+msgid "Review requested. Waiting for the worker to start."
+msgstr "Demande reçue. La révision va démarrer en arrière-plan."
+
+#: web/notifications.js:1
+msgid "Changes requested"
+msgstr "Modifications demandées"
+
+#: web/notifications.js:1
+msgid "Content placed in quarantine"
+msgstr "Contenu mis en quarantaine"
+
+#: web/notifications.js:1
+msgid "Public link revoked"
+msgstr "Lien public révoqué"
+
+#: web/notifications.js:1
+msgid "Drill removed from the platform"
+msgstr "Exercice retiré de la plateforme"
+
+#: web/notifications.js:1
+msgid "Sharing revoked"
+msgstr "Partage révoqué"
+
+#: web/notifications.js:1
+msgid "Quarantine lifted"
+msgstr "Quarantaine levée"
+
+#: web/notifications.js:1
+msgid "Drill published"
+msgstr "Exercice publié"
+
+#: web/notifications.js:1
+msgid "Publication declined"
+msgstr "Publication refusée"
+
+#: web/notifications.js:1
+msgid "A drill was shared with you"
+msgstr "Un exercice a été partagé avec vous"
+
+#: web/notifications.js:1
+msgid "A practice plan was shared with you"
+msgstr "Un plan d’entraînement a été partagé avec vous"
+
+#: web/notifications.js:1
+msgid "Group invitation"
+msgstr "Invitation à un groupe"
+
+#: web/notifications.js:1
+msgid "Full Access expires soon"
+msgstr "Votre accès complet expire bientôt"
+
+#: web/notifications.js:1
+msgid "Sign in to view the details of this notification."
+msgstr "Connectez-vous pour consulter les détails de cette notification."
+
+#: web/notifications.js:1
+msgid "Notifications"
+msgstr "Notifications"
+
+#: web/notifications.js:1
+msgid "Notification tracking"
+msgstr "Suivi des notifications"
+
+#: web/notifications.js:1
+msgid "Mark all as read"
+msgstr "Tout marquer comme lu"
+
+#: web/notifications.js:1
+msgid "View all notifications"
+msgstr "Voir toutes les notifications"
+
+#: web/notifications.js:1
+msgid "View details"
+msgstr "Voir les détails"
+
+#: web/notifications.js:1
+msgid "Private reason for the log"
+msgstr "Motif privé pour le journal"
+
+#: web/notifications.js:1
+msgid "Notify the author of content changes"
+msgstr "Aviser l’auteur des changements de statut"
+
+#: web/notifications.js:1
+msgid "Message to the author (optional)"
+msgstr "Message à l’auteur (facultatif)"
+
+#: web/notifications.js:1
+msgid "Action recorded. Notification created."
+msgstr "Action enregistrée. Notification créée."
+
+#: web/notifications.js:1
+msgid "Sent means the mail server accepted the email. Read refers to the notification in the app."
+msgstr "« Envoyé » indique que le serveur de messagerie a accepté le courriel. « Lu » concerne la notification dans l’application."
+
+#: web/notifications.js:1
+msgid "Category"
+msgstr "Catégorie"
+
+#: web/notifications.js:1
+msgid "Read status"
+msgstr "État de lecture"
+
+#: web/notifications.js:1
+msgid "Moderation"
+msgstr "Modération"
+
+#: web/notifications.js:1
+msgid "Publication"
+msgstr "Publication"
+
+#: web/notifications.js:1
+msgid "Sharing"
+msgstr "Partage"
+
+#: web/notifications.js:1
+msgid "Subscription"
+msgstr "Abonnement"
+
+#: web/notifications.js:1
+msgid "In-app only"
+msgstr "Application seulement"
+
+#: web/notifications.js:1
+msgid "Queued"
+msgstr "En attente"
+
+#: web/notifications.js:1
+msgid "Sending"
+msgstr "Envoi en cours"
+
+#: web/notifications.js:1
+msgid "Sent"
+msgstr "Envoyé"
+
+#: web/notifications.js:1
+msgid "Failed"
+msgstr "Échec"
+
+#: web/notifications.js:1
+msgid "Delivery uncertain"
+msgstr "Envoi incertain"
+
+#: web/notifications.js:1
+msgid "Skipped"
+msgstr "Envoi ignoré"
+
+#: web/notifications.js:1
+msgid "Just now"
+msgstr "À l’instant"
+
+#: web/notifications.js:1
+msgid "Read"
+msgstr "Lu"
+
+#: web/notifications.js:1
+msgid "Unread"
+msgstr "Non lu"
+
+#: web/notifications.js:1
+msgid "Attempts"
+msgstr "Tentatives"
+
+#: web/notifications.js:1
+msgid "Next attempt"
+msgstr "Prochaine tentative"
+
+#: web/notifications.js:1
+msgid "Open drill"
+msgstr "Ouvrir l’exercice"
+
+#: web/notifications.js:1
+msgid "No notifications to display."
+msgstr "Aucune notification à afficher."
+
+#: web/notifications.js:1
+msgid "Could not load notifications."
+msgstr "Impossible de charger les notifications."
+
+#: web/notifications.js:1
+msgid "All categories"
+msgstr "Toutes les catégories"
+
+#: web/notifications.js:1
+msgid "All notifications"
+msgstr "Toutes les notifications"
+
+#: web/notifications.js:1
+msgid "All delivery statuses"
+msgstr "Tous les états d’envoi"
+
+#: web/notifications.js:1
+msgid "Retry email"
+msgstr "Renvoyer le courriel"
