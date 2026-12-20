@@ -9,6 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .database import (
+    STAFF_ROLES,
     DrillShare,
     DrillShareLink,
     LibraryRecord,
@@ -22,7 +23,6 @@ from .database import (
     UserPublicIdentity,
     conflict_insert,
     effective_tier,
-    is_lifetime_admin,
 )
 from .drill_languages import copied_drill, localized_drill, localized_record
 from .library import (
@@ -98,7 +98,7 @@ def public_owner(session: Session, owner_id: int) -> dict:
     membership = session.get(UserMembership, owner_id)
     expiration = session.get(MembershipExpiration, owner_id)
     access = session.get(UserAccess, owner_id)
-    lifetime = is_lifetime_admin(owner.username, access.role if access else None)
+    lifetime = access is not None and access.role in STAFF_ROLES
     tier = effective_tier(
         membership.tier if membership else None,
         expiration.expires_on if expiration else None,

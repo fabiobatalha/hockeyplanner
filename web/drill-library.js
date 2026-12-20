@@ -22,7 +22,7 @@ const drillType = entry => entry.sharedBy ? 'shared' : entry.platformSource ? 'p
 const typeLabels = { shared: gettext('Shared with me'), personal: gettext('Personal Drill'), platform: gettext('Platform Drill') }
 const freePdf = document.body.hasAttribute('data-free-pdf')
 const canEditPublished = get('library-page').hasAttribute('data-edit-published')
-const canUnpublish = get('library-page').dataset.accountRole === 'poweruser'
+const canUnpublish = ['admin', 'editorial'].includes(get('library-page').dataset.accountRole)
 let activities = []
 let platforms = []
 let received = []

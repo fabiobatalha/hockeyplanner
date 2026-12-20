@@ -3,18 +3,21 @@
 {% block content %}
 <section id="admin-page" class="admin-layout" aria-labelledby="admin-title">
   <aside class="admin-sidebar">
-    <p class="admin-sidebar-title">{{ gettext("Administration") }}</p>
+    <p class="admin-sidebar-title">{{ gettext("Editorial") if user.role=="editorial" else gettext("Administration") }}</p>
     <nav class="admin-nav" aria-label="{{ gettext('Administration') }}">
+      {% if user.role=="admin" %}
       <a href="{{ url_for('pages.admin') }}"{% if page == "admin" %} aria-current="page"{% endif %}>{{ gettext("Users") }}</a>
+      {% endif %}
       <a href="{{ url_for('pages.admin_platform_drills') }}"{% if page == "admin_platform_drills" %} aria-current="page"{% endif %}>{{ gettext("Drill submissions") }}</a>
-      {% if user.lifetime_access %}
       <a href="{{ url_for('pages.admin_moderation') }}"{% if page == "admin_moderation" %} aria-current="page"{% endif %}>{{ gettext("Content moderation") }}</a>
       <a href="{{ url_for('pages.admin_notifications') }}"{% if page == "admin_notifications" %} aria-current="page"{% endif %}>{{ gettext("Notification tracking") }}</a>
+      {% if user.role=="admin" %}
       <a href="{{ url_for('pages.admin_security_reports') }}"{% if page == "admin_security_reports" %} aria-current="page"{% endif %}>{{ gettext("Security reports") }}</a>
-      {% endif %}
       <a href="{{ url_for('pages.admin_limits') }}"{% if page == "admin_limits" %} aria-current="page"{% endif %}>{{ gettext("Free plan limits") }}</a>
       <a href="{{ url_for('pages.admin_promotions') }}"{% if page == "admin_promotions" %} aria-current="page"{% endif %}>{{ gettext("Promotion codes") }}</a>
+      {% endif %}
     </nav>
+    {% if user.role=="admin" %}
     <p id="admin-health-title" class="admin-nav-heading">{{ gettext("System health") }}</p>
     <nav class="admin-nav" aria-labelledby="admin-health-title">
       <a class="admin-health-link" href="{{ url_for('pages.admin_system') }}"{% if page == "admin_system" %} aria-current="page"{% endif %}>
@@ -30,6 +33,7 @@
         <span id="integrations-health-indicator" class="admin-health-indicator" role="img" aria-label="{{ gettext('Loading system health…') }}"></span>
       </a>
     </nav>
+    {% endif %}
   </aside>
   <div class="admin-content">
     <header class="admin-content-header"><h1 id="admin-title">{{ title }}</h1></header>
@@ -39,7 +43,9 @@
 {% endblock %}
 
 {% block scripts %}
+{% if user.role=="admin" %}
 <script type="module" src="{{ url_for('web_asset', filename='admin-workers.js') }}"></script>
 <script type="module" src="{{ url_for('web_asset', filename='admin-system.js') }}"></script>
+{% endif %}
 {% block admin_scripts %}{% endblock %}
 {% endblock %}

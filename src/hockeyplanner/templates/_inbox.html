@@ -1,4 +1,4 @@
-<form id="inbox-filter" role="search">
+<form id="inbox-filter" {% if page=="admin_notifications" and user.role=="editorial" %}data-content-only{% endif %} role="search">
   {% if page == "admin_notifications" %}
   <input type="search" name="user" placeholder="{{ gettext('Username') }}" aria-label="{{ gettext('Username') }}">
   <select name="mail" aria-label="{{ gettext('Email') }}"></select>

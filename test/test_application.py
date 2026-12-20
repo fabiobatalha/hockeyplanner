@@ -177,7 +177,7 @@ class PageAndAccountTests(ApplicationTestCase):
                 self.assert_status(coach.get("/api/admin/users"), 403)
             ai.assert_called_once()
 
-    def test_ai_drill_generation_allows_poweruser_and_returns_an_unsaved_draft(self):
+    def test_ai_drill_generation_allows_editorial_and_returns_an_unsaved_draft(self):
         from base64 import b64decode
         from io import BytesIO
 
@@ -196,7 +196,7 @@ class PageAndAccountTests(ApplicationTestCase):
         status = "/api/admin/drills/generation-status"
         self.assert_status(coach.get(status), 403)
         self.assert_status(
-            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "editorial", "enabled": True}),
             200,
         )
         self.assertIn(b'id="open-ai-drill"', coach.get("/editor").data)
@@ -434,18 +434,13 @@ class PageAndAccountTests(ApplicationTestCase):
             coach_id = coach.get("/api/account").json["user"]["id"]
             self.assert_status(
                 admin.put(
-                    f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}
+                    f"/api/admin/users/{coach_id}", json={"role": "editorial", "enabled": True}
                 ),
                 200,
             )
-            self.assertEqual(
-                coach.get("/api/admin/system/health").json["drill_generation"]["state"], "quota"
-            )
-            page = coach.get("/admin/integrations")
-            self.assert_status(page, 200)
-            self.assertIn(b'id="ai-health-status"', page.data)
-            self.assertNotIn(b'id="ai-health-resume"', page.data)
-            self.assertNotIn(b'id="ai-health-status"', coach.get("/admin/system").data)
+            self.assert_status(coach.get("/api/admin/system/health"), 403)
+            self.assert_status(coach.get("/admin/integrations"), 403)
+            self.assert_status(coach.get("/admin/system"), 403)
             self.assertIn(b'id="ai-health-resume"', admin.get("/admin/integrations").data)
             self.assertEqual(admin.post(path, json=prompt).json["code"], "quota")
             self.assertEqual(provider.call_count, 2)
@@ -481,7 +476,7 @@ class PageAndAccountTests(ApplicationTestCase):
         self.sign_in(coach, "coach")
         coach_id = coach.get("/api/account").json["user"]["id"]
         self.assert_status(
-            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "editorial", "enabled": True}),
             200,
         )
         path = "/api/admin/email-failures"
@@ -499,7 +494,7 @@ class PageAndAccountTests(ApplicationTestCase):
             (entry,) = admin.get(path).json["emails"]
             self.assertEqual(entry["kind"], "security_report")
             self.assertEqual(entry["state"], "failed")
-            self.assertEqual(coach.get(path).json["emails"], [])
+            self.assert_status(coach.get(path), 403)
             retry = f"{path}/{entry['id']}/retry"
             self.assertNotEqual(coach.post(retry).status_code, 202)
             self.assertEqual(send.call_count, 1)
@@ -660,6 +655,7 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertEqual(
             counts,
             {
+                "admin": {"drills": 0, "plans": 0, "groups": 0},
                 "owner": {"drills": 1, "plans": 1, "groups": 1},
                 "member": {"drills": 0, "plans": 0, "groups": 1},
                 "outsider": {"drills": 0, "plans": 0, "groups": 0},
@@ -767,7 +763,7 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assertEqual(after["tier"], "full")
         self.assertEqual(after["expires_on"], before["expires_on"])
 
-    def test_platform_worker_health_reports_heartbeat_and_requires_poweruser(self):
+    def test_platform_worker_health_reports_heartbeat_and_requires_admin(self):
         from hockeyplanner.worker_health import (
             STALE_SECONDS,
             SUBSCRIPTION_WORKER,
@@ -961,10 +957,106 @@ class PageAndAccountTests(ApplicationTestCase):
                 if expiration > today:
                     self.assertIn(b"30 days remaining", profile_page)
         renewal = {"expires_on": (today + timedelta(days=30)).isoformat()}
-        self.assert_status(coach.put("/api/admin/subscription-expiration", json=renewal), 403)
-        self.assert_status(admin.put("/api/admin/subscription-expiration", json=renewal), 403)
-        self.assert_status(admin.put(path, json={"role": "poweruser", "enabled": True}), 200)
-        self.assert_status(coach.put("/api/admin/subscription-expiration", json=renewal), 204)
+        self.assert_status(coach.put("/api/admin/subscription-expiration", json=renewal), 404)
+        self.assert_status(admin.put("/api/admin/subscription-expiration", json=renewal), 404)
+        self.assert_status(admin.put(path, json={"role": "editorial", "enabled": True}), 200)
+        self.assert_status(coach.put("/api/admin/subscription-expiration", json=renewal), 404)
+
+    def test_role_migration_and_editorial_boundary(self):
+        from hockeyplanner.database import UserAccess, open_database
+        from hockeyplanner.notifications import notify
+
+        root = self.account("admin")
+        editor = self.account("editor")
+        ordinary = self.account("member")
+        with self.sessions.begin() as session:
+            for uid in [root, editor]:
+                session.get(UserAccess, uid).role = "poweruser"
+            notify(session, ordinary, "hold", "drills")
+            notify(session, ordinary, "invite", "groups")
+            notify(session, ordinary, "expiry", "account")
+        open_database(self.database)
+        app = self.create_app()
+        admin, staff, member = (app.test_client() for _ in range(3))
+        for client, username, role in [
+            (admin, "admin", "admin"),
+            (staff, "editor", "editorial"),
+            (member, "member", "user"),
+        ]:
+            self.sign_in(client, username)
+            profile = client.get("/api/account").json["user"]
+            self.assertEqual(profile["role"], role)
+            self.assertEqual(profile["lifetime_access"], role != "user")
+        self.assertEqual(staff.get("/admin").location, "/admin/platform-drills")
+        for section in ("moderation", "notifications", "platform-drills"):
+            page = staff.get("/admin/" + section)
+            self.assert_status(page, 200)
+            self.assertNotIn('href="/admin/users"', page.text)
+            self.assertNotIn('href="/admin/security-reports"', page.text)
+            self.assertNotIn("admin-system.js", page.text)
+            if section == "moderation":
+                self.assertIn('id="review-now"', page.text)
+                self.assertNotIn('name="frequency"', page.text)
+            self.assert_status(member.get("/admin/" + section), 403)
+        for section in (
+            "users",
+            "promotions",
+            "limits",
+            "system",
+            "integrations",
+            "workers",
+            "security-reports",
+        ):
+            self.assert_status(staff.get("/admin/" + section), 403)
+        for endpoint in (
+            "users",
+            "promotions",
+            "email-failures",
+            "workers/health",
+            "system/health",
+        ):
+            self.assert_status(staff.get("/api/admin/" + endpoint), 403)
+        for endpoint in ("plan-limits", "moderation/schedule", "security-reports/" + str(uuid4())):
+            self.assert_status(staff.put("/api/admin/" + endpoint, json={}), 403)
+        self.assert_status(staff.get("/api/admin/moderation/review-now"), 200)
+        self.assert_status(staff.post("/api/admin/moderation", json={}), 400)
+        drill_id = str(uuid4())
+        drill_path = "/api/drills/" + drill_id
+        self.assert_status(
+            member.put(drill_path, json={"id": drill_id, "title": "Passes", "items": []}), 204
+        )
+        member.put(drill_path + "/link")
+        links = staff.get("/admin/moderation?tab=links")
+        self.assertNotIn("Manage account", links.text)
+        fingerprint = re.search('data-fingerprint="([a-f0-9]+)"', links.text)[1]
+        action = dict(
+            kind="drills",
+            item=drill_id,
+            owner=member.get("/api/account").json["user"]["id"],
+            action="revoke",
+            reason="Privacy review",
+            inform=False,
+            fingerprint=fingerprint,
+        )
+        self.assert_status(staff.post("/api/admin/moderation", json=action), 204)
+        tracking = "/api/admin/notifications"
+        self.assertEqual(len(admin.get(tracking).json["items"]), 3)
+        self.assertEqual([r["category"] for r in staff.get(tracking).json["items"]], ["moderation"])
+        self.assertEqual(staff.get(tracking + "?category=subscription").json["items"], [])
+        endpoint = "/api/admin/users/" + member.get("/api/account").json["user"]["id"]
+        grant = {"role": "admin", "enabled": True}
+        self.assert_status(staff.put(endpoint, json=grant), 403)
+        self.assert_status(staff.delete(endpoint), 403)
+        self.assert_status(admin.put(endpoint, json=grant | {"role": "poweruser"}), 400)
+        self.assert_status(admin.put(endpoint, json=grant), 200)
+        self.assert_status(member.get("/api/admin/users"), 200)
+        self.assert_status(member.get("/admin/security-reports"), 200)
+        self.assert_status(member.put(endpoint, json=grant), 403)
+        fallback = "/api/admin/users/" + admin.get("/api/account").json["user"]["id"]
+        self.assert_status(member.delete(fallback), 403)
+        self.assert_status(member.put(fallback, json={"role": "editorial", "enabled": True}), 403)
+        self.assert_status(admin.put(endpoint, json=grant | {"role": "user", "tier": "free"}), 200)
+        self.assert_status(member.get("/api/admin/users"), 403)
 
     def test_admin_cannot_be_deleted_and_can_be_recovered_from_console(self):
         from hockeyplanner.admin_recovery import main
@@ -978,31 +1070,35 @@ class PageAndAccountTests(ApplicationTestCase):
         admin_id = admin.get("/api/account").json["user"]["id"]
         coach_id = coach.get("/api/account").json["user"]["id"]
         self.assert_status(
-            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "editorial", "enabled": True}),
             200,
         )
-        for client in (admin, coach):
-            users = client.get("/api/admin/users").json["users"]
-            self.assertIn(coach_id, {user["id"] for user in users})
-            self.assertNotIn(admin_id, {user["id"] for user in users})
+        users = admin.get("/api/admin/users").json["users"]
+        self.assertIn(coach_id, {user["id"] for user in users})
+        fallback = next(user for user in users if user["id"] == admin_id)
+        self.assertEqual((fallback["username"], fallback["role"]), ("admin", "admin"))
+        self.assertEqual(
+            next(user["role"] for user in users if user["id"] == coach_id), "editorial"
+        )
+        self.assert_status(coach.get("/api/admin/users"), 403)
         admin_path = f"/api/admin/users/{admin_id}"
         self.assert_status(coach.delete(admin_path), 403)
         self.assert_status(
             coach.put(
                 admin_path,
                 json={
-                    "role": "poweruser",
+                    "role": "editorial",
                     "enabled": True,
                     "password": "Replacement!Password",
                 },
             ),
-            400,
+            403,
         )
         self.assert_status(
             admin.put(
                 f"/api/admin/users/{coach_id}",
                 json={
-                    "role": "poweruser",
+                    "role": "editorial",
                     "enabled": True,
                     "password": "Replacement!Password",
                 },
@@ -1021,15 +1117,15 @@ class PageAndAccountTests(ApplicationTestCase):
         )
         for changes in (
             {"role": "user", "enabled": True},
-            {"role": "poweruser", "enabled": False},
-            {"role": "poweruser", "enabled": True, "tier": "free"},
-            {"role": "poweruser", "enabled": True, "expires_on": "2030-01-01"},
+            {"role": "editorial", "enabled": False},
+            {"role": "editorial", "enabled": True, "tier": "free"},
+            {"role": "editorial", "enabled": True, "expires_on": "2030-01-01"},
         ):
             with self.subTest(changes=changes):
                 self.assert_status(coach.put(admin_path, json=changes), 403)
         profile = admin.get("/api/account").json["user"]
         self.assertTrue(profile["enabled"] and profile["lifetime_access"])
-        self.assertEqual(profile["role"], "poweruser")
+        self.assertEqual(profile["role"], "admin")
         self.assert_status(admin.delete("/api/account", json={"password": PASSWORD}), 403)
         self.assertNotIn(b'id="profile-delete-account"', admin.get("/account").data)
 
@@ -1216,7 +1312,7 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(coach.get("/api/admin/users"), 403)
         self.assert_status(coach.put(path, json=changes), 403)
         self.assert_status(coach.delete(path), 403)
-        self.assertEqual(admin.get("/api/account").json["user"]["role"], "poweruser")
+        self.assertEqual(admin.get("/api/account").json["user"]["role"], "admin")
 
     def test_admin_actions_use_public_uuids(self):
         app = self.create_app()
@@ -1260,7 +1356,7 @@ class PageAndAccountTests(ApplicationTestCase):
         self.assert_status(coach.get(inbox), 403)
         coach_id = coach.get("/api/account").json["user"]["id"]
         self.assert_status(
-            admin.put(f"/api/admin/users/{coach_id}", json={"role": "poweruser", "enabled": True}),
+            admin.put(f"/api/admin/users/{coach_id}", json={"role": "editorial", "enabled": True}),
             200,
         )
         self.assert_status(coach.get(inbox), 403)
@@ -1778,7 +1874,21 @@ class LibraryTests(ApplicationTestCase):
 
         def detect(text):
             calls.append(json.loads(text))
-            return ["name", "abuse"]
+            from hockeyplanner.ai_review import validated_findings
+
+            return (
+                validated_findings(
+                    {
+                        "findings": [
+                            {"field": "fr.title", "issue": "name"},
+                            {"field": "fr.title", "issue": "abuse"},
+                        ]
+                    },
+                    text,
+                )
+                if json.loads(text).get("fr", {}).get("title")
+                else ["name", "abuse"]
+            )
 
         def due():
             with self.sessions.begin() as session:
@@ -1792,6 +1902,7 @@ class LibraryTests(ApplicationTestCase):
         self.assertTrue(run_due(self.sessions, detect))
         self.assertEqual(calls, [{"fr": {"title": "Private drill", "description": ""}}])
         page = admin.get(inbox).text
+        self.assertIn("French title · A first or last name", page)
         self.assertIn("Personal name", page)
         self.assertIn("Insults or humiliation", admin.get("/admin/moderation?tab=links").text)
         version = re.search('data-review="([^"]+)"', page)[1]
@@ -1990,7 +2101,7 @@ class LibraryTests(ApplicationTestCase):
         self.assertIsNotNone(admin.get(tracking).json["items"][0]["read"])
         self.assertIsNone(owner.get(inbox).json["banner"])
 
-        def rejected(*args):
+        def rejected(*args, **options):
             raise EmailNotSubmitted()
 
         deliver(self.sessions, rejected)
@@ -2000,12 +2111,17 @@ class LibraryTests(ApplicationTestCase):
             notice.scheduled = 0
         sent = []
         for _ in range(2):
-            deliver(self.sessions, lambda *args: sent.append(args))
+            deliver(self.sessions, lambda *args, **options: sent.append((*args, options)))
         (mail,) = sent
         self.assertEqual(mail[0], "owner@example.com")
         self.assertIn("révoqué", mail[1])
         self.assertIn("/notifications", mail[2])
-        self.assertNotIn("Remove names", mail[2])
+        self.assertIn("Remove names", mail[2])
+        self.assertIn("Remove names", mail[3]["html"])
+        self.assertNotIn("Internal only", str(mail[:3]) + mail[3]["html"])
+        cid, image = mail[3]["inline_jpeg"]
+        self.assertIn("cid:" + cid, mail[3]["html"])
+        self.assertTrue(image.startswith(b"\xff\xd8"))
         (tracked,) = admin.get(tracking + "&mail=sent").json["items"]
         self.assertEqual(tracked["attempts"], 2)
         self.assertTrue(tracked["sent"])
@@ -2016,7 +2132,7 @@ class LibraryTests(ApplicationTestCase):
         self.assertEqual(owner.get(inbox).json["unread"], 1)
         self.assertEqual(admin.get(inbox + "?category=sharing").json["unread"], 1)
 
-        def uncertain(*args):
+        def uncertain(*args, **options):
             raise EmailDeliveryError()
 
         deliver(self.sessions, uncertain)
@@ -2324,7 +2440,7 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(response, 409)
         self.assertEqual(response.json["capacity"]["limit"], 1)
 
-    def test_only_admin_can_update_a_published_drill_in_place(self):
+    def test_only_staff_can_update_a_published_drill_in_place(self):
         self.account("admin")
         self.account("coach")
         app = self.create_app()
@@ -2360,15 +2476,16 @@ class LibraryTests(ApplicationTestCase):
         edit = {"revision": revision, "drill": linked}
         api = "/api" + stem
         self.assert_status(guest.put(api, json=edit), 401)
-        for role in ("user", "poweruser"):
-            self.assert_status(
-                admin.put(f"/api/admin/users/{owner}", json={"role": role, "enabled": True}), 200
-            )
-            self.assertNotIn(b"data-edit-published", coach.get("/drills").data)
-            self.assert_status(coach.get(stem + "/edit"), 403)
-            self.assert_status(coach.put(api, json=edit), 403)
+        self.assertNotIn(b"data-edit-published", coach.get("/drills").data)
+        self.assert_status(coach.get(stem + "/edit"), 403)
+        self.assert_status(coach.put(api, json=edit), 403)
         self.assert_status(admin.put(api, json=edit | {"drill": original}), 400)
-        result = admin.put(api, json=edit)
+        self.assert_status(
+            admin.put(f"/api/admin/users/{owner}", json={"role": "editorial", "enabled": True}), 200
+        )
+        self.assertIn(b"data-edit-published", coach.get("/drills").data)
+        self.assert_status(coach.get(stem + "/edit"), 200)
+        result = coach.put(api, json=edit)
         self.assert_status(result, 200)
         self.assertNotEqual(revision, result.json["revision"])
         self.assert_status(admin.put(api, json=edit), 409)
@@ -2557,7 +2674,7 @@ class LibraryTests(ApplicationTestCase):
         self.assert_status(public_library, 200)
         self.assertIn(b"Editorial revision", public_library.data)
         self.assertNotIn(b"data-unpublish", public_library.data)
-        self.assertIn(b'data-account-role="poweruser"', admin.get("/drills").data)
+        self.assertIn(b'data-account-role="admin"', admin.get("/drills").data)
         self.assertIn(b'data-account-role="user"', coach.get("/drills").data)
         self.assertNotIn(b"data-unpublish", coach.get("/drill-library").data)
         self.assertNotIn(b"data-unpublish", guest.get("/drill-library").data)

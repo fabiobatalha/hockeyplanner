@@ -95,6 +95,7 @@ class DrillReview(Base):
     version: Mapped[UUID] = mapped_column(default=uuid4, unique=True)
     fingerprint: Mapped[str]
     tags: Mapped[str]
+    findings: Mapped[str | None]
     created: Mapped[int]
     dismissed: Mapped[bool] = mapped_column(default=False)
 
@@ -329,8 +330,7 @@ def default_subscription_expiration() -> date:
     return subscription_today() + timedelta(days=365)
 
 
-def is_lifetime_admin(username: str, role: str | None) -> bool:
-    return username.casefold() == "admin" and role == "poweruser"
+STAFF_ROLES = ("admin", "editorial")
 
 
 def effective_tier(tier: str | None, expires_on: date | None, *, lifetime=False) -> str:
@@ -560,6 +560,9 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
         lock_postgres(connection, 1)
         bootstrap_access = not inspect(connection).has_table("user_access")
         Base.metadata.create_all(connection)
+        columns = inspect(connection).get_columns("ai_drill_reviews")
+        if not any(column["name"] == "findings" for column in columns):
+            connection.exec_driver_sql("ALTER TABLE ai_drill_reviews ADD COLUMN findings VARCHAR")
         missing_identities = connection.scalars(
             select(User.id).where(
                 ~select(UserPublicIdentity.user_id)
@@ -572,23 +575,33 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
                 insert(UserPublicIdentity.__table__), [{"user_id": user_id} for user_id in batch]
             )
         if bootstrap_access:
-            first_user = (
-                select(User.id, literal("poweruser"), literal(True)).order_by(User.id).limit(1)
-            )
+            first_user = select(User.id, literal("admin"), literal(True)).order_by(User.id).limit(1)
             connection.execute(
                 insert(UserAccess.__table__).from_select(
                     ["user_id", "role", "enabled"],
                     first_user,
                 )
             )
-        powerusers = select(UserAccess.user_id).where(UserAccess.role == "poweruser")
-        lifetime_admins = select(User.id).where(
-            func.lower(User.username) == "admin", User.id.in_(powerusers)
-        )
+        # Upgrade legacy roles once, while holding the schema initialization lock.
+        # Never elevate a regular account based on its username.
         connection.execute(
             update(UserAccess)
             .where(
-                UserAccess.user_id.in_(lifetime_admins),
+                UserAccess.role == "poweruser",
+                UserAccess.user_id.in_(select(User.id).where(func.lower(User.username) == "admin")),
+            )
+            .values(role="admin")
+        )
+        connection.execute(
+            update(UserAccess).where(UserAccess.role == "poweruser").values(role="editorial")
+        )
+        staff = select(UserAccess.user_id).where(UserAccess.role.in_(STAFF_ROLES))
+        fallback = select(User.id).where(func.lower(User.username) == "admin")
+        connection.execute(
+            update(UserAccess)
+            .where(
+                UserAccess.user_id.in_(fallback),
+                UserAccess.role == "admin",
                 UserAccess.enabled.is_(False),
             )
             .values(enabled=True)
@@ -596,7 +609,7 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
         connection.execute(
             update(UserMembership)
             .where(
-                UserMembership.user_id.in_(powerusers),
+                UserMembership.user_id.in_(staff),
                 UserMembership.tier != "full",
             )
             .values(tier="full")
@@ -604,7 +617,7 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
         connection.execute(
             insert(UserMembership.__table__).from_select(
                 ["user_id", "tier"],
-                powerusers.add_columns(literal("full")).where(
+                staff.add_columns(literal("full")).where(
                     ~select(UserMembership.user_id)
                     .where(UserMembership.user_id == UserAccess.user_id)
                     .exists(),
@@ -612,14 +625,14 @@ def open_database(target: Path | URL) -> sessionmaker[Session]:
             )
         )
         connection.execute(
-            delete(MembershipExpiration).where(MembershipExpiration.user_id.in_(lifetime_admins))
+            delete(MembershipExpiration).where(MembershipExpiration.user_id.in_(staff))
         )
         connection.execute(
             insert(MembershipExpiration.__table__).from_select(
                 ["user_id", "expires_on"],
                 select(UserMembership.user_id, literal(default_subscription_expiration())).where(
                     UserMembership.tier == "full",
-                    UserMembership.user_id.not_in(lifetime_admins),
+                    UserMembership.user_id.not_in(staff),
                     ~select(MembershipExpiration.user_id)
                     .where(
                         MembershipExpiration.user_id == UserMembership.user_id,

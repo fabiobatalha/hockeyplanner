@@ -22,7 +22,7 @@ from pydantic_core import PydanticCustomError
 
 from .drill_languages import upgrade_drill
 
-AccountRole = Literal["user", "poweruser"]
+AccountRole = Literal["user", "admin", "editorial"]
 AccountTier = Literal["pending", "free", "full"]
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
 
@@ -194,10 +194,6 @@ class AccountUpdate(BaseModel):
         return self
 
 
-class SubscriptionExpiration(BaseModel):
-    expires_on: date
-
-
 class PlatformDrillReview(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -220,7 +216,7 @@ class AccountProfile(UserProfile):
 
     @property
     def can_generate_drills(self) -> bool:
-        return self.role == "poweruser" or self.tier == "full"
+        return self.tier == "full"
 
     def public_payload(self) -> dict:
         return {

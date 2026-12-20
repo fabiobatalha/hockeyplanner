@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from .database import (
+    STAFF_ROLES,
     AccountSession,
     DrillShare,
     DrillShareLink,
@@ -39,7 +40,6 @@ from .database import (
     conflict_insert,
     default_subscription_expiration,
     effective_tier,
-    is_lifetime_admin,
     lock_postgres,
 )
 from .models import (
@@ -90,7 +90,7 @@ def profile(user: User, access: UserAccess | None) -> UserProfile:
 def account_profile(
     account: UserProfile, email: str | None, tier: str | None, expires_on: date | None
 ) -> AccountProfile:
-    lifetime = is_lifetime_admin(account.username, account.role)
+    lifetime = account.role in STAFF_ROLES
     return AccountProfile(
         **account.model_dump(),
         email=email,
@@ -162,13 +162,13 @@ class Accounts:
         first_account = session.scalar(select(User.id).where(User.id != user.id).limit(1)) is None
         tier = "full" if first_account else tier
         session.add(UserMembership(user_id=user.id, tier=tier))
-        if tier == "full" and not (first_account and is_lifetime_admin(username, "poweruser")):
+        if tier == "full" and not first_account:
             session.flush()
             session.add(
                 MembershipExpiration(user_id=user.id, expires_on=default_subscription_expiration())
             )
         session.add(
-            UserAccess(user_id=user.id, role="poweruser" if first_account else "user", enabled=True)
+            UserAccess(user_id=user.id, role="admin" if first_account else "user", enabled=True)
         )
         if first_account:
             session.execute(
@@ -180,11 +180,11 @@ class Accounts:
         """Select Free Access without deleting saved drills or practice plans."""
         with self.sessions.begin() as session:
             eligible_tiers = ("pending", "full") if allow_downgrade else ("pending",)
-            poweruser = (
+            staff = (
                 select(UserAccess.user_id)
                 .where(
                     UserAccess.user_id == user_id,
-                    UserAccess.role == "poweruser",
+                    UserAccess.role.in_(STAFF_ROLES),
                 )
                 .exists()
             )
@@ -193,7 +193,7 @@ class Accounts:
                 .where(
                     UserMembership.user_id == user_id,
                     UserMembership.tier.in_(eligible_tiers),
-                    ~poweruser,
+                    ~staff,
                 )
                 .values(tier="free")
             )
@@ -381,41 +381,22 @@ class Accounts:
             )
 
     @staticmethod
-    def require_account_administrator(
-        session: Session, actor_id: int, user_id: int, *, allow_self=False
-    ) -> None:
+    def require_account_administrator(session: Session, actor_id: int, user_id: int) -> None:
         """Check the acting administrator's ability to manage the target account."""
-        if actor_id == user_id and not allow_self:
+        if actor_id == user_id:
             raise AdministrationDenied(gettext("You cannot change your own account here."))
         # Check authority inside the write transaction to make concurrent role changes safe.
         result = session.execute(
             update(UserAccess)
             .where(
                 UserAccess.user_id == actor_id,
-                UserAccess.role == "poweruser",
+                UserAccess.role == "admin",
                 UserAccess.enabled.is_(True),
             )
             .values(role=UserAccess.role)
         )
         if not result.rowcount:
-            raise AdministrationDenied(gettext("Poweruser access is required."))
-
-    def set_own_subscription_expiration(self, user_id: int, expires_on: date) -> None:
-        with self.sessions.begin() as session:
-            self.require_account_administrator(session, user_id, user_id, allow_self=True)
-            user = session.get(User, user_id)
-            if is_lifetime_admin(user.username, "poweruser"):
-                raise AdministrationDenied(gettext("Lifetime access has no expiration date."))
-            membership = session.get(UserMembership, user_id)
-            if not membership or membership.tier != "full":
-                raise AdministrationDenied(
-                    gettext("An expiration date requires a Full Access subscription.")
-                )
-            session.execute(
-                conflict_insert(session, MembershipExpiration)
-                .values(user_id=user_id, expires_on=expires_on)
-                .on_conflict_do_update(index_elements=["user_id"], set_={"expires_on": expires_on})
-            )
+            raise AdministrationDenied(gettext("Administrator access is required."))
 
     def update_user(self, actor_id: int, user_id: int, changes: AccountUpdate) -> AccountProfile:
         with self.sessions.begin() as session:
@@ -424,15 +405,12 @@ class Accounts:
             if user is None:
                 raise AccountNotFound
             access = session.get(UserAccess, user_id)
-            if is_lifetime_admin(user.username, access.role if access else None) and (
-                not changes.enabled
-                or changes.role != "poweruser"
-                or changes.tier == "free"
-                or changes.expires_on is not None
+            if user.username.casefold() == "admin":
+                raise AdministrationDenied(gettext("The fallback admin cannot be modified here."))
+            if changes.role in STAFF_ROLES and (
+                changes.tier == "free" or changes.expires_on is not None
             ):
-                raise AdministrationDenied(
-                    gettext("The fallback admin must remain active with lifetime Poweruser access.")
-                )
+                raise AdministrationDenied(gettext("Staff accounts have lifetime Full Access."))
             if access is None:
                 access = UserAccess(user_id=user_id)
                 session.add(access)
@@ -448,7 +426,7 @@ class Accounts:
                 for table in (PlatformDrill, PlatformDrillCopy, PlatformDrillSubmission):
                     session.execute(delete(table).where(table.owner_id == user_id))
             membership = session.get(UserMembership, user_id)
-            tier = "full" if changes.role == "poweruser" else changes.tier
+            tier = "full" if changes.role in STAFF_ROLES else changes.tier
             if tier is not None:
                 if membership is None:
                     membership = UserMembership(user_id=user_id)
@@ -456,11 +434,7 @@ class Accounts:
                 membership.tier = tier
             expiration = session.get(MembershipExpiration, user_id)
             expires_on = None
-            if (
-                membership
-                and membership.tier == "full"
-                and not is_lifetime_admin(user.username, access.role)
-            ):
+            if membership and membership.tier == "full" and access.role not in STAFF_ROLES:
                 expires_on = changes.expires_on or (
                     expiration.expires_on if expiration else default_subscription_expiration()
                 )
@@ -504,6 +478,20 @@ class Accounts:
             user = session.get(User, user_id)
             if not hmac.compare_digest(password_hash(password, user.salt), user.password_hash):
                 raise IncorrectPassword
+            access = session.get(UserAccess, user_id)
+            if access and access.role == "admin":
+                lock_postgres(session.connection(), 2)
+                other = session.scalar(
+                    select(UserAccess.user_id)
+                    .where(
+                        UserAccess.user_id != user_id,
+                        UserAccess.role == "admin",
+                        UserAccess.enabled,
+                    )
+                    .limit(1)
+                )
+                if not other:
+                    raise AdministrationDenied(gettext("Keep at least one active administrator."))
             self.purge_user(session, user)
 
     @staticmethod

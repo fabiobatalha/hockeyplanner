@@ -95,6 +95,67 @@ def categories():
     }
 
 
+# Only controlled codes are persisted. Neither the original text nor free-form
+# model output belongs in an alert.
+ISSUES = {
+    "name": ("name", "A first or last name could identify a player or coach."),
+    "contact": ("personal", "Contact details could let someone reach a person directly."),
+    "location": ("personal", "An address or school could reveal where a person lives or studies."),
+    "health": ("personal", "The text may disclose private health information."),
+    "credentials": ("personal", "The text may expose login details or an access code."),
+    "personal": ("personal", "Personal details could identify someone, including a minor."),
+    "sexual": ("sexual", "A sexual reference may be inappropriate for young players."),
+    "abuse": ("abuse", "The wording could insult, shame or belittle a player."),
+    "profanity": ("abuse", "The wording may contain profanity unsuitable for young players."),
+    "hate": ("hate", "The wording may target someone based on a personal characteristic."),
+    "threat": ("threat", "The text may describe threats, self-harm or graphic violence."),
+    "spam": ("other", "The text may promote spam or direct readers to a harmful link."),
+    "other": ("other", "Check whether this content is suitable for a public youth hockey library."),
+}
+FIELDS = {
+    "fr.title": "French title",
+    "fr.description": "French description",
+    "en.title": "English title",
+    "en.description": "English description",
+}
+
+
+def explanations(review):
+    if not review.findings:
+        return [gettext(ISSUES[tag][1]) for tag in review.tags.split(",")]
+    return [
+        gettext(FIELDS[field]) + " · " + gettext(ISSUES[issue][1])
+        for field, issue in json.loads(review.findings)
+    ]
+
+
+def validated_findings(result, text):
+    if (
+        not isinstance(result, dict)
+        or set(result) != {"findings"}
+        or not isinstance(result["findings"], list)
+    ):
+        raise ValueError("Invalid classification")
+    sources = json.loads(text)
+    findings = set()
+    for entry in result["findings"]:
+        if not isinstance(entry, dict) or set(entry) != {"field", "issue"}:
+            raise ValueError("Invalid finding")
+        field, issue = entry["field"], entry["issue"]
+        if (
+            not isinstance(field, str)
+            or field not in FIELDS
+            or not isinstance(issue, str)
+            or issue not in ISSUES
+        ):
+            raise ValueError("Invalid finding")
+        language, key = field.split(".")
+        if not sources.get(language, {}).get(key, "").strip():
+            raise ValueError("Missing source field")
+        findings.add((field, issue))
+    return sorted(findings)
+
+
 _REVIEW_PROMPT = Path(__file__).with_name("prompts") / "ai_drill_review_instruction.txt"
 REVIEW_INSTRUCTIONS = " ".join(_REVIEW_PROMPT.read_text(encoding="utf-8").split())
 if not REVIEW_INSTRUCTIONS:
@@ -108,15 +169,26 @@ def classify(text):
     schema = {
         "type": "object",
         "additionalProperties": False,
-        "required": ["tags"],
+        "required": ["findings"],
         "properties": {
-            "tags": {"type": "array", "items": {"type": "string", "enum": list(categories())}}
+            "findings": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["field", "issue"],
+                    "properties": {
+                        "field": {"type": "string", "enum": list(FIELDS)},
+                        "issue": {"type": "string", "enum": list(ISSUES)},
+                    },
+                },
+            }
         },
     }
     payload = {
         "model": getenv("HOCKEYPLANNER_OPENAI_MODEL", "").strip() or "gpt-4.1-mini",
         "store": False,
-        "max_output_tokens": 250,
+        "max_output_tokens": 1200,
         "instructions": REVIEW_INSTRUCTIONS,
         "input": text,
         "text": {
@@ -144,13 +216,7 @@ def classify(text):
         for part in msg["content"]
         if part["type"] == "output_text"
     )
-    result = json.loads(output)
-    if not isinstance(result, dict) or set(result) != {"tags"}:
-        raise ValueError("Invalid classification")
-    tags = result["tags"]
-    if not isinstance(tags, list) or any(tag not in categories() for tag in tags):
-        raise ValueError("Invalid classification")
-    return sorted(set(tags))
+    return validated_findings(json.loads(output), text)
 
 
 def sources(session):
@@ -273,9 +339,15 @@ def check_one(sessions, key, drill_id, analyze, cache, run_id):
         current = visible_drills(session, key).get(drill_id)
         if not current or fingerprint(review_text(current)) != digest:
             return False
-        tags = cache[digest]
-        if not isinstance(tags, list) or any(tag not in categories() for tag in tags):
+        result = cache[digest]
+        if not isinstance(result, list):
             raise ValueError("Invalid classification")
+        if all(isinstance(tag, str) and tag in categories() for tag in result):
+            tags = result
+            findings = None
+        else:
+            findings = json.dumps(result)
+            tags = sorted({ISSUES[issue][0] for _, issue in result})
         if job.automatic and kind == "submission" and not tags:
             copy = session.get(PlatformDrillCopy, (uid, item))
             access = session.get(UserAccess, uid)
@@ -294,7 +366,8 @@ def check_one(sessions, key, drill_id, analyze, cache, run_id):
                 drill=drill_id,
                 version=uuid4(),
                 fingerprint=digest,
-                tags=",".join(cache[digest]),
+                tags=",".join(tags),
+                findings=findings,
                 created=int(time()),
                 dismissed=False,
             )

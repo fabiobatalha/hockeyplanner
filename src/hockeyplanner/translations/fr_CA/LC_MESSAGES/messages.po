@@ -74,11 +74,6 @@ msgstr "Seul le compte admin peut changer son propre mot de passe en ligne."
 msgid "You cannot change your own account here."
 msgstr "Vous ne pouvez pas modifier votre propre compte ici."
 
-#: src/hockeyplanner/accounts.py:257 src/hockeyplanner/api.py:147
-#: src/hockeyplanner/library.py:200 src/hockeyplanner/pages.py:224
-msgid "Poweruser access is required."
-msgstr "L’accès administrateur est requis."
-
 #: src/hockeyplanner/accounts.py:264
 msgid "Lifetime access has no expiration date."
 msgstr "L’accès à vie n’a pas de date d’expiration."
@@ -86,12 +81,6 @@ msgstr "L’accès à vie n’a pas de date d’expiration."
 #: src/hockeyplanner/accounts.py:267
 msgid "An expiration date requires a Full Access subscription."
 msgstr "Une date d’expiration exige un abonnement Accès complet."
-
-#: src/hockeyplanner/accounts.py:281
-msgid "The fallback admin must remain active with lifetime Poweruser access."
-msgstr ""
-"Le compte admin de secours doit rester actif avec un accès "
-"superutilisateur à vie."
 
 #: src/hockeyplanner/accounts.py:337
 msgid "The admin account cannot be deleted."
@@ -148,10 +137,6 @@ msgstr "Trop de tentatives. Réessayez dans une minute."
 #: src/hockeyplanner/api.py:196
 msgid "Enter a promotion code to select Full Access."
 msgstr "Saisissez un code promotionnel pour choisir l’accès complet."
-
-#: src/hockeyplanner/api.py:200
-msgid "Manage poweruser subscriptions in Administration."
-msgstr "Gérez les forfaits des administrateurs dans la section Administration."
 
 #: src/hockeyplanner/api.py:202
 msgid "Confirm that you want to switch from Full Access to Free."
@@ -1567,14 +1552,6 @@ msgstr ""
 "Les copies indépendantes enregistrées par d’autres personnes resteront "
 "dans leurs comptes."
 
-#: src/hockeyplanner/templates/self_delete.html:5
-msgid ""
-"If you are the only power user, assign another power user first to keep "
-"Administration available for other accounts."
-msgstr ""
-"Si vous êtes la seule personne à administrer les comptes, attribuez "
-"d’abord ce rôle à une autre personne."
-
 #: src/hockeyplanner/templates/self_delete.html:11
 msgid "Permanently delete my account"
 msgstr "Supprimer définitivement mon compte"
@@ -1956,11 +1933,6 @@ msgstr "Le compte de %(username)s et son contenu ont été supprimés."
 msgid "No email on file"
 msgstr "Aucune adresse courriel au dossier"
 
-#: web/admin.js:129
-#, python-format
-msgid "Poweruser · Your account · %(plan)s"
-msgstr "Administrateur · Votre compte · %(plan)s"
-
 #: web/admin.js:134 web/admin.js:180
 msgid "Full Access expiration date (UTC)"
 msgstr "Date d’expiration de l’accès complet (UTC)"
@@ -1978,10 +1950,6 @@ msgstr "Gérer le compte de %(username)s"
 #: web/admin.js:160
 msgid "User"
 msgstr "Utilisateur"
-
-#: web/admin.js:160
-msgid "Poweruser"
-msgstr "Administrateur"
 
 #: web/admin.js:177
 msgid "Role"
@@ -3511,10 +3479,6 @@ msgstr "Générer des schémas d’exercices et des consignes avec l’IA"
 msgid "Translate drill descriptions between English and French with AI"
 msgstr "Traduire les descriptions d’exercices du français à l’anglais et vice versa avec l’IA"
 
-#: src/hockeyplanner/api.py
-msgid "AI tools require Full Access or a Power User account."
-msgstr "Les outils d’IA nécessitent le forfait Accès complet ou un compte Power User."
-
 msgid "Plans"
 msgstr "Forfaits"
 
@@ -3911,6 +3875,7 @@ msgid "Deleted account"
 msgstr "Compte supprimé"
 
 #: src/hockeyplanner/templates/admin_moderation.html
+#: web/admin.js:145
 msgid "Administrator"
 msgstr "Administrateur"
 
@@ -4471,3 +4436,120 @@ msgstr "Tous les états d’envoi"
 #: web/notifications.js:1
 msgid "Retry email"
 msgstr "Renvoyer le courriel"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "A first or last name could identify a player or coach."
+msgstr "Un prénom ou un nom de famille pourrait identifier un joueur ou un entraîneur."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "Contact details could let someone reach a person directly."
+msgstr "Des coordonnées pourraient permettre de contacter directement une personne."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "An address or school could reveal where a person lives or studies."
+msgstr "Une adresse ou une école pourrait révéler le lieu de résidence ou d’études d’une personne."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The text may disclose private health information."
+msgstr "Le texte pourrait divulguer des renseignements médicaux privés."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The text may expose login details or an access code."
+msgstr "Le texte pourrait révéler des identifiants ou un code d’accès."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "Personal details could identify someone, including a minor."
+msgstr "Des renseignements personnels pourraient identifier une personne, notamment un mineur."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "A sexual reference may be inappropriate for young players."
+msgstr "Une référence sexuelle pourrait être inappropriée pour de jeunes joueurs."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The wording could insult, shame or belittle a player."
+msgstr "La formulation pourrait insulter, humilier ou rabaisser un joueur."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The wording may contain profanity unsuitable for young players."
+msgstr "Le texte pourrait contenir des jurons inappropriés pour de jeunes joueurs."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The wording may target someone based on a personal characteristic."
+msgstr "Le texte pourrait viser une personne en raison d’une caractéristique personnelle."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The text may describe threats, self-harm or graphic violence."
+msgstr "Le texte pourrait évoquer des menaces, de l’automutilation ou de la violence explicite."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "The text may promote spam or direct readers to a harmful link."
+msgstr "Le texte pourrait contenir de la publicité indésirable ou un lien dangereux."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "Check whether this content is suitable for a public youth hockey library."
+msgstr "Vérifiez si le contenu convient à une bibliothèque publique de hockey jeunesse."
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "French title"
+msgstr "Titre français"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "French description"
+msgstr "Description française"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "English title"
+msgstr "Titre anglais"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "English description"
+msgstr "Description anglaise"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "Send message only"
+msgstr "Envoyer uniquement le message"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "Notify the author by email and in the app"
+msgstr "Notifier l’auteur par courriel et dans l’application"
+
+#: web/moderation.js:1
+msgid "Enter a message for the author."
+msgstr "Saisissez un message pour l’auteur."
+
+#: web/moderation.js:1
+msgid "Send this message by email and in the app?"
+msgstr "Envoyer ce message par courriel et dans l’application ?"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "View notifications"
+msgstr "Voir les notifications"
+
+#: src/hockeyplanner/ai_review.py:1
+msgid "Why the AI flagged this drill"
+msgstr "Pourquoi l’IA a signalé cet exercice"
+
+
+#: web/admin.js:1
+msgid "Editorial"
+msgstr "Équipe éditoriale"
+
+#: src/hockeyplanner/accounts.py:1
+msgid "Keep at least one active administrator."
+msgstr "Conservez au moins un administrateur actif."
+
+#: web/admin.js:1
+msgid "Grant full administrative access to %(username)s?"
+msgstr "Accorder tous les droits d’administration à %(username)s ?"
+
+#: src/hockeyplanner/accounts.py:1
+msgid "The fallback admin cannot be modified here."
+msgstr "Le compte admin de secours ne peut pas être modifié ici."
+
+#: src/hockeyplanner/accounts.py:1
+msgid "Staff accounts have lifetime Full Access."
+msgstr "Les membres de l’équipe bénéficient de l’accès complet à vie."
+
+#: src/hockeyplanner/accounts.py:1
+msgid "AI tools require Full Access."
+msgstr "Les outils d’IA nécessitent le forfait Accès complet."

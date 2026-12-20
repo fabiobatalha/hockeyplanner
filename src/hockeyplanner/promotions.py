@@ -8,6 +8,7 @@ from sqlalchemy import func, select, update
 
 from .accounts import AccountNotFound
 from .database import (
+    STAFF_ROLES,
     DeletedPromotionCode,
     MembershipExpiration,
     PromotionCode,
@@ -17,7 +18,6 @@ from .database import (
     UserMembership,
     conflict_insert,
     effective_tier,
-    is_lifetime_admin,
     subscription_today,
 )
 from .library import lock_library
@@ -122,7 +122,7 @@ class Promotions:
         access = session.get(UserAccess, user_id)
         membership = session.get(UserMembership, user_id)
         expiration = session.get(MembershipExpiration, user_id)
-        lifetime = is_lifetime_admin(user.username, access.role if access else None)
+        lifetime = access is not None and access.role in STAFF_ROLES
         tier = effective_tier(
             membership.tier if membership else None,
             expiration.expires_on if expiration else None,

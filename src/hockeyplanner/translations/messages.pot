@@ -71,21 +71,12 @@ msgstr ""
 msgid "You cannot change your own account here."
 msgstr ""
 
-#: src/hockeyplanner/accounts.py:257 src/hockeyplanner/api.py:147
-#: src/hockeyplanner/library.py:200 src/hockeyplanner/pages.py:224
-msgid "Poweruser access is required."
-msgstr ""
-
 #: src/hockeyplanner/accounts.py:264
 msgid "Lifetime access has no expiration date."
 msgstr ""
 
 #: src/hockeyplanner/accounts.py:267
 msgid "An expiration date requires a Full Access subscription."
-msgstr ""
-
-#: src/hockeyplanner/accounts.py:281
-msgid "The fallback admin must remain active with lifetime Poweruser access."
 msgstr ""
 
 #: src/hockeyplanner/accounts.py:337
@@ -142,10 +133,6 @@ msgstr ""
 
 #: src/hockeyplanner/api.py:196
 msgid "Enter a promotion code to select Full Access."
-msgstr ""
-
-#: src/hockeyplanner/api.py:200
-msgid "Manage poweruser subscriptions in Administration."
 msgstr ""
 
 #: src/hockeyplanner/api.py:202
@@ -1492,12 +1479,6 @@ msgid ""
 "remain in their accounts."
 msgstr ""
 
-#: src/hockeyplanner/templates/self_delete.html:5
-msgid ""
-"If you are the only power user, assign another power user first to keep "
-"Administration available for other accounts."
-msgstr ""
-
 #: src/hockeyplanner/templates/self_delete.html:11
 msgid "Permanently delete my account"
 msgstr ""
@@ -1828,11 +1809,6 @@ msgstr ""
 msgid "No email on file"
 msgstr ""
 
-#: web/admin.js:129
-#, python-format
-msgid "Poweruser · Your account · %(plan)s"
-msgstr ""
-
 #: web/admin.js:134 web/admin.js:180
 msgid "Full Access expiration date (UTC)"
 msgstr ""
@@ -1849,10 +1825,6 @@ msgstr ""
 
 #: web/admin.js:160
 msgid "User"
-msgstr ""
-
-#: web/admin.js:160
-msgid "Poweruser"
 msgstr ""
 
 #: web/admin.js:177
@@ -3193,4 +3165,33 @@ msgstr ""
 
 #: src/hockeyplanner/templates/welcome.html
 msgid "Offensive and defensive transition – 1 on 1"
+msgstr ""
+
+
+#: web/admin.js:1
+msgid "Editorial"
+msgstr ""
+
+#: web/admin.js:1
+msgid "Administrator"
+msgstr ""
+
+#: src/hockeyplanner/accounts.py:1
+msgid "Keep at least one active administrator."
+msgstr ""
+
+#: web/admin.js:1
+msgid "Grant full administrative access to %(username)s?"
+msgstr ""
+
+#: src/hockeyplanner/accounts.py:1
+msgid "The fallback admin cannot be modified here."
+msgstr ""
+
+#: src/hockeyplanner/accounts.py:1
+msgid "Staff accounts have lifetime Full Access."
+msgstr ""
+
+#: src/hockeyplanner/accounts.py:1
+msgid "AI tools require Full Access."
 msgstr ""

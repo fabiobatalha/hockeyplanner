@@ -90,7 +90,7 @@ class SecurityReports:
             .outerjoin(UserLocale, UserLocale.user_id == User.id)
             .where(
                 func.lower(User.username) == "admin",
-                UserAccess.role == "poweruser",
+                UserAccess.role == "admin",
                 UserAccess.enabled,
             )
         ).first()

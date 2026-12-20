@@ -13,7 +13,7 @@ uv sync
 uv run hockeyplanner
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in a modern browser. Create an account with a username, email address, and password. Then choose **Free** on the plan selection page. **Full Access** includes unlimited drills and practice plans, AI drill generation and bilingual translation. Free users can select **Upgrade plan** to compare plans. Power users and Full Access subscribers can manage their subscription in **Account Profile**. Switching to Free preserves saved content and applies the Free limits to new drills and plans. Sign in with either your username or your email address. If you have an older account without an email address, sign in with your username and add an email address when prompted. To change your email address later, click your name in the header. In PyCharm, you can also run `src/main.py` with the interpreter from the `.venv` folder.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in a modern browser. Create an account with a username, email address, and password. Then choose **Free** on the plan selection page. **Full Access** includes unlimited drills and practice plans, AI drill generation and bilingual translation. Free users can select **Upgrade plan** to compare plans. Full Access subscribers can manage their subscription in **Account Profile**. Switching to Free preserves saved content and applies the Free limits to new drills and plans. Sign in with either your username or your email address. If you have an older account without an email address, sign in with your username and add an email address when prompted. To change your email address later, click your name in the header. In PyCharm, you can also run `src/main.py` with the interpreter from the `.venv` folder.
 
 Free accounts can save up to 20 drills and 3 practice plans. Editing a saved item does not use another slot, and deleting an item frees its slot. Copies of shared plans and their drills use slots in the recipient’s library.
 
@@ -82,7 +82,9 @@ Open **Account Profile**, choose **Delete my account**, and enter your current p
 
 ## Administer accounts
 
-The first account created receives the `poweruser` role. In existing installations, the oldest account receives this role on upgrade. Sign in with that account and open **Administration** to change other users’ roles, disable or re-enable their access, or reset their passwords, or permanently delete an account and its owned drills and plans. Independent copies already saved by other users remain in those accounts. Disabling an account or resetting its password signs that user out of all active sessions. Drills and plans remain linked to their owner.
+The first account receives the `admin` role. Administrators manage roles, accounts, subscriptions, promotions, limits, system settings and security reports. The protected `admin` account cannot be removed, suspended or demoted. Other accounts start as `user`. Only an administrator can grant staff access.
+
+The `editorial` role manages submissions, published drills, content reports, quarantine and removal. Editors can run AI reviews and track publication and moderation notifications. Only administrators can change the AI schedule. Both staff roles have Full Access for as long as they retain the role. On upgrade, the legacy privileged account named `admin` becomes an administrator and the other legacy privileged accounts become editors. Regular accounts are unchanged.
 
 ## Share plans
 
@@ -132,9 +134,9 @@ slash. Rebuild and redeploy the container after editing the file.
 The public contact at `/.well-known/security.txt` points to `/security-report` and
 `/security-policy`. Review the contact information and renew the expiry in
 `pages.py` before 2027-11-30. Keep the public URL on HTTPS.
-Only the enabled `admin` account with Power User privileges can open
+Only active administrators can open
 `/admin/security-reports`. The app stores messages in the application database
-and queues an alert containing only the dashboard URL to that account’s email
+and queues an alert containing only the dashboard URL to the fallback administrator’s email
 when available. Only the administrator can view and retry failed security alerts
 under **Administration → Database and email → Failed emails**. Check the inbox
 even if email delivery fails. SMTP operations use a 30-second timeout. A timeout
@@ -187,7 +189,7 @@ Open the app at [http://127.0.0.1:8000](http://127.0.0.1:8000). For a LAN-only d
 
 After editing `.env`, run `python3 deploy/configure-secrets.py` again and recreate the pod with `podman kube play --replace --network hockeyplanner deploy/hockeyplanner.yaml`. The configuration script preserves the database passwords on subsequent runs. Keep the PostgreSQL volume when replacing the pod.
 
-To enable **Generate with AI** for Full Access subscribers and Power Users, set `HOCKEYPLANNER_OPENAI_API_KEY` in the deployment environment. Optionally set `HOCKEYPLANNER_OPENAI_MODEL` to a model that supports Structured Outputs and image inputs. The app sends the generation prompt, any attached reference image, and up to three public drill examples to OpenAI. Review and apply the generated diagram or Markdown description in the editor, then save the drill normally.
+To enable **Generate with AI** for Full Access subscribers and staff, set `HOCKEYPLANNER_OPENAI_API_KEY` in the deployment environment. Optionally set `HOCKEYPLANNER_OPENAI_MODEL` to a model that supports Structured Outputs and image inputs. The app sends the generation prompt, any attached reference image, and up to three public drill examples to OpenAI. Review and apply the generated diagram or Markdown description in the editor, then save the drill normally.
 
 Under **Description languages**, choose the active language or **French and English**. To keep the diagram, select **Improve the description only**. When a description exists, you can also translate it directly in either direction without writing a prompt. Direct translation sends only the source title, description and language pair to OpenAI. The preview lets you choose which changes to apply. Replacing an existing translation requires selecting its checkbox, and existing titles are preserved.
 
@@ -212,7 +214,7 @@ count, last failure time and next retry. No drill text or provider response is l
 
 Signed-in users can view their inbox at `/notifications`. Administrators can filter delivery and read history at `/admin/notifications`. Read timestamps reflect explicit actions in the app. Sent timestamps indicate SMTP acceptance. Keep private moderation notes in the log and use the separate author message for instructions.
 
-The subscription worker also checks queued notification emails every minute in batches of up to 20. A confirmed submission failure schedules retries after 1, 5 and 15 minutes. Administrators can retry exhausted deliveries. Uncertain outcomes remain flagged to avoid duplicate emails. Group invitations trigger at most one email per recipient in a five-minute window. The message links to the authenticated inbox so private details stay in the app.
+The subscription worker also checks queued notification emails every minute in batches of up to 20. A confirmed submission failure schedules retries after 1, 5 and 15 minutes. Administrators can retry exhausted deliveries. Uncertain outcomes remain flagged to avoid duplicate emails. Group invitations trigger at most one email per recipient in a five-minute window. Illustrated emails include the explicit message to the author and a link to the authenticated inbox. Internal notes and AI findings stay out of email.
 
 The subscription worker checks Full Access expiration dates at startup and hourly afterward. It sends one illustrated email reminder per account and expiration date when 30 days or fewer remain, including the expiration date. The database records the attempt before sending to prevent duplicates. A later scan retries only if the SMTP failure occurred before the message was submitted. Delivery failures are logged in `hockeyplanner-subscription-worker`.
 

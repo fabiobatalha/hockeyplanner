@@ -3,7 +3,7 @@
 {% include "review_schedule.html" %}
 {% set types = {"submission":gettext("Drill submission"),"drills":gettext("Drill"), "plans":gettext("Practice plan"), "platform":gettext("Platform drill")} %}
 {% set sources = {"link":gettext("Public link"),"direct":gettext("Direct share"),"group":gettext("Group share")} %}
-{% set labels = {"dismiss":gettext("Mark as reviewed"),"inspect":gettext("Review content"),"hold":gettext("Place in quarantine"),"restore":gettext("Restore sharing"),"revoke":gettext("Revoke link"),"unshare":gettext("Remove reported share"),"warn":gettext("Notify owner"),"close":gettext("Close report")} %}
+{% set labels = {"dismiss":gettext("Mark as reviewed"),"inspect":gettext("Review content"),"hold":gettext("Place in quarantine"),"restore":gettext("Restore sharing"),"revoke":gettext("Revoke link"),"unshare":gettext("Remove reported share"),"warn":gettext("Send message only"),"close":gettext("Close report")} %}
 <nav class="report-filters" aria-label="{{ title }}">
   {% for key,label in tabs.items() %}
   <a{% if key=='ai' and totals.ai %} class="ai-priority"{% endif %} href="{{ url_for('pages.admin_moderation',tab=key) }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }}{% if key in totals %} <strong>{{ totals[key] }}</strong>{% endif %}</a>
@@ -26,6 +26,12 @@
   </summary>
   <div class="report-body">
     {% if row.review and row.kind=="plans" %}<p>{{ gettext("This drill is part of a public plan. Quarantine and link revocation affect the entire plan.") }}</p>{% endif %}
+    {% if row.explanations %}
+    <section class="ai-explanation">
+      <strong>{{ gettext("Why the AI flagged this drill") }}</strong>
+      <ul>{% for detail in row.explanations %}<li>{{ detail }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
     {% if row.title %}<h2>{{ row.title }}</h2>{% endif %}
     {% if row.reason %}<p dir="auto">{{ row.reason }}</p>{% endif %}
     <small>{{ types[row.kind] }} · {{ row.item }}</small>
@@ -37,10 +43,13 @@
       </label>
       {% if row.username and row.kind != 'submission' %}
       <div class="inbox-compose">
-        <label><input type="checkbox" name="inform" checked> {{ gettext("Notify the author of content changes") }}</label>
+        <label><input type="checkbox" name="inform" checked> {{ gettext("Notify the author by email and in the app") }}</label>
         <label>{{ gettext("Message to the author (optional)") }}
           <textarea name="message" maxlength="1200" rows="2"></textarea>
         </label>
+        {% if row.fingerprint or row.report %}
+        <button type="submit" value="warn">{{ labels.warn }}</button>
+        {% endif %}
       </div>
       {% endif %}
       <div class="actions">
@@ -59,11 +68,10 @@
         {% else %}
         <button type="submit" class="danger-outline" value="revoke">{{ gettext("Unpublish drill") if row.kind == "platform" else labels.revoke }}</button>
         {% endif %}
-        {% if row.username %}<button type="submit" value="warn">{{ labels.warn }}</button>{% endif %}
         {% endif %}
         {% if row.held %}<button type="submit" value="restore">{{ labels.restore }}</button>{% endif %}
         {% if row.report %}<button type="submit" value="close">{{ labels.close }}</button>{% endif %}
-        {% if row.username and row.username|lower != "admin" %}
+        {% if user.role=="admin" and row.username and row.username|lower != "admin" %}
         <a class="button-link" href="{{ url_for('pages.admin') }}#user={{ row.username|urlencode }}">{{ gettext("Manage account") }}</a>
         {% endif %}
       </div>

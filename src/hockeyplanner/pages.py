@@ -377,18 +377,20 @@ def create_pages(
             free_limits=library.free_limits(),
         )
 
-    def require_poweruser():
+    def require_admin(*, editorial=False):
         denied = require_user()
         if denied is not None:
             return denied
-        if g.account.role != "poweruser":
+        if g.account.role != "admin" and not (editorial and g.account.role == "editorial"):
             abort(403)
         return None
 
     @pages.get("/admin")
     @pages.get("/admin/users")
     def admin():
-        return require_poweruser() or render("admin", gettext("Users"))
+        if request.path == "/admin" and g.account and g.account.role == "editorial":
+            return redirect(url_for("pages.admin_platform_drills"))
+        return require_admin() or render("admin", gettext("Users"))
 
     @pages.get("/notifications")
     def notifications():
@@ -396,20 +398,16 @@ def create_pages(
 
     @pages.get("/admin/notifications")
     def admin_notifications():
-        denied = require_poweruser()
+        denied = require_admin(editorial=True)
         if denied is not None:
             return denied
-        if not g.account.lifetime_access:
-            abort(403)
         return render("admin_notifications", gettext("Notification tracking"))
 
     @pages.get("/admin/moderation")
     def admin_moderation():
-        denied = require_poweruser()
+        denied = require_admin(editorial=True)
         if denied is not None:
             return denied
-        if not g.account.lifetime_access:
-            abort(403)
         return render(
             "admin_moderation",
             gettext("Content moderation"),
@@ -420,11 +418,9 @@ def create_pages(
 
     @pages.get("/admin/security-reports")
     def admin_security_reports():
-        denied = require_poweruser()
+        denied = require_admin()
         if denied is not None:
             return denied
-        if not g.account.lifetime_access:
-            abort(403)
         options = statuses()
         status = request.args.get("status", "")
         if status and status not in options:
@@ -439,42 +435,40 @@ def create_pages(
 
     @pages.get("/admin/workers")
     def admin_workers():
-        return require_poweruser() or render("admin_workers", gettext("Platform workers"))
+        return require_admin() or render("admin_workers", gettext("Platform workers"))
 
     @pages.get("/admin/system")
     def admin_system():
-        return require_poweruser() or render("admin_system", gettext("System health"))
+        return require_admin() or render("admin_system", gettext("System health"))
 
     @pages.get("/admin/integrations")
     def admin_integrations():
-        return require_poweruser() or render("admin_integrations", gettext("Integrations"))
+        return require_admin() or render("admin_integrations", gettext("Integrations"))
 
     @pages.get("/admin/limits")
     def admin_limits():
-        return require_poweruser() or render(
+        return require_admin() or render(
             "admin_limits", gettext("Free plan limits"), limits=library.free_limits()
         )
 
     @pages.get("/admin/promotions")
     def admin_promotions():
-        return require_poweruser() or render("admin_promotions", gettext("Promotion codes"))
+        return require_admin() or render("admin_promotions", gettext("Promotion codes"))
 
     @pages.get("/admin/platform-drills")
     def admin_platform_drills():
-        return require_poweruser() or render(
+        return require_admin(editorial=True) or render(
             "admin_platform_drills",
             gettext("Drill submissions"),
             submissions=library.platform_submissions(),
-            flags=moderation.submission_tags() if g.account.lifetime_access else {},
+            flags=moderation.submission_tags(),
         )
 
     @pages.get("/admin/published-drills/<uuid:owner_id>/<uuid:drill_id>/edit")
     def edit_published_drill(owner_id, drill_id):
-        denied = require_poweruser()
+        denied = require_admin(editorial=True)
         if denied is not None:
             return denied
-        if not g.account.lifetime_access:
-            abort(403)
         try:
             publication = library.published_drill(owner_id, str(drill_id))
         except PlatformDrillNotFound:
@@ -490,7 +484,7 @@ def create_pages(
 
     @pages.get("/admin/platform-drills/<uuid:owner_id>/<uuid:drill_id>/edit")
     def edit_platform_drill(owner_id, drill_id):
-        denied = require_poweruser()
+        denied = require_admin(editorial=True)
         if denied is not None:
             return denied
         try:

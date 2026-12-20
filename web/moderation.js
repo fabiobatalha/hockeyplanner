@@ -34,7 +34,7 @@ for (const time of document.querySelectorAll('.ai-settings time')) {
   if (time.dateTime) time.textContent = dateFormat.format(new Date(time.dateTime))
 }
 const interval = () => frequency.value === 'custom' ? minutes.valueAsNumber : Number(frequency.value)
-const initial = interval()
+const initial = enabled ? interval() : null
 
 const reviewNow = document.getElementById('review-now')
 const progress = document.getElementById('review-progress')
@@ -48,7 +48,7 @@ const activeLabels = {
   running: gettext('Review in progress…'),
 }
 let reviewing = false
-let serverPaused = !enabled.defaultChecked
+let serverPaused = reviewNow.dataset.state === 'paused'
 let timer
 let sequence = 0
 
@@ -137,7 +137,9 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function updateSchedule() {
-  reviewNow.disabled = reviewing || serverPaused || !enabled.defaultChecked || !enabled.checked
+  reviewNow.disabled = reviewing || serverPaused
+  if (!enabled) return
+  reviewNow.disabled ||= !enabled.defaultChecked || !enabled.checked
   const isCustom = frequency.value === 'custom'
   custom.hidden = !isCustom
   minutes.disabled = !enabled.checked || !isCustom
@@ -155,7 +157,7 @@ checkReview()
 
 settings.addEventListener('submit', async event => {
   event.preventDefault()
-  if (actions.hidden || settings.dataset.busy) return
+  if (!enabled || actions.hidden || settings.dataset.busy) return
   const payload = { enabled: enabled.checked, minutes: enabled.checked ? interval() : initial }
   settings.dataset.busy = '1'
   settings.inert = true
@@ -174,21 +176,26 @@ for (const form of document.querySelectorAll('.moderation-form')) {
   checkbox?.addEventListener('change', () => {
     form.elements.message.closest('label').hidden = !checkbox.checked
     const warn = form.querySelector('button[value="warn"]')
-    if (warn) warn.disabled = !checkbox.checked
+    if (warn) warn.hidden = warn.disabled = !checkbox.checked
   })
   form.addEventListener('submit', async event => {
     event.preventDefault()
     const action = event.submitter?.value
     if (!action || form.dataset.busy) return
     const { owner, kind, item, report, fingerprint } = form.dataset
-    const inform = action === 'warn' || Boolean(form.elements.inform?.checked)
-    const message = form.elements.message?.value.trim() || ''
+    const inform = Boolean(form.elements.inform?.checked)
+    const message = inform ? form.elements.message.value.trim() : ''
+    if (action === 'warn' && !message) {
+      form.elements.message.focus()
+      showActionMessage(gettext('Enter a message for the author.'))
+      return
+    }
     const reason = form.elements.reason.value.trim()
     const panel = form.querySelector('.moderation-preview')
     const destructive = ['revoke', 'unshare'].includes(action)
     if (action !== 'inspect') {
       const prompt = action === 'warn'
-        ? gettext('The owner will see this message in Hockey Planner. Do not include private notes.') + ' ' + message
+        ? gettext('Send this message by email and in the app?') + ' ' + message
         : destructive ? gettext('This action is permanent. Existing copies will remain available.')
           : gettext('Confirm this moderation action?')
       if (!await confirmAction(prompt, event.submitter.textContent, destructive)) return

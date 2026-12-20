@@ -1,7 +1,11 @@
 import { gettext, ngettext } from './i18n.js'
 import { confirmAction, showActionMessage } from './action-message.js'
 import { deleteAccount, readAccounts, updateAccount } from './library.js'
-import { request } from './http.js'
+const roles = new Map([
+  ['user', gettext('User')],
+  ['editorial', gettext('Editorial')],
+  ['admin', gettext('Administrator')],
+])
 
 function setupAdmin(currentUserId) {
   const list = document.getElementById('admin-users')
@@ -86,14 +90,19 @@ function setupAdmin(currentUserId) {
   }
 
   function accountCard(user) {
-    const own = user.id === currentUserId
-    const card = document.createElement(own ? 'article' : 'details')
+    const readOnly = user.id === currentUserId || user.username.toLowerCase() === 'admin'
+    const card = document.createElement(readOnly ? 'article' : 'details')
     card.className = 'admin-account'
-    const header = document.createElement(own ? 'div' : 'summary')
+    const header = document.createElement(readOnly ? 'div' : 'summary')
     header.className = 'admin-account-summary'
     const identity = document.createElement('div')
     const heading = document.createElement('h2')
     heading.textContent = user.username
+    const roleTag = document.createElement('span')
+    roleTag.className = 'admin-role-tag'
+    const nameRow = document.createElement('div')
+    nameRow.className = 'admin-name-row'
+    nameRow.append(heading, roleTag)
     const email = document.createElement('p')
     email.className = 'admin-account-email'
     email.textContent = user.email ?? gettext('No email on file')
@@ -112,7 +121,7 @@ function setupAdmin(currentUserId) {
       item.append(term, value)
       counts.append(item)
     }
-    identity.append(heading, email, counts)
+    identity.append(nameRow, email, counts)
     header.append(identity)
     card.append(header)
     const plans = new Map([['free', gettext('Free')], ['full', gettext('Full Access')], ['pending', gettext('Plan not selected')]])
@@ -123,6 +132,8 @@ function setupAdmin(currentUserId) {
     expirationTag.className = 'admin-expiration-tag'
     const stateTag = document.createElement('span')
     function updateTags(account) {
+      roleTag.dataset.role = account.role
+      roleTag.textContent = roles.get(account.role)
       const days = account.days_until_expiration
       planTag.textContent = plans.get(days < 0 ? 'full' : account.tier)
       expirationTag.hidden = days == null
@@ -136,52 +147,21 @@ function setupAdmin(currentUserId) {
     updateTags(user)
     tags.append(planTag, expirationTag, stateTag)
     header.append(tags)
+    if (readOnly) return card
+
     const expiration = document.createElement('input')
     expiration.type = 'date'
     expiration.value = user.expires_on ?? ''
-
-    if (own) {
-      const description = document.createElement('p')
-      description.textContent = gettext('Poweruser · Your account · %(plan)s', { plan: plans.get(user.tier) })
-      card.append(description)
-      if (user.expires_on) {
-        const form = document.createElement('form')
-        expiration.required = true
-        field(form, gettext('Full Access expiration date (UTC)'), expiration, 'admin-own-expiration')
-        const save = document.createElement('button')
-        save.type = 'submit'
-        save.className = 'primary'
-        save.textContent = gettext('Save changes')
-        form.append(save)
-        form.addEventListener('submit', async event => {
-          event.preventDefault()
-          save.disabled = expiration.disabled = true
-          try {
-            await request('admin/subscription-expiration', 'PUT', { expires_on: expiration.value })
-            showActionMessage(gettext('Changes saved for %(username)s.', { username: user.username }))
-            await refreshAdmin()
-          } catch (error) {
-            showActionMessage(error.message)
-          } finally {
-            save.disabled = expiration.disabled = false
-          }
-        })
-        card.append(form)
-      }
-      return card
-    }
-
     const form = document.createElement('form')
     form.setAttribute('aria-label', gettext('Manage %(username)s', { username: user.username }))
-    const role = select([['user', gettext('User')], ['poweruser', gettext('Poweruser')]], user.role)
+    const role = select([...roles], user.role)
     const access = select([['enabled', gettext('Active')], ['disabled', gettext('Suspended')]], user.enabled ? 'enabled' : 'disabled')
     let savedTier = user.expires_on ? 'full' : user.tier
     const tier = select([...plans].filter(([value]) => value !== 'pending' || savedTier === 'pending'), savedTier)
     function syncTier() {
-      role.disabled = access.disabled = user.lifetime_access
-      tier.disabled = user.lifetime_access || role.value === 'poweruser'
+      tier.disabled = role.value !== 'user'
       if (tier.disabled) tier.value = 'full'
-      expiration.disabled = user.lifetime_access || tier.value !== 'full'
+      expiration.disabled = tier.disabled || tier.value !== 'full'
       expiration.required = !expiration.disabled
     }
     role.addEventListener('change', () => {
@@ -193,7 +173,7 @@ function setupAdmin(currentUserId) {
     field(form, gettext('Role'), role, 'admin-role-' + user.id)
     field(form, gettext('Access'), access, 'admin-access-' + user.id)
     field(form, gettext('Subscription plan'), tier, 'admin-tier-' + user.id)
-    if (!user.lifetime_access) field(form, gettext('Full Access expiration date (UTC)'), expiration, 'admin-expiration-' + user.id)
+    field(form, gettext('Full Access expiration date (UTC)'), expiration, 'admin-expiration-' + user.id)
     const save = document.createElement('button')
     save.type = 'submit'
     save.className = 'primary'
@@ -224,20 +204,18 @@ function setupAdmin(currentUserId) {
     access.addEventListener('change', syncAccess)
     syncAccess()
     form.append(options, save)
-    if (user.username.toLowerCase() !== 'admin') {
-      const deleteButton = document.createElement('button')
-      deleteButton.type = 'button'
-      deleteButton.className = 'danger-outline'
-      deleteButton.textContent = gettext('Delete account')
-      deleteButton.setAttribute('aria-label', gettext('Delete account %(username)s', { username: user.username }))
-      deleteButton.addEventListener('click', () => {
-        target = user
-        warning.textContent = gettext('Permanently delete %(username)s, their drills and practice plans? This also ends their sessions and removes their shares. This action cannot be undone.', { username: user.username })
-        deleteStatus.textContent = ''
-        dialog.showModal()
-      })
-      form.append(deleteButton)
-    }
+    const deleteButton = document.createElement('button')
+    deleteButton.type = 'button'
+    deleteButton.className = 'danger-outline'
+    deleteButton.textContent = gettext('Delete account')
+    deleteButton.setAttribute('aria-label', gettext('Delete account %(username)s', { username: user.username }))
+    deleteButton.addEventListener('click', () => {
+      target = user
+      warning.textContent = gettext('Permanently delete %(username)s, their drills and practice plans? This also ends their sessions and removes their shares. This action cannot be undone.', { username: user.username })
+      deleteStatus.textContent = ''
+      dialog.showModal()
+    })
+    form.append(deleteButton)
 
     form.addEventListener('submit', async event => {
       event.preventDefault()
@@ -257,6 +235,9 @@ function setupAdmin(currentUserId) {
           if (!await confirmAction(message.join(' '), user.enabled ? gettext('Suspend account') : gettext('Revoke access'), true)) return
         }
       }
+      if (role.value === 'admin' && user.role !== 'admin' && !await confirmAction(
+        gettext('Grant full administrative access to %(username)s?', { username: user.username }),
+        gettext('Administrator'), true)) return
       if (tier.value !== savedTier && tier.value !== 'pending') changes.tier = tier.value
       if (!expiration.disabled) changes.expires_on = expiration.value
       for (const control of form.elements) control.disabled = true

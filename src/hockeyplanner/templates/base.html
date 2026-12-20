@@ -31,8 +31,8 @@
         <a href="{{ url_for('pages.drills') }}" {% if page == 'drills' %}aria-current="page"{% endif %}>{{ gettext("Drill Library") }} <span class="nav-count" id="activity-count">{{ counts.get('drills', 0) + counts.get('platform_drills', 0) }}</span></a>
         <a href="{{ url_for('pages.plans') }}" {% if page == 'plans' %}aria-current="page"{% endif %}>{{ gettext("Practice Plans") }} <span class="nav-count" id="plan-count">{{ counts.get('plans', 0) }}</span></a>
         <a href="{{ url_for('pages.groups') }}"{% if page == 'groups' %} aria-current="page"{% endif %}>{{ gettext("Groups") }} <span class="nav-count" id="group-count">{{ counts.get('groups', 0) }}</span></a>
-        {% if user.role == 'poweruser' %}
-        <a id="admin-link" href="{{ url_for('pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills', 'admin_security_reports', 'admin_moderation', 'admin_notifications') %}aria-current="true"{% endif %}>{{ gettext("Administration") }}</a>
+        {% if user.role in ('admin','editorial') %}
+        <a id="admin-link" href="{{ url_for('pages.admin_platform_drills' if user.role=='editorial' else 'pages.admin') }}" {% if page in ('admin', 'admin_workers', 'admin_system', 'admin_integrations', 'admin_limits', 'admin_promotions', 'admin_platform_drills', 'admin_security_reports', 'admin_moderation', 'admin_notifications') %}aria-current="true"{% endif %}>{{ gettext("Editorial") if user.role=="editorial" else gettext("Administration") }}</a>
         {% endif %}
       </nav>
       {% endif %}
@@ -73,7 +73,7 @@
   {% endif %}
   <main id="planner">
     {% block content %}{% endblock %}
-    {% if not auth_flow and user and user.tier == 'free' and user.role != 'poweruser' and user.email %}
+    {% if not auth_flow and user and user.tier == 'free' and user.role == 'user' and user.email %}
     <a id="upgrade-plan" class="upgrade-link" href="{{ url_for('pages.membership') }}" {% if page == 'membership' %}aria-current="page"{% endif %}>{{ gettext("Upgrade plan") }}</a>
     {% endif %}
   </main>

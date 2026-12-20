@@ -12,7 +12,7 @@ from flask_babel import gettext
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import func, literal, select, union_all, update
 
-from .ai_review import active_flags, categories, current_drill
+from .ai_review import active_flags, categories, current_drill, explanations
 from .database import (
     ContentHold,
     ContentReport,
@@ -214,6 +214,11 @@ class Moderation:
         kind, owner, item = decision.kind, decision.owner, str(decision.item)
         key = (kind, owner, item)
         action = decision.action
+        legacy = action == "warn" and not {"message", "inform"}.intersection(
+            decision.model_fields_set
+        )
+        if action == "warn" and not legacy and (not decision.inform or not decision.message):
+            abort(400, gettext("Enter a message for the author."))
         with self.sessions.begin() as session:
             uid = identity(session, owner)
             if uid:
@@ -309,10 +314,10 @@ class Moderation:
                 source = getattr(link, "source_id", item)
                 target = "plans" if kind == "plans" else "editor/" + str(source)
                 message = decision.message
-                if action == "warn" and not {"message", "inform"}.intersection(
-                    decision.model_fields_set
-                ):
-                    message = decision.reason  # Legacy clients submitted the warning as reason.
+                if legacy:
+                    message = decision.reason
+                elif action == "warn":
+                    event = "message"
                 body = (
                     link.body
                     if kind == "platform" and link
@@ -425,6 +430,7 @@ class Moderation:
                             created=stamp(review.created),
                             title=localized_drill(drill)["title"],
                             tags=review.tags.split(","),
+                            explanations=explanations(review),
                             fingerprint=digest(link.token) if link else None,
                         )
                     )
@@ -471,6 +477,11 @@ class Moderation:
             for data in rows:
                 if tab == "links":
                     matching = flags.get((data["kind"], data["owner"], data["item"]), [])
+                    data["explanations"] = list(
+                        dict.fromkeys(
+                            detail for review, _ in matching for detail in explanations(review)
+                        )
+                    )
                     data["tags"] = sorted(
                         {tag for review, _ in matching for tag in review.tags.split(",")}
                     )

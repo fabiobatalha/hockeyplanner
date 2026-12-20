@@ -1130,6 +1130,10 @@ details > .admin-account-summary { grid-template-columns: minmax(0, 1fr) auto 1r
 .admin-account-summary::-webkit-details-marker { display: none; }
 details > .admin-account-summary::after { content: '›'; color: var(--blue); font-size: 1.35rem; text-align: center; }
 details[open] > .admin-account-summary::after { transform: rotate(90deg); }
+.admin-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; }
+.admin-name-row .admin-role-tag { padding: .22rem .55rem; border-radius: 999px; background: #edf1f7; color: #435673; font-size: .76rem; font-weight: 700; }
+.admin-role-tag[data-role="admin"] { background: #193963; color: white; }
+.admin-role-tag[data-role="editorial"] { background: #d9f5ee; color: #08614f; }
 .admin-account-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
 .admin-account-counts { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .45rem 0 0; font-size: .8rem; color: var(--muted); }
 .admin-account-counts div { display: flex; align-items: baseline; gap: .35rem; }
@@ -2075,3 +2079,9 @@ body[data-page="notifications"] #inbox-alert { display: none; }
   .topbar:has(#inbox-bell) .brand { width: 6.4rem; }
 }
 .inbox-compose label[hidden] { display: none; }
+.inbox-compose button { justify-self: start; color: var(--blue); border-color: #b5ccf0; }
+.inbox-compose button[hidden] { display: none; }
+.ai-explanation { padding: .9rem 1rem; margin-block: .85rem; background: #fff7eb; border-left: 3px solid #db8135; border-radius: 6px; color: #683a0e; line-height: 1.5; }
+.ai-explanation ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.ai-explanation li + li { margin-top: .3rem; }
+.inbox-compose:has(input[name="inform"]:not(:checked)) :is(label:has(textarea), button[value="warn"]) { display: none; }

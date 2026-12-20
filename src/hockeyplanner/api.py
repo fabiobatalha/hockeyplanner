@@ -72,11 +72,10 @@ from .models import (
     PublishedDrillEdit,
     Registration,
     ResetPassword,
-    SubscriptionExpiration,
     TierSelection,
 )
 from .moderation import Decision, Moderation, ReportInput
-from .notifications import inbox
+from .notifications import CONTENT_EVENTS, inbox
 from .password_reset import InvalidPasswordReset, PasswordResets
 from .promotions import Promotions, PromotionUnavailable
 from .security_reports import Review, SecurityReports, Submission
@@ -338,9 +337,20 @@ def create_api(
                 and request.method in {"GET", "HEAD"}
             ):
                 if not g.user.can_generate_drills:
-                    abort(403, gettext("AI tools require Full Access or a Power User account."))
-            elif request.path.startswith("/api/admin/") and g.user.role != "poweruser":
-                abort(403, gettext("Poweruser access is required."))
+                    abort(403, gettext("AI tools require Full Access."))
+            elif request.url_rule.rule.startswith("/api/admin/") and g.user.role != "admin":
+                editorial_actions = {
+                    "planner_api.review_now",
+                    "planner_api.moderate_content",
+                    "planner_api.notification_tracking",
+                    "planner_api.retry_notification",
+                    "planner_api.review_platform_drill",
+                    "planner_api.edit_platform_drill",
+                    "planner_api.edit_published_drill",
+                    "planner_api.remove_published_platform_drill",
+                }
+                if g.user.role != "editorial" or request.endpoint not in editorial_actions:
+                    abort(403, gettext("Administrator access is required."))
 
     @api.after_request
     def prevent_caching(response):
@@ -391,8 +401,6 @@ def create_api(
 
     @api.route("/admin/moderation/review-now", methods=["GET", "POST"])
     def review_now():
-        if not g.user.lifetime_access:
-            abort(403)
         start = request.method == "POST"
         result = manual_review(moderation.sessions, start=start)
         if start and result["state"] == "paused":
@@ -401,16 +409,12 @@ def create_api(
 
     @api.put("/admin/moderation/schedule")
     def review_schedule():
-        if not g.user.lifetime_access:
-            abort(403)
         request.max_content_length = 1024
         configure_review(moderation.sessions, ReviewSettings.model_validate(request.get_json()))
         return "", 204
 
     @api.post("/admin/moderation")
     def moderate_content():
-        if not g.user.lifetime_access:
-            abort(403)
         request.max_content_length = 16384
         result = moderation.act(g.user, Decision.model_validate(request.get_json()))
         if result is not None:
@@ -423,23 +427,28 @@ def create_api(
 
     @api.get("/admin/notifications")
     def notification_tracking():
-        if not g.user.lifetime_access:
-            abort(403)
-        return jsonify(inbox(moderation.sessions, g.user.id, request.args, admin=True))
+        return jsonify(
+            inbox(
+                moderation.sessions,
+                g.user.id,
+                request.args,
+                admin=True,
+                editorial=g.user.role == "editorial",
+            )
+        )
 
     @api.post("/admin/notifications/<int:nid>/retry")
     def retry_notification(nid):
-        if not g.user.lifetime_access:
-            abort(403)
         with moderation.sessions.begin() as session:
+            query = update(Notification)
+            if g.user.role == "editorial":
+                query = query.where(Notification.event.in_(CONTENT_EVENTS))
             result = session.execute(
-                update(Notification)
-                .where(
+                query.where(
                     Notification.id == nid,
                     Notification.mail == "failed",
                     Notification.event != "expiry",
-                )
-                .values(mail="queued", scheduled=int(time.time()))
+                ).values(mail="queued", scheduled=int(time.time()))
             )
             if not result.rowcount:
                 abort(409)
@@ -472,8 +481,6 @@ def create_api(
 
     @api.put("/admin/security-reports/<uuid:report_id>")
     def review_security(report_id):
-        if not g.user.lifetime_access:
-            abort(403)
         request.max_content_length = 32768
         changes = Review.model_validate(request.get_json())
         if not reports.review(report_id, changes):
@@ -510,8 +517,8 @@ def create_api(
                 abort(400, gettext("Enter a promotion code to select Full Access."))
             promotions.redeem(g.user.id, choice.promo_code)
             return "", 204
-        if g.user.role == "poweruser":
-            abort(403, gettext("Manage poweruser subscriptions in Administration."))
+        if g.user.role in ("admin", "editorial"):
+            abort(403, gettext("Staff accounts have lifetime Full Access."))
         if not accounts.select_free_tier(g.user.id, allow_downgrade=choice.confirm_downgrade):
             abort(409, gettext("Confirm that you want to switch from Full Access to Free."))
         return "", 204
@@ -601,8 +608,6 @@ def create_api(
         group_counts = groups.counts_by_participant()
         users = []
         for user in accounts.list_users():
-            if user.username.casefold() == "admin":
-                continue
             counts = library_counts.get(user.id, {})
             users.append(
                 {
@@ -638,7 +643,7 @@ def create_api(
 
     @api.get("/admin/email-failures")
     def failed_emails():
-        return jsonify(emails=failures.list(include_security=g.user.lifetime_access))
+        return jsonify(emails=failures.list(include_security=True))
 
     @api.post("/admin/email-failures/<uuid:email_id>/retry")
     def retry_failed_email(email_id):
@@ -649,16 +654,13 @@ def create_api(
             "password_reset": resets.retry_delivery,
             "subscription": lambda *args: retry_subscription(failures.sessions, *args),
         }
-        if g.user.lifetime_access:
-            handlers["security_report"] = reports.retry_delivery
+        handlers["security_report"] = reports.retry_delivery
         failures.retry(str(email_id), email_tasks, handlers)
         return "", 202
 
     @api.route("/admin/drills/generation-status", methods=["GET", "DELETE"])
     def drill_generation_status():
         if request.method == "DELETE":
-            if not g.user.lifetime_access:
-                abort(403, gettext("Administrator access is required."))
             drill_generator.reset_quota()
         return jsonify(drill_generator.status())
 
@@ -748,13 +750,6 @@ def create_api(
     def update_plan_limits():
         request.max_content_length = 4096
         library.set_free_limits(FreePlanLimitUpdate.model_validate(request.get_json()))
-        return "", 204
-
-    @api.put("/admin/subscription-expiration")
-    def update_own_subscription_expiration():
-        request.max_content_length = 4096
-        changes = SubscriptionExpiration.model_validate(request.get_json())
-        accounts.set_own_subscription_expiration(g.user.id, changes.expires_on)
         return "", 204
 
     @api.put("/admin/users/<uuid:user_id>")
@@ -869,8 +864,6 @@ def create_api(
 
     @api.put("/admin/published-drills/<uuid:owner_id>/<uuid:drill_id>")
     def edit_published_drill(owner_id, drill_id):
-        if not g.user.lifetime_access:
-            abort(403, gettext("Administrator access is required."))
         edit = PublishedDrillEdit.model_validate(request.get_json())
         revision = library.update_published_drill(
             owner_id, str(drill_id), edit.revision, edit.drill

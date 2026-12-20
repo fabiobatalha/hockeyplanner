@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .accounts import AccountNotFound, AdministrationDenied
 from .database import (
+    STAFF_ROLES,
     ContentHold,
     DrillShare,
     DrillShareLink,
@@ -32,7 +33,6 @@ from .database import (
     UserPublicIdentity,
     conflict_insert,
     effective_tier,
-    is_lifetime_admin,
 )
 from .drill_languages import copied_drill, localized_drill, localized_record
 from .models import (
@@ -208,11 +208,8 @@ def check_capacity(session: Session, owner_id: int, collection: str, additions: 
         return
     membership = session.get(UserMembership, owner_id)
     expiration = session.get(MembershipExpiration, owner_id)
-    user = session.get(User, owner_id)
     access = session.get(UserAccess, owner_id)
-    lifetime = user is not None and is_lifetime_admin(
-        user.username, access.role if access else None
-    )
+    lifetime = access is not None and access.role in STAFF_ROLES
     if (
         effective_tier(
             membership.tier if membership else None,

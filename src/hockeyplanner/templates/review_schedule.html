@@ -22,10 +22,12 @@
   </summary>
   <form id="review-settings">
     <div class="review-toolbar">
+    {% if user.role=="admin" %}
     <label class="review-switch">
       <input type="checkbox" role="switch" name="enabled" {% if schedule.enabled %}checked{% endif %}>
       {{ gettext("Enable AI review") }}
     </label>
+    {% endif %}
     <button id="review-now" type="button" data-state="{{ 'running' if schedule.running else 'queued' if schedule.queued else 'done' if schedule.enabled else 'paused' }}" disabled>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>
       <span>{{ gettext("Review now") }}</span>
@@ -33,6 +35,7 @@
     </div>
     <div id="review-progress" role="status" aria-live="polite"></div>
     <p class="review-note" id="review-paused" hidden>{{ gettext("New submissions and retries will wait until you resume AI review.") }}</p>
+    {% if user.role=="admin" %}
     <fieldset>
       <legend>{{ gettext("Review frequency") }}</legend>
       <div class="review-presets">
@@ -51,6 +54,7 @@
       <button type="reset">{{ gettext("Cancel") }}</button>
       <button type="submit" class="primary">{{ gettext("Save settings") }}</button>
     </div>
+    {% endif %}
   </form>
   <div class="review-stats"{% if not schedule.last %} hidden{% endif %}>
     <dl>

@@ -161,7 +161,10 @@ if (filters) {
   function choices(name, all, options) {
     const select = filters.elements[name]
     select.add(new Option(all, ''))
-    for (const [key, value] of Object.entries(options)) select.add(new Option(value, key))
+    for (const [key, value] of Object.entries(options)) {
+      if (name === 'category' && filters.hasAttribute('data-content-only') && !['moderation', 'publication'].includes(key)) continue
+      select.add(new Option(value, key))
+    }
   }
   choices('category', t('All categories'), categories)
   choices('status', t('All notifications'), { unread: t('Unread'), read: t('Read') })

@@ -6,11 +6,13 @@ from flask_babel import gettext
 from sqlalchemy import func, select, update
 
 from .database import GroupInvitation, Notification, User, UserAccess, UserEmail, UserLocale
+from .email_layout import illustrated_email
 from .email_tasks import EmailNotSubmitted
 from .i18n import LANGUAGES, email_text
 from .public_urls import public_base_url
 
 EVENTS = {
+    "message": ("moderation", "Message from the administrator"),
     "warn": ("moderation", "Changes requested"),
     "hold": ("moderation", "Content placed in quarantine"),
     "revoke": ("moderation", "Public link revoked"),
@@ -24,13 +26,16 @@ EVENTS = {
     "invite": ("groups", "Group invitation"),
     "expiry": ("subscription", "Full Access expires soon"),
 }
-IMPORTANT = ("warn", "hold", "revoke", "unpublish", "unshare", "expiry")
+CONTENT_EVENTS = tuple(
+    k for k, (category, _) in EVENTS.items() if category in ("moderation", "publication")
+)
+IMPORTANT = ("message", "warn", "hold", "revoke", "unpublish", "unshare", "expiry")
 N = Notification
 
 
 def notify(session, uid, event, target, message="", reference=None, *, context=""):
     now = int(time())
-    mail = event in IMPORTANT or event == "invite"
+    mail = event in IMPORTANT or event in ("invite", "restore")
     if event == "invite":
         # Repeated invitations must not flood the recipient's mailbox.
         mail = not session.scalar(
@@ -123,11 +128,24 @@ def deliver(sessions, send, heartbeat=None, record=None):
         if heartbeat:
             heartbeat()
         try:
-            body = email_text(lang, "Sign in to view the details of this notification.")
+            link = public_base_url() + "notifications"
+            paragraphs = []
+            if row.event not in ("warn", "invite") and row.message:
+                paragraphs.append(row.message)
+            paragraphs.append(email_text(lang, "Sign in to view the details of this notification."))
             send(
                 recipient,
                 subject,
-                subject + "\n\n" + body + "\n" + public_base_url() + "notifications\n",
+                "\n\n".join([subject, *paragraphs, link]) + "\n",
+                **illustrated_email(
+                    lang,
+                    subject,
+                    paragraphs,
+                    link,
+                    email_text(lang, "View notifications"),
+                    artwork="email-verification",
+                    alt=email_text(lang, "A hockey player passes a sealed envelope to a goalie"),
+                ),
             )
         except EmailNotSubmitted:
             state = "failed"
@@ -177,7 +195,7 @@ def banner(session, uid):
     return serialize(row) if row else None
 
 
-def inbox(sessions, uid, args, admin=False):
+def inbox(sessions, uid, args, admin=False, editorial=False):
     with sessions() as session:
         q = select(N, User.username).join(User)
         result = {}
@@ -190,6 +208,8 @@ def inbox(sessions, uid, args, admin=False):
                 banner=banner(session, uid),
             )
         else:
+            if editorial:
+                q = q.where(N.event.in_(CONTENT_EVENTS))
             if args.get("mail"):
                 q = q.where(N.mail == args["mail"])
             if args.get("user"):

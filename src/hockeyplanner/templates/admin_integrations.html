@@ -9,7 +9,7 @@
       <span id="ai-health-status" class="worker-health-badge"></span>
     </header>
     <p id="ai-health-detail" role="status"></p>
-    {% if user.lifetime_access %}
+    {% if user.role=="admin" %}
     <button id="ai-health-resume" type="button" hidden>{{ gettext("Resume generation") }}</button>
     {% endif %}
   </section>
